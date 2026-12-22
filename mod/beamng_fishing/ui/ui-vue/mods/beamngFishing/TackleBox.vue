@@ -1,0 +1,547 @@
+<!-- Rod Trip's inventory (I): your backpack on the right, what you stand at on the left (the trader, the cooler and
+  the other containers, the cars, the ground), the rod and the hook in the middle with the card of what's pointed at.
+  Things are dragged from grid to grid; a double click sends one across, a right click lists what can be done with it.
+  bag.lua makes the data (p.inv) and does the moves. -->
+<template>
+  <div class="bfi" data-drop="ground" @contextmenu.prevent @pointerdown="menu = null">
+    <div v-if="inv" class="bfi-table" :style="{ zoom }">
+      <!-- what you stand at -->
+      <div class="bfi-panel bfi-left" data-drop="none">
+        <div class="bfi-scroll">
+          <div v-for="s in inv.sides" :key="s.id" class="bfi-side" :class="{ over: over === s.id }" :data-drop="s.id">
+            <div class="bfi-head">
+              <h2>{{ s.name }}</h2><span class="note">{{ s.kind === 'shop' ? mkt.label || '' : s.note }}</span>
+              <span class="grow"></span>
+              <template v-if="s.kind === 'shop'">
+                <button v-if="p.sellCount" class="bfi-btn quiet" @click="call('uiSellAll(true)')">Sell all but golden</button>
+                <button class="bfi-btn" :disabled="!p.sellCount" @click="call('uiSellAll(false)')">Sell all fish · ${{ p.sellValue }}</button>
+              </template>
+              <span v-else-if="s.load" class="load">{{ s.load }}</span>
+            </div>
+            <div v-if="s.full !== undefined" class="bfi-bar"><i :class="{ hot: s.full > 0.9 }" :style="{ width: 100 * s.full + '%' }"></i></div>
+            <div v-if="s.kind === 'shop' && mkt.orders && mkt.orders.length" class="bfi-orders">
+              <span class="lbl">Wanted today</span>
+              <span v-for="(o, k) in mkt.orders" :key="k" class="order" :class="{ done: o.got >= o.count }">
+                <img :src="icon('fish_' + o.species)" />{{ o.got }}/{{ o.count }} {{ o.name }}
+                <em>{{ o.grade === 'Any' ? '' : o.grade.toLowerCase() + '+ · ' }}×{{ o.mult.toFixed(1) }}</em>
+              </span>
+            </div>
+            <!-- a car: its boot and seats, each as big as it is; the cooler: its tackle tray -->
+            <div v-if="s.comps" class="bfi-comps">
+              <div v-for="c in s.comps" :key="c.id" class="bfi-comp">
+                <span class="lbl">{{ c.name }}</span>
+                <div class="bfi-grid real" :style="{ width: c.cols * CELL + 'px', height: c.rows * CELL + 'px',
+                  gridTemplateColumns: `repeat(${c.cols}, ${CELL}px)`, gridTemplateRows: `repeat(${c.rows}, ${CELL}px)` }">
+                  <i v-for="n in c.cols * c.rows" :key="'c' + n" class="cell" :data-drop="s.id"
+                    :data-cell="`${c.id}.${((n - 1) % c.cols) + 1}.${Math.floor((n - 1) / c.cols) + 1}`"
+                    :style="{ gridColumn: ((n - 1) % c.cols) + 1, gridRow: Math.floor((n - 1) / c.cols) + 1 }"></i>
+                  <i v-if="aim && aim.side === s.id && aim.comp === c.id" class="aim" :class="{ no: !aim.ok }"
+                    :style="{ gridColumn: `${aim.x} / span ${aim.w}`, gridRow: `${aim.y} / span ${aim.h}` }"></i>
+                  <div v-for="it in s.items.filter(i => i.comp === c.id)" :key="it.id" class="bfi-item" :class="tileClass(it)"
+                    :style="{ gridColumn: `${it.x} / span ${it.w}`, gridRow: `${it.y} / span ${it.h}` }"
+                    @pointerdown.stop="grab($event, it)" @pointerenter="hover = it" @pointerleave="hover === it && (hover = null)">
+                    <img :src="icon(it.icon)" />
+                    <i v-if="it.fresh !== undefined" class="cond"><u :style="freshStyle(it)"></u></i>
+                    <b v-if="it.count >= 0" class="n">{{ it.count }}</b>
+                    <b v-if="p.sellCount && it.sell" class="cost" :class="{ want: it.order }">${{ it.price }}</b>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <span v-if="s.kind === 'box' && s.comps" class="lbl under">Fish and ice, by weight</span>
+            <div v-if="s.kind === 'box' || !s.comps || unplaced(s).length" class="bfi-grid" :class="{ low: s.kind === 'ground' || s.comps }">
+              <div v-for="it in unplaced(s)" :key="it.id" class="bfi-item" :class="tileClass(it)" :style="tileStyle(it)"
+                @pointerdown.stop="grab($event, it)" @pointerenter="hover = it" @pointerleave="hover === it && (hover = null)">
+                <img :src="icon(it.icon)" />
+                <i v-if="it.fresh !== undefined" class="cond"><u :style="freshStyle(it)"></u></i>
+                <b v-if="it.count >= 0" class="n">{{ it.count }}</b>
+                <b v-if="s.kind === 'shop' || (p.sellCount && it.sell)" class="cost" :class="{ poor: it.poor, want: it.order }">${{ it.price }}</b>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- what's yours but out of reach, and the nearest market -->
+        <div class="bfi-foot">
+          <div v-for="b in far" :key="b.kind" class="line">
+            <img :src="icon(b.kind)" /><span>{{ b.where || b.name + ': left at home' }}</span><span class="grow"></span>
+            <button v-if="p.walking && b.recover" class="bfi-btn quiet" :disabled="p.money < p.recoverPrice"
+              @click="call(`uiRecoverBox('${b.kind}')`)">Have it brought · ${{ p.recoverPrice }}</button>
+            <button v-else-if="p.walking && !b.out" class="bfi-btn quiet" @click="call(`uiBringBox('${b.kind}')`)">Set it down here</button>
+          </div>
+          <div v-if="p.boat" class="line">
+            <img :src="icon('camp_boat')" /><span>{{ p.boat.where }}</span><span class="grow"></span>
+            <button v-if="p.walking && p.boat.recover" class="bfi-btn quiet" :disabled="p.money < p.recoverPrice"
+              @click="call('uiRecoverBoat()')">Have it brought · ${{ p.recoverPrice }}</button>
+          </div>
+          <div v-if="!mkt.shop" class="line">
+            <BngIcon :type="icons.shoppingCart" />
+            <span v-if="mkt.name">{{ mkt.name }} buys fish and sells tackle · {{ mkt.where }}</span>
+            <span v-else>{{ mkt.searching ? 'Looking for a market near you…' : 'No market known yet' }}</span>
+            <span class="grow"></span>
+            <button v-if="mkt.name && mkt.gps" class="bfi-btn quiet" @click="call('uiGps()')">Set the GPS</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- the rod in your hand, the bait on the hook, and what's pointed at -->
+      <div class="bfi-mid" data-drop="none">
+        <div class="bfi-gear">
+          <div class="bfi-equip rod" :class="{ over: over === 'hand' }" data-drop="hand">
+            <span class="lbl">Rod</span>
+            <div v-if="inv.hand" class="fill" @pointerdown.stop="grab($event, inv.hand)" @pointerenter="hover = inv.hand"
+              @pointerleave="hover === inv.hand && (hover = null)"><img :src="icon(inv.hand.icon)" /></div>
+          </div>
+          <div class="bfi-equip hook" :class="{ over: over === 'hook' }" data-drop="hook">
+            <span class="lbl">Hook</span>
+            <div v-if="inv.hook" class="fill" @pointerdown.stop="grab($event, inv.hook, 'hook')" @pointerenter="hover = inv.hook"
+              @pointerleave="hover === inv.hook && (hover = null)"><img :src="icon(inv.hook.icon)" /><b class="n">{{ inv.hook.count }}</b></div>
+            <span v-else class="bare">Bare</span>
+          </div>
+        </div>
+        <div class="bfi-card">
+          <template v-if="card">
+            <div class="pic"><img :src="icon(card.icon)" /></div>
+            <h3 :class="{ gold: card.gold }">{{ card.name }}</h3>
+            <div class="meta">{{ card.weight }}<template v-if="card.grade"> · {{ card.grade }}</template><template v-if="card.trophy"> · Trophy</template><template v-if="card.alive"> · alive</template></div>
+            <div v-if="card.fresh !== undefined" class="bfi-bar big"><i :style="freshStyle(card)"></i></div>
+            <p v-if="card.desc">{{ card.desc }}</p>
+            <dl v-if="card.facts && card.facts.length"><template v-for="f in card.facts" :key="f.k"><dt>{{ f.k }}</dt><dd>{{ f.v }}</dd></template></dl>
+            <div v-if="card.price !== undefined" class="price" :class="{ poor: card.poor }">${{ card.price }}
+              <em v-if="card.order">wanted today</em><em v-else-if="card.away">+15 % from afar</em><em v-else-if="card.kind === 'fish' && !card.sell">at a market</em></div>
+          </template>
+          <div v-else class="idle">
+            <div><kbd>Drag</kbd> from one side to the other, on a number, or outside the panels to drop it</div>
+            <div><kbd>Double click</kbd> sends it across</div>
+            <div><kbd>Right click</kbd> what you can do with it, and how many</div>
+            <div><kbd>Shift</kbd> + drag chooses how many, <kbd>Ctrl</kbd> + drag takes half</div>
+            <div><kbd>1</kbd> … <kbd>8</kbd> pointed at a thing: on that slot</div>
+            <div><kbd>G</kbd> pointed at a thing: drop it</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- your backpack -->
+      <div class="bfi-panel bfi-right" data-drop="bag" :class="{ over: over === 'bag' }">
+        <div class="bfi-head"><h2>Backpack</h2><span class="grow"></span><span class="load">{{ inv.weight }}</span>
+          <span class="cash">${{ p.money }}</span><button class="bfi-x" @click="close"><BngIcon :type="icons.xmarkBold" /></button></div>
+        <div class="bfi-bar"><i :class="{ hot: inv.kg > 0.9 * inv.cap }" :style="{ width: Math.min(100, 100 * inv.kg / inv.cap) + '%' }"></i></div>
+        <div class="bfi-scroll">
+          <div class="bfi-grid tall">
+            <div v-for="it in inv.pack" :key="it.id" class="bfi-item" :class="tileClass(it)" :style="tileStyle(it)"
+              @pointerdown.stop="grab($event, it)" @pointerenter="hover = it" @pointerleave="hover === it && (hover = null)">
+              <img :src="icon(it.icon)" />
+              <i v-if="it.fresh !== undefined" class="cond"><u :style="freshStyle(it)"></u></i>
+              <b v-if="it.count >= 0" class="n">{{ it.count }}</b>
+              <b v-if="it.slot" class="s">{{ it.slot }}</b>
+              <b v-if="p.sellCount && it.sell" class="cost" :class="{ want: it.order }">${{ it.price }}</b>
+            </div>
+          </div>
+        </div>
+        <div class="bfi-slots" data-drop="none">
+          <div v-for="(s, i) in p.hotbar" :key="i" class="slot" :class="{ over: overSlot === i + 1, none: s.empty }" :data-slot="i + 1"
+            @pointerdown.stop="!s.empty && grab($event, slotItem(s, i + 1), 'slot')">
+            <b class="s">{{ i + 1 }}</b>
+            <img v-if="!s.empty && s.id !== 'none'" :src="icon(slotIcon(s))" /><span v-else-if="!s.empty" class="bare">Bare</span>
+            <b v-if="s.count > 0" class="n">{{ s.count }}</b>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="said" class="bfi-toast">{{ said }}</div>
+    </div>
+
+    <div v-if="menu" class="bfi-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px', zoom: 1 }" @pointerdown.stop>
+      <div class="ttl">{{ menu.item.name }}</div>
+      <div v-if="menu.max > 1" class="many">
+        <button @click="menu.n = Math.max(1, menu.n - 1)">−</button>
+        <input type="range" min="1" :max="menu.max" v-model.number="menu.n" />
+        <button @click="menu.n = Math.min(menu.max, menu.n + 1)">+</button>
+        <b>{{ menu.n }}<small>/{{ menu.max }}</small></b>
+      </div>
+      <button v-for="a in menu.acts" :key="a.t" class="act" @click="act(a)">{{ a.t }}</button>
+    </div>
+    <div v-if="drag && drag.moved" class="bfi-ghost" :style="ghostStyle"><img :src="icon(drag.item.icon)" /></div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, onUnmounted } from "vue"
+import { useEvents } from "@/services/events"
+import { BngIcon, icons } from "@/common/components/base"
+
+const ICONS = "/ui/modules/apps/BeamNGFishingHud/icons/"
+const CELL = 50                   // px: a cell of the grids (before zoom)
+const events = useEvents()
+const p = ref(null)
+const inv = computed(() => p.value && p.value.inv)
+const mkt = computed(() => (p.value && p.value.market) || {})
+const list = v => (Array.isArray(v) ? v : [])          // (an empty Lua table arrives as {})
+const icon = name => ICONS + name + ".png"
+const q = v => JSON.stringify(String(v))
+
+function lua(cmd) {
+  if (window.bngApi && window.bngApi.engineLua) window.bngApi.engineLua(`if beamngFishing_core then ${cmd} end`)
+}
+const call = fn => lua(`beamngFishing_core.${fn}`)
+const close = () => call("uiClose()")
+
+// yours, out of reach: with where they are (p.boxes)
+const far = computed(() => {
+  const kinds = inv.value ? inv.value.far : []
+  return list(p.value && p.value.boxes).filter(b => kinds.includes(b.kind))
+})
+
+/* the tiles */
+const tileStyle = it => ({ gridColumn: "span " + it.w, gridRow: "span " + it.h })
+const unplaced = s => (s.comps ? s.items.filter(i => !i.comp) : s.items)     // (in a car: what has no cells there)
+const tileClass = it => ({ gold: it.gold, want: it.order, poor: it.poor, held: it.held, lifted: drag.value && drag.value.moved && same(drag.value.item, it) })
+const same = (a, b) => a && b && a.src === b.src && a.id === b.id
+const freshStyle = it => ({ width: 100 * Math.max(0.03, it.fresh) + "%", background: `hsl(${Math.round(115 * it.fresh)}, 55%, 48%)` })
+const slotIcon = s => s.icon || (s.kind === "rod" ? "rod_" : "bait_") + s.id
+const slotItem = (s, n) => ({ src: "bag", id: "slot" + n, slotNo: n, refKind: s.kind, ref: s.id, kind: s.kind, name: s.name, icon: slotIcon(s), w: 2, h: 2 })
+
+/* the card: what's pointed at now (fresh data: a view arrives after each move) */
+const hover = ref(null)
+const all = computed(() => (inv.value ? [...inv.value.pack, ...inv.value.sides.flatMap(s => s.items), inv.value.hand, inv.value.hook].filter(Boolean) : []))
+const card = computed(() => (hover.value && !(drag.value && drag.value.moved) ? all.value.find(i => same(i, hover.value)) || null : null))
+
+/* what can be done with a thing */
+const move = (it, to, n) => call(`uiMove(${q(it.src)}, ${q(it.id)}, ${q(to)}${n ? ", " + n : ""})`)
+// how many there are of it to choose from (a pack of bait, bags of ice, the same camp gear)
+const stack = it => (it.src !== "shop" && (it.kind === "bait" || it.kind === "ice" || it.kind === "camp") && it.count > 1 ? it.count : 1)
+const buy = (it, into) => call(`uiBuy(${q(it.buyKind)}, ${it.buyKind === "cooler" ? it.buyId : q(it.buyId)}${into ? ", 'bag'" : ""})`)
+const hold = it => call(`uiHold(${q(it.src)}, ${q(it.id)})`)
+const equip = it => call(`uiEquipRod(${q(it.ref)})`)
+const bait = it => call(`uiSelectBait(${q(it.ref)})`)
+const toSlot = (it, n) => call(`uiSetSlot(${n}, ${q(it.refKind)}, ${q(it.ref)})`)
+const side = kind => inv.value.sides.find(s => s.kind === kind)
+const takes = (s, it) => s.kind === "car" ? !(s.note || "").startsWith("not on") : s.kind === "box" && (it.kind === "fish" || (s.id === "box:cooler" && (it.kind === "ice" || it.small)))
+
+function across(it) {                                  // (a double click)
+  if (it.src === "shop") return buy(it, true)
+  if (it.src !== "bag") return move(it, "bag")
+  if (it.kind === "rod") return equip(it)
+  if (it.kind === "bait") return bait(it)
+  if (it.sell && side("shop")) return move(it, "shop")
+  const to = inv.value.sides.find(s => takes(s, it) && !(s.id === "box:" + it.kind))
+  if (to) move(it, to.id)
+  else hold(it)
+}
+
+function actions(it, from) {
+  const out = []
+  const add = (t, f) => out.push({ t, f })
+  if (it.src === "shop") {
+    add(`Buy · $${it.price}`, () => buy(it, true))
+    if (it.buyKind !== "cooler") add("Buy, set it down here", () => buy(it, false))
+    return out
+  }
+  if (from === "slot") {                               // (what the slot points at, and the slot itself)
+    const real = all.value.find(i => i.src === "bag" && i.refKind === it.refKind && i.ref === it.ref)
+    if (real) out.push(...actions(real))
+    add("Clear this slot", () => call(`uiSetSlot(${it.slotNo})`))
+    return out
+  }
+  if (it.sell && side("shop")) add(`Sell · $${it.price}`, () => move(it, "shop"))
+  if (from === "hook") add("Bare hook", () => call("uiSelectBait('none')"))
+  else if (it.src === "bag" && it.kind === "rod" && !same(it, inv.value.hand)) add("Use this rod", () => equip(it))
+  else if (it.src === "bag" && it.kind === "bait") add("On the hook", () => bait(it))
+  if (it.src !== "bag") add("Into the backpack", n => move(it, "bag", n))
+  if (!it.held && (it.src !== "bag" || (it.kind !== "rod" && it.kind !== "bait"))) add("Into your hands", () => hold(it))
+  for (const s of inv.value.sides) if (s.id !== it.src && takes(s, it) && s.id !== "box:" + it.kind) add("Into the " + s.name, n => move(it, s.id, n))
+  if (it.src !== "ground" || it.held) add("Drop", n => (it.held ? call("dropHeld()") : move(it, "ground", n)))
+  return out
+}
+
+/* dragging (pointer events: the page's own drag and drop is unreliable in the game) */
+const drag = ref(null)            // { item, from, x, y, sx, sy, moved }
+const over = ref(null)            // where it would go
+const overSlot = ref(0)
+const aim = ref(null)             // the cells of a car it would take: { side, comp, x, y, w, h, ok }
+const menu = ref(null)
+let last = { id: null, at: 0 }
+const ghostStyle = computed(() => ({ left: drag.value.x + "px", top: drag.value.y + "px",
+  width: drag.value.item.w * CELL * zoom.value + "px", height: drag.value.item.h * CELL * zoom.value + "px" }))
+
+function openMenu(item, acts, max, x, y, n) {
+  menu.value = { item, acts, max, n: n || (item.kind === "bait" ? max : 1), x: Math.min(x, window.innerWidth - 260),
+    y: Math.max(8, Math.min(y, window.innerHeight - 44 * (acts.length + (max > 1 ? 2.4 : 1.2)))) }
+}
+function act(a) {
+  const n = menu.value.max > 1 ? menu.value.n : 0
+  menu.value = null
+  a.f(n)
+}
+
+function under(x, y) {
+  const el = document.elementFromPoint(x, y)
+  const s = el && el.closest ? el.closest("[data-slot]") : null
+  const d = el && el.closest ? el.closest("[data-drop]") : null
+  return { slot: s ? Number(s.dataset.slot) : 0, to: d ? d.dataset.drop : "none" }
+}
+// The cells of a car under the pointer, the thing held by its middle, or null.
+function aimAt(x, y, it) {
+  const el = document.elementsFromPoint(x, y).find(e => e.dataset && e.dataset.cell)
+  if (!el) return null
+  const [comp, cx, cy] = el.dataset.cell.split(".")
+  const s = inv.value.sides.find(v => v.id === el.dataset.drop)
+  const c = s && s.comps && s.comps.find(v => v.id === comp)
+  if (!c || (comp === "tray" && !it.small)) return null            // (the tray: small tackle only)
+  const w = Math.min(it.w, c.cols), h = Math.min(it.h, c.rows)
+  const at = { side: s.id, comp, w, h, x: Math.max(1, Math.min(c.cols - w + 1, cx - Math.floor((w - 1) / 2))),
+    y: Math.max(1, Math.min(c.rows - h + 1, cy - Math.floor((h - 1) / 2))) }
+  at.ok = it.w <= c.cols && it.h <= c.rows && !s.items.some(o => o.comp === comp && !same(o, it)
+    && at.x < o.x + o.w && o.x < at.x + w && at.y < o.y + o.h && o.y < at.y + h)
+  return at
+}
+function grab(e, item, from) {
+  menu.value = null
+  if (e.button === 2) {
+    const real = from === "slot" ? all.value.find(i => i.src === "bag" && i.refKind === item.refKind && i.ref === item.ref) || item : item
+    openMenu(real, actions(item, from), stack(real), e.clientX, e.clientY)
+    return
+  }
+  if (e.button !== 0) return
+  e.preventDefault()
+  drag.value = { item, from, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false }
+  window.addEventListener("pointermove", onMove)
+  window.addEventListener("pointerup", onUp)
+}
+function onMove(e) {
+  const d = drag.value
+  if (!d) return
+  d.x = e.clientX
+  d.y = e.clientY
+  if (Math.abs(d.x - d.sx) + Math.abs(d.y - d.sy) > 6) d.moved = true
+  if (!d.moved) return
+  const u = under(d.x, d.y)
+  overSlot.value = u.slot
+  aim.value = u.slot ? null : aimAt(d.x, d.y, d.item)
+  over.value = u.slot || aim.value ? null : u.to
+}
+function onUp(e) {
+  window.removeEventListener("pointermove", onMove)
+  window.removeEventListener("pointerup", onUp)
+  const d = drag.value
+  drag.value = null
+  aim.value = null
+  over.value = null
+  overSlot.value = 0
+  if (!d) return
+  if (!d.moved) {
+    const now = performance.now()
+    if (last.id === d.item.src + d.item.id && now - last.at < 380 && d.from !== "slot") {
+      last.id = null
+      if (d.from !== "hook" && !same(d.item, inv.value.hand)) across(d.item)
+    } else last = { id: d.item.src + d.item.id, at: now }
+    return
+  }
+  const u = under(e.clientX, e.clientY)
+  const many = u.slot || d.from === "slot" || !/^(bag|ground|car:|box:)/.test(u.to) || u.to === d.item.src ? 1 : stack(d.item)
+  const at = u.slot ? null : aimAt(e.clientX, e.clientY, d.item)
+  if (at) u.to = `${at.side}#${at.comp}.${at.x}.${at.y}`
+  if (many > 1 && e.shiftKey) openMenu(d.item, [{ t: u.to === "ground" ? "Drop" : "Move", f: n => move(d.item, u.to, n) }], many, e.clientX, e.clientY, Math.ceil(many / 2))
+  else if (many > 1 && e.ctrlKey) move(d.item, u.to, Math.ceil(many / 2))
+  else drop(d.item, d.from, u)
+}
+function drop(it, from, u) {
+  if (u.slot) {
+    if (it.src === "bag") toSlot(it, u.slot)
+    else if (it.src === "shop") buy(it, true)
+    else move(it, "bag")
+    return
+  }
+  if (from === "slot") { if (u.to !== "none") call(`uiSetSlot(${it.slotNo})`); return }
+  if (u.to === "none" || u.to === it.src) { if (from === "hook" && u.to === "bag") call("uiSelectBait('none')"); return }
+  if (u.to === "hand") { if (it.kind === "rod" && it.src === "bag") equip(it); return }
+  if (u.to === "hook") { if (it.kind === "bait" && it.src === "bag") bait(it); return }
+  if (it.src === "shop") { if (u.to === "bag" || u.to === "ground") buy(it, u.to === "bag"); return }
+  move(it, u.to)
+}
+
+function onKey(e) {
+  if (e.repeat) return
+  if (e.key === "Escape" && menu.value) { menu.value = null; e.preventDefault(); return }
+  if (e.key === "Escape" || e.key === "i" || e.key === "I") { e.preventDefault(); close(); return }
+  if (card.value && card.value.src !== "ground" && card.value.src !== "shop" && (e.key === "g" || e.key === "G" || e.key === "Delete")) { e.preventDefault(); move(card.value, "ground") }
+  if (card.value && card.value.src === "bag" && /^[1-8]$/.test(e.key)) { e.preventDefault(); toSlot(card.value, e.key) }
+}
+
+// why something didn't go: said for a few seconds (the next view of the profile comes without it)
+const said = ref(null)
+let sayTimer = null
+function say(text) {
+  said.value = text
+  clearTimeout(sayTimer)
+  sayTimer = setTimeout(() => { said.value = null }, 3500)
+}
+
+events.on("BeamNGFishingProfile", data => {
+  if (data && data.error) say(data.error)
+  if (data) {
+    data.market = data.market || {}
+    data.market.orders = list(data.market.orders)
+    if (data.inv) {
+      const v = data.inv
+      v.pack = list(v.pack)
+      v.sides = list(v.sides)
+      v.far = list(v.far)
+      for (const s of v.sides) s.items = list(s.items)
+      for (const i of [...v.pack, ...v.sides.flatMap(s => s.items), v.hand, v.hook]) if (i) i.facts = list(i.facts)
+    }
+  }
+  p.value = data
+})
+
+const zoom = ref(1)
+const fit = () => { zoom.value = Math.max(0.6, Math.min(2.6, window.innerHeight / 1080, window.innerWidth / 1760)) }
+let timer = null
+onMounted(() => {
+  window.addEventListener("keydown", onKey)
+  window.addEventListener("resize", fit)
+  fit()
+  lua("beamngFishing_core.menuOpened(true)")
+  timer = setInterval(() => { if (!drag.value) lua("beamngFishing_core.requestProfile()") }, 2000)   // (the world goes on: fish spoil, cars leave)
+})
+onUnmounted(() => {
+  clearInterval(timer)
+  clearTimeout(sayTimer)
+  window.removeEventListener("keydown", onKey)
+  window.removeEventListener("resize", fit)
+  window.removeEventListener("pointermove", onMove)
+  window.removeEventListener("pointerup", onUp)
+  lua("beamngFishing_core.menuOpened(false)")
+})
+</script>
+
+<style scoped lang="scss">
+$cell: 50px;
+$text: var(--bng-off-white);
+$muted: rgba(var(--bng-off-white-rgb), 0.55);
+$line: rgba(255, 255, 255, 0.055);
+$accent: var(--bng-orange-b400);
+$head: Overpass, var(--fnt-defs);
+$plate: linear-gradient(180deg, rgba(27, 30, 32, 0.97), rgba(17, 19, 21, 0.97));
+
+.bfi {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; user-select: none;
+  background: radial-gradient(ellipse at center, rgba(6, 8, 9, 0.55), rgba(6, 8, 9, 0.88)); color: $text; font: 400 15px/1.35 var(--fnt-defs);
+}
+.bfi-table { position: relative; display: flex; gap: 14px; height: 940px; }
+.grow { flex: 1; }
+.lbl { font-size: 12px; color: $muted; }
+.bfi-panel {
+  width: 13 * $cell + 38px; box-sizing: border-box; display: flex; flex-direction: column; padding: 14px 12px 12px 18px;
+  background: $plate; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 18px 50px rgba(0, 0, 0, 0.55);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+}
+.bfi-scroll { flex: 1; min-height: 0; overflow-y: scroll; margin-right: -6px;
+  &::-webkit-scrollbar { width: 6px; } &::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); } }
+
+/* a heading: the name, a note, how full */
+.bfi-head { display: flex; align-items: center; gap: 10px; min-height: 32px; padding-right: 4px;
+  h2 { margin: 0; font: 800 italic 20px/1.1 $head; white-space: nowrap; }
+  .note { font-size: 13px; color: $muted; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .load { font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .cash { font: 800 italic 20px/1 $head; color: var(--bng-add-green-400); margin-left: 12px; }
+}
+.bfi-bar { height: 3px; margin: 2px 6px 8px 0; background: rgba(255, 255, 255, 0.08);
+  i { display: block; height: 100%; background: rgba(var(--bng-off-white-rgb), 0.55); &.hot { background: $accent; } }
+  &.big { height: 5px; margin: 8px 0 10px; } }
+.bfi-side { padding: 0 0 14px; &.over .bfi-grid { box-shadow: inset 0 0 0 2px $accent; } }
+.bfi-right.over .bfi-grid { box-shadow: inset 0 0 0 2px $accent; }
+
+/* a car's places, side by side */
+.bfi-comps { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px; }
+.bfi-comp .lbl { display: block; margin-bottom: 3px; }
+.lbl.under { display: block; margin: 8px 0 3px; }
+
+/* the cells */
+.bfi-grid {
+  display: grid; grid-template-columns: repeat(13, $cell); grid-auto-rows: $cell; grid-auto-flow: row dense; width: 13 * $cell; min-height: 2 * $cell;
+  background-color: rgba(0, 0, 0, 0.35);
+  background-image: linear-gradient(90deg, $line 1px, transparent 1px), linear-gradient(180deg, $line 1px, transparent 1px);
+  background-size: $cell $cell;
+  &.tall { min-height: 14 * $cell; }
+  &.low { min-height: 2 * $cell; }
+  &.real { min-height: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+  .aim { z-index: 2; pointer-events: none; background: rgba(120, 210, 120, 0.25); box-shadow: inset 0 0 0 2px rgba(140, 225, 140, 0.8);
+    &.no { background: rgba(230, 90, 80, 0.25); box-shadow: inset 0 0 0 2px rgba(240, 110, 95, 0.8); } }
+}
+.bfi-item {
+  position: relative; min-width: 0; min-height: 0; margin: 1px; cursor: grab;
+  background: linear-gradient(160deg, rgba(150, 160, 165, 0.17), rgba(120, 130, 135, 0.07)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  img { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: contain; pointer-events: none;
+    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.6)); }
+  &:hover { background: linear-gradient(160deg, rgba(200, 208, 212, 0.3), rgba(150, 160, 165, 0.14)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+  &.gold { background: linear-gradient(160deg, rgba(255, 201, 60, 0.32), rgba(255, 201, 60, 0.08)); }
+  &.want { box-shadow: inset 0 0 0 1px $accent; }
+  &.poor img { opacity: 0.45; }
+  &.held { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+  &.lifted { opacity: 0.3; }
+}
+.n, .s, .cost { position: absolute; font: 600 12px/1 var(--fnt-defs); pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.n { right: 4px; bottom: 6px; }
+.s { left: 4px; top: 4px; color: $accent; }
+.cost { right: 4px; top: 4px; color: var(--bng-add-green-400); &.poor { color: var(--bng-add-red-400, #ff6b5e); } &.want { color: $accent; } }
+.cond { position: absolute; left: 3px; right: 3px; bottom: 2px; height: 3px; background: rgba(0, 0, 0, 0.55); u { display: block; height: 100%; } }
+
+/* the middle: what you fish with, and the card */
+.bfi-mid { width: 290px; display: flex; flex-direction: column; gap: 14px; }
+.bfi-gear { display: flex; gap: 8px; }
+.bfi-equip {
+  position: relative; height: 130px; background: $plate; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  &.rod { flex: 1; } &.hook { width: 92px; }
+  .lbl { position: absolute; left: 8px; top: 6px; }
+  .fill { position: absolute; inset: 14px 6px 4px; cursor: grab; img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.6)); } }
+  .bare { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: $muted; font-size: 13px; }
+  &.over { box-shadow: inset 0 0 0 2px $accent; }
+}
+.bfi-card {
+  flex: 1; display: flex; flex-direction: column; background: $plate; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); padding: 16px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+  .pic { height: 170px; margin-bottom: 12px; img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.6)); } }
+  h3 { margin: 0; font: 800 italic 22px/1.15 $head; &.gold { color: var(--bng-ter-yellow-300); } }
+  .meta { color: $muted; margin-top: 2px; }
+  p { margin: 12px 0 0; line-height: 1.45; color: rgba(var(--bng-off-white-rgb), 0.82); }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; margin: 16px 0 0; }
+  dt { color: $muted; } dd { margin: 0; font-weight: 600; text-align: right; }
+  .price { margin-top: auto; font: 800 italic 26px/1 $head; color: var(--bng-add-green-400); &.poor { color: var(--bng-add-red-400, #ff6b5e); }
+    em { font: 400 14px/1 var(--fnt-defs); color: $muted; margin-left: 6px; } }
+  .idle { margin: auto 0; display: grid; gap: 16px; color: $muted; font-size: 14px; }
+  kbd { font: 600 13px/1 var(--fnt-defs); color: $text; background: rgba(255, 255, 255, 0.1); padding: 3px 7px; }
+}
+
+/* the numbers */
+.bfi-slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 12px 6px 0 0; }
+.slot { position: relative; height: 72px; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); cursor: grab;
+  img { position: absolute; inset: 7px; width: calc(100% - 14px); height: calc(100% - 14px); object-fit: contain; pointer-events: none; }
+  .bare { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: $muted; }
+  &.none { cursor: default; .s { color: $muted; } }
+  &.over { box-shadow: inset 0 0 0 2px $accent; }
+  &:hover:not(.none) { background: rgba(255, 255, 255, 0.1); } }
+
+.bfi-orders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 8px; font-size: 14px;
+  .order { display: flex; align-items: center; gap: 6px; font-weight: 600; img { width: 44px; height: 22px; object-fit: contain; }
+    em { font-style: normal; font-weight: 400; color: $muted; } &.done { opacity: 0.4; } } }
+.bfi-foot { padding: 6px 4px 0 0; .line { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; border-top: 1px solid $line;
+  img { width: 30px; height: 26px; object-fit: contain; } } }
+
+.bfi-btn { border: 0; padding: 7px 14px; font: 600 14px/1.1 var(--fnt-defs); color: $text; background: var(--bng-orange-500); cursor: pointer; white-space: nowrap;
+  &:hover:not(:disabled) { background: var(--bng-orange-b400); } &:disabled { opacity: 0.35; cursor: default; }
+  &.quiet { background: rgba(255, 255, 255, 0.09); &:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); } } }
+.bfi-x { border: 0; width: 30px; height: 30px; margin-left: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: $text;
+  background: rgba(255, 255, 255, 0.09); cursor: pointer; &:hover { background: var(--bng-orange-500); } }
+
+.bfi-menu { position: fixed; z-index: 20; min-width: 210px; background: rgba(20, 22, 24, 0.98); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 12px 30px rgba(0, 0, 0, 0.6);
+  .ttl { padding: 9px 14px 7px; font-size: 13px; color: $muted; }
+  .act { display: block; width: 100%; border: 0; background: none; color: $text; text-align: left; padding: 11px 14px; font: 400 15px/1.1 var(--fnt-defs); cursor: pointer;
+    &:hover { background: var(--bng-orange-500); } }
+  .many { display: flex; align-items: center; gap: 8px; padding: 2px 12px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    button { width: 28px; height: 28px; border: 0; background: rgba(255, 255, 255, 0.1); color: $text; font: 600 18px/1 var(--fnt-defs); cursor: pointer; &:hover { background: var(--bng-orange-500); } }
+    input { width: 96px; accent-color: var(--bng-orange-500); } b { min-width: 46px; text-align: right; font-size: 16px; } small { font-weight: 400; color: $muted; } } }
+.bfi-ghost { position: fixed; z-index: 30; transform: translate(-50%, -50%); pointer-events: none; opacity: 0.92;
+  img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.7)); } }
+.bfi-toast { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 12px 22px; background: rgba(20, 22, 24, 0.98); font-weight: 600;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 12px 30px rgba(0, 0, 0, 0.6); border-left: 4px solid $accent; }
+</style>

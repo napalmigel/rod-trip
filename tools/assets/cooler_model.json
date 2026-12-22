@@ -1,0 +1,23 @@
+{
+ "source": "Poly Haven \"Plastic Container\" (CC0, PierreB3D): https://polyhaven.com/a/plastic_container",
+ "mesh": "bfishv_cooler",
+ "material": "bfishv_cooler_ph",
+ "bounds": [
+  [
+   -0.31,
+   -0.2169,
+   0.0
+  ],
+  [
+   0.31,
+   0.2169,
+   0.2976
+  ]
+ ],
+ "maps": {
+  "baseColorMap": "/vehicles/bfish_item/cooler_d.color.png",
+  "normalMap": "/vehicles/bfish_item/cooler_n.normal.png",
+  "roughnessMap": "/vehicles/bfish_item/cooler_r.data.png",
+  "ambientOcclusionMap": "/vehicles/bfish_item/cooler_ao.data.png"
+ }
+}

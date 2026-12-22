@@ -1,0 +1,544 @@
+-- The inventory: your backpack beside what you stand at, as S.T.A.L.K.E.R., Tarkov or DayZ have it (I, or E on a
+-- cooler or a stall; the screen is TackleBox.vue). It is made of what is really there: the backpack (rods, baits, camp
+-- gear, ice, and pockets.lua's fish and containers), the containers and cars within reach, what lies on the ground
+-- round you, and at a market the trader. Everything goes from one to another by one function, move(from, id, to), and
+-- what can't go stays where it was. A place is a string: 'bag', 'box:<a container's kind>', 'car:<its key>' (or cells of
+-- them, grids.lua's: 'car:<its key>#<compartment>.<column>.<row>', 'box:cooler#tray.<column>.<row>'), 'ground', 'shop'. core.lua gives what it knows in setup's cx and calls gather, view, move and hold.
+local M = {}
+local gear = require('beamngFishing/gear')
+local camp = require('beamngFishing/camp')
+local containers = require('beamngFishing/containers')
+local profile = require('beamngFishing/profile')
+local pockets = require('beamngFishing/pockets')
+local stow = require('beamngFishing/stow')
+local grids = require('beamngFishing/grids')
+local tray = require('beamngFishing/tray')
+local freshness = require('beamngFishing/freshness')
+local fight = require('beamngFishing/fight')
+local items = require('beamngFishing/items')
+local outing = require('beamngFishing/outing')
+local trunk = require('beamngFishing/trunk')
+local locate = require('beamngFishing/locate')
+
+M.REACH_M = 4               -- m: a container or a thing this near is one you can reach into
+M.CAR_M = 2.2               -- m from a car's side: near enough to load it
+M.CARS = 3                  -- cars shown at most
+
+local cx                    -- core.lua's: { P, save, st, player, weightText, loadText, lineOut, stowRod, weighBox, air,
+                            --   sellables, sellOne, shop (how you can trade here), marketName, distText }
+function M.setup(c) cx = c end
+
+local function kgOf(p, t)
+  if t.kind ~= 'gear' then
+    if t.kind == 'fish' and t.c.junk then return items.MASS['junk_' .. t.c.id] or 1 end
+    return pockets.mass(p, t)
+  end
+  local r = t.rec
+  return items.MASS[r.kind == 'camp' and r.id or r.kind == 'ice' and 'ice' or (r.kind == 'rod' and 'rod_' or 'pack_') .. r.id] or 0.2
+end
+
+-- The tackle you have on you: { { kind, id, n } ... } (n: how many; -1: one of a kind).
+local function tackle(p)
+  local out = {}
+  for _, r in ipairs(gear.RODS) do if p.rods[r.id] then out[#out + 1] = { kind = 'rod', id = r.id, n = -1 } end end
+  for _, b in ipairs(gear.BAITS) do
+    local n = b.id ~= 'none' and tonumber(p.baits[b.id]) or 0
+    if n > 0 then out[#out + 1] = { kind = 'bait', id = b.id, n = n } end
+  end
+  for _, g in ipairs(camp.GEAR) do
+    local n = camp.count(p, g.id)
+    if n > 0 then out[#out + 1] = { kind = 'camp', id = g.id, n = n } end
+  end
+  if (tonumber(p.ice) or 0) > 0 then out[#out + 1] = { kind = 'ice', id = 'ice', n = p.ice } end
+  return out
+end
+
+-- kg of it all.
+function M.gearKg(p)
+  local kg = 0
+  for _, g in ipairs(tackle(p)) do
+    kg = kg + kgOf(p, { kind = 'gear', rec = g }) * ((g.kind == 'camp' or g.kind == 'ice') and g.n or 1)
+  end
+  return kg
+end
+
+-- Your containers that are neither in the world nor in a car: in the backpack.
+function M.gather()
+  local p = cx.P()
+  return pockets.gather(p, function(kind)
+    if stow.find(p, kind) then return true end
+    for _, it in pairs(items.all()) do if it.kind == kind then return true end end
+    return false
+  end)
+end
+
+------------------------------------------------------------------------------------------
+-- what's within reach
+
+local function here()
+  local pl = cx.player()
+  return pl and pl.walking and not pl.boat and pl.pos or nil, pl
+end
+
+-- The cars you can load: those beside you, and at a market those parked at its stall.
+local function cars()
+  local pos, out, seen = here(), {}, {}
+  if not pos then return out end
+  for _, car in ipairs(trunk.near(pos, M.CAR_M)) do
+    if #out < M.CARS and not seen[car.key] then out[#out + 1], seen[car.key] = car, true end
+  end
+  for _, c in ipairs(cx.parked()) do
+    local o = not seen[c.key] and trunk.find(c.key, pos)
+    if o then out[#out + 1], seen[c.key] = trunk.car(o), true end
+  end
+  return out
+end
+
+-- Where a container of yours is, if you can reach into it: 'on your back', 'beside you', 'in the ...'; else nil.
+local function reach(kind, near)
+  local p = cx.P()
+  if pockets.get(p, kind) then return 'on your back' end
+  local pos = here()
+  for id, it in pairs(items.all()) do
+    if it.kind == kind then
+      local f = pos and items.frame(id)
+      return f and (f.centre - pos):length() <= M.REACH_M and 'beside you' or nil
+    end
+  end
+  local key = stow.find(p, kind)
+  for _, car in ipairs(key and near or {}) do if car.key == key then return 'in the ' .. car.name end end
+end
+
+-- What lies round you: item ids, the nearest first.
+local function onGround()
+  local pos, out = here(), {}
+  if not pos then return out end
+  local rest = cx.st().rest
+  for id, it in pairs(items.all()) do
+    if not it.hanging and it.kind ~= 'minnow' and not (rest and rest.id == id) then
+      local f = items.frame(id)
+      local d = f and (f.centre - pos):length()
+      if d and d <= M.REACH_M then out[#out + 1] = { id = id, d = d } end
+    end
+  end
+  table.sort(out, function(a, b) return a.d < b.d end)
+  return out
+end
+
+------------------------------------------------------------------------------------------
+-- from here to there
+
+-- n of a pack of bait (rec, in the world or in a car), when that's not all of it: a pack of its own, and a function
+-- that puts it back; nil: the whole pack.
+local function split(p, rec, n)
+  local all = rec and rec.kind == 'bait' and tonumber(rec.count) or 0
+  n = math.floor(tonumber(n) or all)
+  if n < 1 or n >= all then return nil end
+  rec.count = all - n
+  local part = profile.record(p, 'bait', rec.id, n)
+  return { kind = 'gear', rec = part }, function()
+    stow.unlist(p, part)
+    rec.count = rec.count + n
+  end
+end
+
+-- A thing out of a place (n of a pack of bait; nil: all): it, and a function that puts it back; or nil and why.
+local function takeFrom(from, id, n)
+  local p, st = cx.P(), cx.st()
+  if from == 'bag' then
+    local kind, gid = tostring(id):match('^(%a+):(.+)$')
+    if kind == 'packed' then
+      local slot = profile.slotOf(p, 'packed', gid)
+      local t = pockets.take(p, gid)
+      if not t then return nil, 'It is not there any more' end
+      return t, function() pockets.put(p, slot, t) end
+    end
+    local inUse = (kind == 'rod' and gid == p.rod) or (kind == 'bait' and gid == p.bait)
+    if inUse and (st.rest or cx.lineOut()) then return nil, 'Reel in first' end
+    local rec, why
+    if kind == 'camp' then rec, why = camp.setDown(p, gid) else rec, why = profile.drop(p, kind, gid, n) end
+    if not rec then return nil, why or 'It is not there any more' end
+    if kind == 'rod' and inUse and st.phase ~= 'off' then cx.stowRod() end
+    return { kind = 'gear', rec = rec }, function() profile.take(p, rec.key) end
+  end
+  if from == 'ground' then
+    local it = items.get(tonumber(id))
+    if not it or it.hanging then return nil, 'It is not there any more' end
+    if st.rest and st.rest.id == tonumber(id) then return nil, 'Your rod is in it' end
+    local part, back = split(p, it.data, n)
+    if part then return part, back end
+    return outing.thingOf(it), function() end, function()
+      items.remove(tonumber(id))
+      if st.lookItem == tonumber(id) then st.lookItem = nil end
+      st.unhookHeld = false
+    end
+  end
+  local where, key = tostring(from):match('^(%a+):(.+)$')
+  if where == 'box' then
+    local i, k = tonumber(id), tonumber(tostring(id):match('^t(%d+)$'))
+    if not (containers.isBox(key) and reach(key, cars())) then return nil, 'Out of reach' end
+    if k then                                            -- (out of its tackle tray)
+      local all = tray.things(p)[k]
+      local part, back = split(p, all and all.rec, n)
+      if part then return part, back end
+      local slot, t = all and all.slot, tray.take(p, k)
+      if not t then return nil, 'It is not there any more' end
+      cx.weighBox(key)
+      return t, function() tray.put(p, t, t.kg, slot) cx.weighBox(key) end
+    end
+    local c = i and profile.takeOut(p, key, i)
+    if not c then return nil, 'It is not there any more' end
+    cx.weighBox(key)
+    return { kind = 'fish', c = c }, function() table.insert(profile.contents(p, key), i, c) cx.weighBox(key) end
+  elseif where == 'car' then
+    local car = p.cars[key]
+    local ok = car and not trunk.find(key, here() or core_camera.getPosition())    -- (one that isn't on this map too)
+    for _, c in ipairs(cars()) do ok = ok or c.key == key end
+    if not ok then return nil, 'Out of reach' end
+    local whole = car.things[tonumber(id) or 0]
+    local part, back = split(p, whole and whole.rec, n)
+    if part then return part, back end
+    local name, was = car.name, whole and whole.slot
+    local t = stow.take(p, key, tonumber(id))
+    if not t then return nil, 'It is not there any more' end
+    return t, function()
+      stow.put(p, key, name, t, math.huge, true)
+      t.slot = was
+    end
+  end
+  return nil, 'Nothing there'
+end
+
+-- A key with cells, '<key>#<compartment>.<column>.<row>': the key, and the cells ({ c, x, y }; nil: anywhere in it).
+local function cellsOf(key)
+  local k, c, x, y = tostring(key):match('^(.+)#(%a+)%.?(%d*)%.?(%d*)$')
+  if k then return k, { c = c, x = tonumber(x), y = tonumber(y) } end
+  return key
+end
+
+local function carHere(key)
+  for _, car in ipairs(cars()) do if car.key == key then return car end end
+end
+
+-- A thing into a place: true (and a word on where it went), or false and why.
+local function giveTo(to, t)
+  local p = cx.P()
+  if to == 'bag' then
+    if t.kind ~= 'gear' then
+      local ok, why = pockets.put(p, nil, t, M.gearKg(p))
+      return ok and true or false, why
+    end
+    local kg = pockets.load(p) + M.gearKg(p)
+    if kg + kgOf(p, t) > pockets.CARRY_KG and kgOf(p, t) > 1 then
+      return false, string.format('Too heavy: you carry %d of %d kg', math.floor(kg + 0.5), pockets.CARRY_KG)
+    end
+    t.rec.lit = nil
+    profile.take(p, t.rec.key)
+    return true
+  elseif to == 'ground' then
+    local pos = here()
+    if not (pos and items.canSpawn()) then return false, 'On foot only: get out first (F)' end
+    if not outing.setDown(t, pos) then return false, 'It can not be set down here' end
+    return true
+  end
+  local where, key = tostring(to):match('^(%a+):(.+)$')
+  local want
+  key, want = cellsOf(key)
+  if where == 'box' and containers.isBox(key) then
+    if not reach(key, cars()) then return false, 'Out of reach' end
+    local name = profile.boxSpec(p, key).name:lower()
+    local ok, why
+    if t.kind == 'fish' then ok, why = profile.storeCatch(p, t.c, key)
+    elseif t.rec and t.rec.kind == 'ice' then ok, why = profile.addIce(p, key, t.rec.key)
+    elseif key == 'cooler' then
+      ok, why = tray.put(p, t, kgOf(p, t), want)
+      if not ok then return false, 'The ' .. name .. ': ' .. why end
+      cx.weighBox(key)
+      return true
+    else return false, 'Only fish go in the ' .. name end
+    if not ok then
+      return false, why == 'big' and 'Too big for the ' .. name or why == 'noice' and 'The ' .. name .. ' keeps no ice'
+        or 'The ' .. name .. ' is full'
+    end
+    cx.weighBox(key)
+    outing.note(t.kind ~= 'fish' and 'ice' or (key == 'cooler' and not t.c.junk and 'cooler') or nil)
+    return true
+  elseif where == 'car' then
+    local car = carHere(key)
+    if not car then return false, 'Out of reach' end
+    local ok, why = outing.store(car, t, want)
+    if ok then outing.note(containers.isBox(t.kind) and 'stow' or nil) end
+    return ok, why
+  end
+  return false, 'It does not go there'
+end
+
+-- What's at a place, without taking it.
+local function peek(from, id)
+  local p = cx.P()
+  if from == 'bag' then
+    local e = pockets.get(p, tostring(id):match('^packed:(.+)$'))
+    return e and e.t
+  elseif from == 'ground' then
+    local it = items.get(tonumber(id))
+    return it and outing.thingOf(it)
+  end
+  local where, key = tostring(from):match('^(%a+):(.+)$')
+  if where == 'box' and containers.isBox(key) then
+    local c, k = profile.contents(p, key)[tonumber(id)], tonumber(tostring(id):match('^t(%d+)$'))
+    return k and tray.things(p)[k] or c and { kind = 'fish', c = c }
+  end
+  return where == 'car' and stow.things(p, key)[tonumber(id)] or nil
+end
+
+-- Sell what's there: true, or false and why.
+local function sell(from, id)
+  local t = peek(from, id)
+  if not (t and t.kind == 'fish') then return false, 'The market only buys fish' end
+  for _, s in ipairs(cx.sellables()) do
+    if s.c == t.c then return cx.sellOne(s) ~= nil, 'Nothing to sell' end
+  end
+  return false, cx.shop() and 'Bring it to the stall' or 'Sell at a market'
+end
+
+-- A thing (id, at the place from) moved to another place; n: how many of a pack of bait (nil: all), of the same camp
+-- gear or bags of ice (nil: one). True, or false and why.
+function M.move(from, id, to, n)
+  if from == to then return true end
+  if to == 'shop' then return sell(from, id) end
+  local where, key = tostring(to):match('^(%a+):(.+)$')
+  local want
+  key, want = cellsOf(key)
+  if want and from == 'box:' .. key then                 -- (to other cells of the tray)
+    return tray.shift(cx.P(), tostring(id):match('^t(%d+)$'), want)
+  elseif want and from == where .. ':' .. key then       -- (... of the same car)
+    local car = carHere(key)
+    if not car then return false, 'Out of reach' end
+    return outing.shift(car, id, want)
+  end
+  n = tonumber(n)
+  if n and from == 'bag' and (tostring(id):find('^camp:') or tostring(id):find('^ice:')) then
+    for i = 1, math.max(1, math.floor(n)) do             -- (each a thing of its own)
+      local ok, why = M.move(from, id, to)
+      if not ok then return i > 1, why end
+    end
+    return true
+  end
+  local t, back, done = takeFrom(from, id, n)
+  if not t then return false, back end
+  local ok, why = giveTo(to, t)
+  if not ok then back() return false, why end
+  if done then done() end
+  return true
+end
+
+-- A thing into your hands (the screen is closed by then): true, or false and why.
+function M.hold(from, id)
+  local pos = here()
+  if not (pos and items.canSpawn()) then return false, 'On foot only: get out first (F)' end
+  if items.carried() then return false, 'Your hands are full' end
+  if cx.lineOut() and not cx.st().rest then return false, 'Reel in first' end
+  local t = peek(from, id)
+  if t and containers.isBox(t.kind) and not containers.liftable(pockets.mass(cx.P(), t)) then
+    return false, 'Too heavy to lift: empty it first'
+  end
+  local back, done
+  t, back, done = takeFrom(from, id)
+  if not t then return false, back end
+  if done then done() end
+  if not outing.intoHands(t) then
+    if not done or not giveTo('bag', t) then back() end
+    return false, 'It can not be taken out here'
+  end
+  if cx.st().phase == 'ready' then cx.stowRod() end    -- (both hands for it)
+  return true
+end
+
+------------------------------------------------------------------------------------------
+-- the screen's view
+
+local function r1(x) return math.floor((tonumber(x) or 0) * 10 + 0.5) / 10 end
+
+local function facts(p, t)
+  local out = {}
+  local function add(k, v) out[#out + 1] = { k = k, v = v } end
+  local r = t.rec
+  if r and r.kind == 'rod' then
+    local g = gear.rod(r.id)
+    add('Cast', g.cast .. ' m') add('Line', g.strength .. 'x') add('Reel', g.reel .. ' m/s') add('Spool', g.line .. ' m')
+    add('Drag', math.floor((profile.dragOf(p, r.id) or fight.DRAG) * 100 + 0.5) .. ' %')
+  elseif containers.isBox(t.kind) then
+    local spec, n = profile.boxSpec(p, t.kind), #profile.contents(p, t.kind)
+    add('Load', cx.loadText(profile.boxLoad(p, t.kind), spec.cap))
+    add('Fish', n)
+    add('Takes fish up to', cx.weightText(spec.maxFish))
+  end
+  return out
+end
+
+local function descOf(t)
+  local r = t.rec
+  if t.kind == 'fish' then
+    local c = t.c
+    return (c.junk and 'Junk. Worth a dollar or two.') or (c.place and 'Caught at ' .. c.place .. '.') or nil
+  end
+  if not r then
+    local b = t.kind == 'cooler' and gear.ICE and 'Keeps your catch fresh with a bag of ice in it.' or gear.box(t.kind) and gear.box(t.kind).desc
+    return b
+  end
+  local g = r.kind == 'rod' and gear.rod(r.id) or r.kind == 'bait' and gear.bait(r.id) or r.kind == 'camp' and camp.gear(r.id)
+    or gear.ICE
+  return g and g.desc
+end
+
+-- One item for the screen. quotes: what the market pays for each catch ({ [c] = q }).
+local function entry(p, src, id, t, quotes, more)
+  local w, h = grids.cells(t)
+  local r = t.rec
+  local plain = r and { kind = 'gear', rec = { kind = r.kind, id = r.id } } or t
+  local e = { src = src, id = tostring(id), kind = r and r.kind or t.kind, name = stow.name(p, plain), icon = stow.icon(t),
+    w = w, h = h, weight = cx.weightText(kgOf(p, t)), desc = descOf(t), facts = facts(p, t),
+    count = r and r.kind == 'bait' and (tonumber(r.count or r.n) or 1) or -1, small = tray.takes(t) }
+  if t.kind == 'fish' then
+    local q = quotes[t.c]
+    e.fresh, e.grade = not t.c.junk and (t.c.fresh or 1) or nil, freshness.grade(t.c)
+    e.gold, e.trophy, e.tier, e.alive = t.c.gold == true, t.c.trophy == true, t.c.tier, (t.c.alive or 0) > 0
+    e.price, e.sell = q and q.price or freshness.price(t.c), q ~= nil
+    e.order, e.away = q ~= nil and q.order ~= nil, q ~= nil and q.away == true
+  elseif containers.isBox(t.kind) then
+    e.count = #profile.contents(p, t.kind)
+    if e.count == 0 then e.count = -1 end
+  end
+  for k, v in pairs(more or {}) do e[k] = v end
+  return e
+end
+
+local function goods(p)
+  local out = {}
+  local function add(kind, id, t, price, more)
+    local e = entry(p, 'shop', kind .. ':' .. tostring(id), t, {}, more)
+    e.buyKind, e.buyId, e.price, e.poor, e.count = kind, id, price, p.money < price, more and more.count or -1
+    e.facts = more and more.facts or e.facts
+    out[#out + 1] = e
+  end
+  local lying = {}
+  for _, rec in ipairs(p.dropped) do lying[rec.kind .. ':' .. rec.id] = true end
+  for _, b in ipairs(gear.BAITS) do
+    if (b.pack or 0) > 0 then add('bait', b.id, { kind = 'gear', rec = { kind = 'bait', id = b.id } }, b.price, { count = b.pack }) end
+  end
+  add('ice', 'ice', { kind = 'gear', rec = { kind = 'ice', id = 'ice' } }, gear.ICE.price)
+  for _, r in ipairs(gear.RODS) do
+    if not (p.rods[r.id] or lying['rod:' .. r.id] or r.price <= 0) then
+      add('rod', r.id, { kind = 'gear', rec = { kind = 'rod', id = r.id } }, r.price)
+    end
+  end
+  for _, g in ipairs(camp.GEAR) do add('camp', g.id, { kind = 'gear', rec = { kind = 'camp', id = g.id } }, g.price) end
+  for _, c in ipairs(gear.COOLERS) do
+    if c.level == p.coolerLevel + 1 then
+      add('cooler', c.level, { kind = 'cooler' }, c.price, { name = c.name, desc = 'In place of your ' .. profile.boxSpec(p, 'cooler').name:lower()
+        .. '; what is in it moves over.', facts = { { k = 'Holds', v = c.cap .. ' kg' }, { k = 'Takes fish up to', v = c.maxFish .. ' kg' } },
+        weight = cx.weightText(c.mass) })
+    end
+  end
+  for _, b in ipairs(gear.BOXES) do
+    if not profile.owns(p, b.id) then
+      add('box', b.id, { kind = b.id }, b.price, { weight = cx.weightText(b.mass),
+        facts = { { k = 'Holds', v = b.cap .. ' kg' }, { k = 'Takes fish up to', v = b.maxFish .. ' kg' } } })
+    end
+  end
+  return out
+end
+
+-- a container's line: how full, how cold, its ice
+local function boxNote(p, kind)
+  local spec = profile.boxSpec(p, kind)
+  local wet = false
+  for id, it in pairs(items.all()) do if it.kind == kind then wet = items.wet(id) end end
+  if containers.keepsAlive(spec, wet) then return 'keeps them alive' end
+  if kind == 'keepnet' then return 'set it in the water to keep them alive' end
+  local state, air = kind == 'cooler' and p.boxes.cooler or nil, cx.air()
+  local temp = string.format('%d °C', math.floor(containers.temp(spec, state, air) + 0.5))
+  if kind == 'freezer' then return temp .. ' · never spoils' end
+  if not containers.takesIce(spec) then return temp .. ', no ice' end
+  local left = containers.iceLeft(state, air)
+  return temp .. (left == math.huge and ' · on ice' or left and string.format(' · ice for %.1f h', left / 3600) or ' · needs ice')
+end
+
+function M.view()
+  M.gather()
+  profile.syncHotbar(cx.P())
+  local p, st, near = cx.P(), cx.st(), cars()
+  local quotes = {}
+  for _, s in ipairs(cx.sellables()) do quotes[s.c] = s.q end
+  local out = { kg = r1(pockets.load(p) + M.gearKg(p)), cap = pockets.CARRY_KG, pack = {}, sides = {}, far = {} }
+  out.weight = cx.loadText(out.kg, out.cap)
+  for _, g in ipairs(tackle(p)) do
+    local more = { refKind = g.kind, ref = g.id, slot = profile.slotOf(p, g.kind, g.id) }
+    if g.kind == 'camp' or g.kind == 'ice' then more.count = g.n > 1 and g.n or -1 end
+    local e = entry(p, 'bag', g.kind .. ':' .. g.id, { kind = 'gear', rec = g }, quotes, more)
+    if g.kind == 'rod' and g.id == p.rod then
+      e.inHand = st.phase ~= 'off'
+      out.hand = e
+    elseif g.kind == 'bait' and g.id == p.bait then out.hook = e
+    else out.pack[#out.pack + 1] = e end
+  end
+  for _, e in ipairs(p.pack or {}) do
+    out.pack[#out.pack + 1] = entry(p, 'bag', 'packed:' .. e.id, e.t, quotes,
+      { refKind = 'packed', ref = e.id, slot = profile.slotOf(p, 'packed', e.id) })
+  end
+  -- (the big ones first: they pack well)
+  for i, e in ipairs(out.pack) do e.at = i end
+  table.sort(out.pack, function(x, y)
+    if x.h * x.w ~= y.h * y.w then return x.h * x.w > y.h * y.w end
+    return x.at < y.at
+  end)
+  if cx.shop() then
+    out.sides[1] = { id = 'shop', kind = 'shop', name = cx.marketName() or 'The shop', items = goods(p) }
+  end
+  for _, kind in ipairs(containers.KINDS) do
+    local at = profile.owns(p, kind) and reach(kind, near)
+    if at then
+      local spec = profile.boxSpec(p, kind)
+      local s = { id = 'box:' .. kind, kind = 'box', name = spec.name, note = at .. ' · ' .. boxNote(p, kind), icon = kind,
+        load = cx.loadText(profile.boxLoad(p, kind), spec.cap), full = math.min(1, profile.boxLoad(p, kind) / spec.cap), items = {} }
+      for i, c in ipairs(profile.contents(p, kind)) do s.items[i] = entry(p, s.id, i, { kind = 'fish', c = c }, quotes) end
+      if kind == 'cooler' then
+        local c = tray.comps(p)[1]
+        s.comps = { { id = c.id, name = c.name, cols = c.cols, rows = c.rows } }
+        for i, t in ipairs(tray.things(p)) do
+          s.items[#s.items + 1] = entry(p, s.id, 't' .. i, t, quotes, t.slot and { comp = 'tray', x = t.slot.x, y = t.slot.y })
+        end
+      end
+      out.sides[#out.sides + 1] = s
+    elseif profile.owns(p, kind) then
+      out.far[#out.far + 1] = kind
+    end
+  end
+  local shown = {}
+  local function carSide(key, name, note, car)
+    shown[key] = true
+    local s = { id = 'car:' .. key, kind = 'car', name = name, note = note, icon = 'car', items = {} }
+    for _, c in ipairs(car and outing.gridsOf(car) or {}) do
+      s.comps = s.comps or {}
+      s.comps[#s.comps + 1] = { id = c.id, name = c.name, cols = c.cols, rows = c.rows }
+    end
+    for i, t in ipairs(stow.things(p, key)) do
+      s.items[i] = entry(p, s.id, i, t, quotes, s.comps and t.slot and { comp = t.slot.c, x = t.slot.x, y = t.slot.y })
+    end
+    out.sides[#out.sides + 1] = s
+  end
+  for _, car in ipairs(near) do carSide(car.key, car.name, 'beside you', car) end
+  local ground = { id = 'ground', kind = 'ground', name = 'On the ground', note = 'round you', items = {} }
+  for _, g in ipairs(onGround()) do
+    ground.items[#ground.items + 1] = entry(p, 'ground', g.id, outing.thingOf(items.get(g.id)), quotes,
+      { held = items.carried() == g.id })
+  end
+  out.sides[#out.sides + 1] = ground
+  local pos = here() or core_camera.getPosition()
+  for _, car in ipairs(stow.list(p)) do
+    if not shown[car.key] and not trunk.find(car.key, pos) then carSide(car.key, car.name, 'not on this map: take your things out') end
+  end
+  return out
+end
+
+return M

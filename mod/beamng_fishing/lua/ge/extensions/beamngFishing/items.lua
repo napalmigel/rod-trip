@@ -1,0 +1,644 @@
+-- The physical items: fish on the bank, the cooler and the other containers (keepnet, livewell, chest freezer), rods,
+-- bait packs, bags of ice and camp gear (camp.lua: a bank stick, a lantern, a minnow trap) as things in the world
+-- (vehicles/bfish_item, one part each; lua/vehicle/controller/bfishItem.lua is their own side). Spawning and
+-- forgetting them, what the player looks at, carrying, dropping and throwing, a landed fish flopping back toward the
+-- water (and getting away if it makes it), a fish or a bag of ice put on a container going into it, a container's
+-- weight following what's in it, the keepnet staying where it was set in the water, camp gear standing up where it's
+-- set down.
+local freshness = require('beamngFishing/freshness')
+local containers = require('beamngFishing/containers')
+
+local M = {}
+
+M.MODEL = 'bfish_item'
+M.REACH = 2.6               -- m: how far away an item can be picked up
+M.HOLD_DIST = 1.15          -- m in front of the eyes where a carried item floats (the wheel: HOLD_MIN .. HOLD_MAX)
+M.HOLD_MIN, M.HOLD_MAX = 0.6, 2.0
+M.HOLD_CLEAR = 0.15         -- m a held item is kept above the ground (looking down, the point is in it)
+M.THROW_SPEED = 7           -- m/s
+M.FLOP_EVERY_S = 0.8        -- s between updates of a fish's flopping (its strength, the way to the water)
+M.STUN_S = 2.5              -- s a fish lies still when set down or dropped, before it starts for the water
+M.CAUGHT_S = 0.6            -- s a carried item can lag far behind the hands (caught on a boot's lip, a wall) before it's
+                            -- simply put in them
+M.SETTLE_S = 0.6            -- s an item lies still in a car before it's tied to its place there
+M.TETHER_BREAK = 1.2        -- m from that place and the rope lets go (it fell out, the car drove off)
+M.CAR_JUMP_M = 0.8          -- m a frame more than the car's speed explains: it was reset, recovered or teleported, not
+                            -- driven there: what's tied in it goes along (less than TETHER_BREAK, or it'd be left behind)
+M.THROWN_S = 0.6            -- s after a throw before the boat's deck can take a thing (thrown over the side, it goes over)
+M.MOOR_DEPTH = 0.0          -- m under the surface a keepnet set in the water is held at (staked at the bank; it hangs
+                            -- about 12 cm lower on its rope)
+M.MOOR_BREAK = 3            -- m from there and it lets go (the world moved under it)
+M.LIGHT_KG = 12             -- kg: heavier, a carried thing lags behind the hands (bfishItem.lua's LIGHT_KG), and is
+                            -- put in them only when it's that much farther behind and longer
+M.MASS_STEP = 0.1           -- kg: a container's weight is sent to its thing when it changed by more
+
+-- default masses (kg) of the items that are not fish (tools/assets/build_props.py builds the same parts)
+M.MASS = { cooler = 4.0, rod_starter = 0.45, rod_carbon = 0.35, rod_deepsea = 0.9, pack_worm = 0.2, pack_bread = 0.4,
+  pack_spinner = 0.1, pack_shrimp = 0.25, pack_sinker = 0.3, junk_boot = 0.7, junk_tyre = 9.0, freezer = 45,
+  keepnet = 1.5, livewell = 18, ice = 2.5, pack_minnow = 0.6, rest = 0.35, lantern = 1.1, trap = 0.9, boat = 28 }
+-- rough sizes (m) for picking an item out with the eyes' ray (a flopping fish: easy to grab)
+M.RADIUS = { fish = 0.32, cooler = 0.4, rod = 0.25, pack = 0.15, junk = 0.3, freezer = 0.6, keepnet = 0.6,
+  livewell = 0.45, ice = 0.16, rest = 0.16, lantern = 0.2, trap = 0.3, boat = 0.45 }
+-- m a container is held farther out than the rest (its size)
+M.HOLD_EXTRA = { cooler = 0.35, freezer = 0.75, livewell = 0.45, keepnet = 0.6, boat = 0.4 }
+-- camp gear (camp.lua): tall things are looked at along their height, not only at their middle; a trap in the water
+-- is reached on its cord from farther away (pulled in); what's set down on the ground stands up on it (pushed into the
+-- soil: no fiddling it upright), and is knocked over by a hit faster than STAND_KNOCK
+M.TALL = { rest = true, lantern = true }
+M.REACH_KIND = { trap = 6.0 }
+M.STANDS = { rest = true, lantern = true }
+M.STAND_KNOCK = 3.0         -- m/s
+M.STAND_GRACE_S = 1.2       -- s it takes to stand up (it swings up fast: no knock counted meanwhile)
+
+local list = {}             -- vehicle id -> { kind, part, data, born, ... }
+local carried = nil         -- the id being carried
+-- the carried item's pose: its model's x, y and z axes in the view's yawed frame ({ right, forward, up } parts), so it
+-- turns with you as you look round (as held things do in Half-Life 2); and its distance
+local hold = { axes = nil, dist = M.HOLD_DIST }
+local probeWater = nil      -- (x, y) -> the water there or nil (core.lua's probe)
+local onEvent = nil         -- fn(name, item, ...) back to core.lua: 'escaped', 'stored'
+local onDeck = nil          -- (id, item, its frame) -> its tether on the boat's deck, or nil (outing.lua)
+local NOT_CARS = { [M.MODEL] = true, unicycle = true, bfish_boat = true }
+
+function M.setHooks(probe, event)
+  probeWater, onEvent = probe, event
+end
+
+function M.setDeck(fn) onDeck = fn end
+
+local function obj(id) return be:getObjectByID(id) end
+
+local function cmd(id, s)
+  local o = obj(id)
+  if o then o:queueLuaCommand(s) end
+end
+
+M.FISH_NODES = 20           -- a soft-body fish: five cross-sections of four (top, bottom, left, right), nose to tail
+
+-- The item's centre and its axes (x, y, z: the model's, as long as the item). The engine numbers the nodes by name: a
+-- box's corners c000 c001 c010 c011 c100 ...; a fish's sections fs0b fs0l fs0r fs0t fs1b ... (head .. tail; bottom,
+-- left, right, top).
+function M.frame(id)
+  local o = obj(id)
+  if not o then return nil end
+  local base = o:getPosition()
+  local n = o:getNodeCount()
+  if n == M.FISH_NODES then
+    local p, c = {}, vec3()
+    for i = 0, n - 1 do
+      p[i] = o:getNodePosition(i) + base
+      c = c + p[i]
+    end
+    local function avg(...) local a = vec3() local k = 0 for _, i in ipairs({ ... }) do a = a + p[i] k = k + 1 end return a / k end
+    local head, tail = avg(0, 1, 2, 3), avg(16, 17, 18, 19)
+    return { centre = c / n, x = avg(5, 9, 13) - avg(6, 10, 14), y = head - tail, z = avg(7, 11, 15) - avg(4, 8, 12),
+      head = head, mouth = head + (head - avg(4, 5, 6, 7)) * 0.12 }
+  end
+  -- a box: its corners c000, c<g>00 (x), c0<g>0 (y), c001 (z), by name order: 8 nodes (the corners) or a 3 x 3 x 2 grid
+  local corner = ({ [8] = { 0, 4, 2, 1 }, [18] = { 0, 12, 4, 1 } })[n]
+  if not corner then return { centre = base } end
+  local p, c = {}, vec3()
+  for i = 0, n - 1 do
+    p[i] = o:getNodePosition(i) + base
+    c = c + p[i]
+  end
+  local o0 = p[corner[1]]
+  return { centre = c / n, x = p[corner[2]] - o0, y = p[corner[3]] - o0, z = p[corner[4]] - o0 }
+end
+
+-- A fish on the line: its head held at point (the hook), thrashing as hard as energy (0..1). It's left out of the
+-- eyes' items and the flopping until let go (pickUp, or letGo).
+function M.hang(id, point, energy)
+  local it = list[id]
+  if not it then return end
+  it.hanging = true
+  cmd(id, string.format("controller.getControllerSafe('bfishItem').hang(%.3f,%.3f,%.3f,%.2f)", point.x, point.y,
+    point.z, energy or 0))
+end
+
+-- Off the line (or out of the hands): falls, and flops if it's a fish.
+function M.letGo(id)
+  local it = list[id]
+  if not it then return end
+  it.hanging = nil
+  if carried == id then carried = nil end
+  cmd(id, "controller.getControllerSafe('bfishItem').release(0,0,0)")
+end
+
+-- Where a fish's mouth is (the line's end), or nil.
+function M.mouth(id)
+  local f = M.frame(id)
+  return f and (f.mouth or f.centre)
+end
+
+-- Can items be put in the world (the game's vehicles are there)?
+function M.canSpawn()
+  local cv = rawget(_G, 'core_vehicles')
+  return cv ~= nil and cv.spawnNewVehicle ~= nil
+end
+
+-- pos lifted out of any car it is inside (a thing spawned inside a car is thrown out and can smash it): over the
+-- car's box, to fall onto its roof or into its bed.
+local function clearOfCars(pos)
+  for i = 0, be:getObjectCount() - 1 do
+    local o = be:getObject(i)
+    local model = o and o:getJBeamFilename()
+    if model and not NOT_CARS[model] and o.getSpawnWorldOOBB then
+      local bb = o:getSpawnWorldOOBB()
+      local d, h = pos - bb:getCenter(), bb:getHalfExtents()
+      if math.abs(d:dot(bb:getAxis(0))) < h.x + 0.3 and math.abs(d:dot(bb:getAxis(1))) < h.y + 0.3
+        and math.abs(d:dot(bb:getAxis(2))) < h.z + 0.3 then
+        pos = vec3(pos.x, pos.y, bb:getCenter().z + h.z + 0.4)
+      end
+    end
+  end
+  return pos
+end
+
+-- Spawn an item: kind 'fish' (data: the catch: id, kg, len, gold, junk, name...), a container ('cooler', 'keepnet',
+-- 'livewell', 'freezer'; data.mass: what it weighs with what's in it), 'rod' (data.id), 'pack' (data.id, data.count),
+-- 'ice' (a bag: data.key, its p.dropped record). inCar: pos may be inside a car (put in its boot on purpose). Returns
+-- its id.
+function M.spawn(kind, data, pos, dir, inCar)
+  local part, vars = nil, {}
+  data = data or {}
+  if kind == 'fish' then
+    if data.junk then
+      part = 'bfish_junk_' .. data.id
+      vars['$mass'] = M.MASS['junk_' .. data.id] or 1
+    else
+      part = 'bfish_fish_' .. data.id .. (data.gold and '_gold' or '')
+      vars['$len'] = data.len or 0.4
+      vars['$mass'] = math.max(0.05, data.kg or 0.5)
+    end
+  elseif containers.isBox(kind) then
+    part, vars['$mass'] = 'bfish_' .. kind, math.max(0.5, tonumber(data.mass) or M.MASS[kind] or 1)
+  elseif kind == 'ice' then
+    part, vars['$mass'] = 'bfish_ice', M.MASS.ice
+  elseif kind == 'rod' then
+    part, vars['$mass'] = 'bfish_rod_' .. data.id, M.MASS['rod_' .. data.id] or 0.5
+  elseif kind == 'pack' then
+    part, vars['$mass'] = 'bfish_pack_' .. data.id, M.MASS['pack_' .. data.id] or 0.2
+  elseif M.MASS[kind] and (kind == 'rest' or kind == 'lantern' or kind == 'trap' or kind == 'boat') then
+    part, vars['$mass'] = 'bfish_' .. kind, M.MASS[kind]          -- (camp gear: data is its dropped record)
+  else
+    return nil
+  end
+  if not M.canSpawn() then return nil end
+  local player = getPlayerVehicle(0)
+  dir = dir or vec3(1, 0, 0)
+  if not inCar then pos = clearOfCars(pos) end
+  -- (the game tells of a new vehicle with a "switch to next vehicle" hint unless switching is blocked: blocked for
+  -- the spawn, an item is no vehicle to switch to)
+  local af = rawget(_G, 'core_input_actionFilter')
+  if af then
+    af.setGroup('beamngFishingSpawn', { 'switch_next_vehicle', 'switch_previous_vehicle' })
+    af.addAction(0, 'beamngFishingSpawn', true)
+  end
+  -- safeSpawn off: the game would move an item that overlaps a car (one put in its boot) out beside it
+  local ok, v = pcall(core_vehicles.spawnNewVehicle, M.MODEL, {
+    config = { parts = { bfish_item_body = part }, vars = vars },
+    pos = pos, rot = quatFromDir(vec3(dir.x, dir.y, 0):normalized(), vec3(0, 0, 1)),
+    autoEnterVehicle = false, cling = false, safeSpawn = false })
+  if af then af.addAction(0, 'beamngFishingSpawn', false) end
+  if not ok or not v then
+    if log then log('W', 'beamngFishing', 'could not spawn ' .. tostring(part) .. ': ' .. tostring(v)) end
+    return nil
+  end
+  if player and getPlayerVehicle(0) ~= player then be:enterVehicle(0, player) end   -- (stay on foot)
+  v.playerUsable = false                  -- (not a vehicle to switch to or get into)
+  if rawget(_G, 'gameplay_walk') and gameplay_walk.addVehicleToBlacklist then pcall(gameplay_walk.addVehicleToBlacklist, v:getId()) end
+  local id = v:getId()
+  local now = os.clockhp()
+  list[id] = { kind = kind, part = part, data = data, born = now, flopAt = now + (kind == 'fish' and M.STUN_S or 0),
+    mass = vars['$mass'], plant = M.STANDS[kind] }
+  if kind == 'fish' then freshness.start(data) end
+  return id
+end
+
+function M.remove(id)
+  local o = obj(id)
+  if o then o:delete() end
+  list[id] = nil
+  if carried == id then carried = nil end
+end
+
+-- A container's weight now (kg: empty, plus what's in it), sent to its thing (bfishItem.lua's setMass): it's heavier
+-- in the hands and in a car.
+function M.setMass(id, kg)
+  local it = list[id]
+  kg = tonumber(kg)
+  if not (it and kg) or math.abs((it.mass or 0) - kg) < M.MASS_STEP then return end
+  it.mass = kg
+  cmd(id, string.format("controller.getControllerSafe('bfishItem').setMass(%.3f)", kg))
+end
+
+-- (how heavy it is to carry: 1 up to LIGHT_KG, then as many times heavier)
+local function heft(it) return math.max(1, (it and it.mass or 1) / M.LIGHT_KG) end
+
+function M.get(id) return list[id] end
+function M.all() return list end
+function M.carried() return carried end
+
+-- Forget them (the level went: its vehicles with it).
+function M.forget()
+  list, carried = {}, nil
+end
+
+-- Delete the items in the world this session doesn't know (left by a Lua reload: their gear is back in the bag,
+-- their fish gone). Returns how many.
+function M.clearOrphans()
+  if not (be and be.getObjectCount) then return 0 end
+  local n = 0
+  for i = be:getObjectCount() - 1, 0, -1 do
+    local o = be:getObject(i)
+    if o and o:getJBeamFilename() == M.MODEL and not list[o:getId()] then
+      o:delete()
+      n = n + 1
+    end
+  end
+  return n
+end
+
+-- The point of a tall item nearest the view's ray (on its axis, from its foot to its top), as a vector from camPos.
+local function nearestOnAxis(f, camPos, camFwd)
+  local d = f.centre - camPos
+  if not f.z then return d end
+  local z = f.z * 0.5
+  local best, bestOff = d, math.huge
+  for k = -2, 2 do
+    local q = d + z * (k / 2)
+    local t = q:dot(camFwd)
+    local off = (q - camFwd * t):length()
+    if off < bestOff then best, bestOff = q, off end
+  end
+  return best
+end
+
+-- The item the eyes rest on (nearest along the view within REACH and its size), and its distance; nil if none.
+-- (it.lookPos, when set: where it is looked at instead, a trap's float on the water over it)
+function M.lookAt(camPos, camFwd)
+  local best, bestT = nil, nil
+  for id, it in pairs(list) do
+    if id ~= carried and not it.hanging then
+      local f = M.frame(id)
+      if f then
+        local d = it.lookPos and (it.lookPos - camPos) or (M.TALL[it.kind] and nearestOnAxis(f, camPos, camFwd))
+          or (f.centre - camPos)
+        local t = d:dot(camFwd)
+        if t > 0.2 and t < (M.REACH_KIND[it.kind] or M.REACH) then
+          local off = (d - camFwd * t):length()
+          local r = M.RADIUS[it.data.junk and 'junk' or it.kind] or 0.25
+          if off < r + 0.08 * t and (not bestT or t < bestT) then best, bestT = id, t end
+        end
+      end
+    end
+  end
+  return best, bestT
+end
+
+-- The view's yawed frame: right, forward (level), up.
+local function yawFrame(camFwd)
+  local f = vec3(camFwd.x, camFwd.y, 0)
+  f = f:length() > 1e-3 and f:normalized() or vec3(0, 1, 0)
+  local up = vec3(0, 0, 1)
+  return f:cross(up), f, up
+end
+
+local function toYaw(v, r, f, u) return vec3(v:dot(r), v:dot(f), v:dot(u)) end
+local function fromYaw(c, r, f, u) return r * c.x + f * c.y + u * c.z end
+
+-- Pick an item up. pose (optional): its model's axes { x, y, z } in the view's yawed frame (a fish off the hook: held
+-- across the view); else as it lies now.
+function M.pickUp(id, camFwd, pose)
+  if not list[id] then return false end
+  carried = id
+  list[id].hanging = nil
+  list[id].tether, list[id].still, list[id].moor, list[id].refusedBy = nil, nil, nil, nil
+  list[id].standing, list[id].plant, list[id].lookPos = nil, nil, nil
+  hold.dist = M.HOLD_DIST + (M.HOLD_EXTRA[list[id].kind] or 0)
+  hold.axes = pose
+  camFwd = camFwd or (core_camera and core_camera.getForward())
+  if not pose and camFwd then
+    local fr = M.frame(id)
+    if fr and fr.x then
+      local r, f, u = yawFrame(camFwd)
+      hold.axes = { x = toYaw(fr.x:normalized(), r, f, u), y = toYaw(fr.y:normalized(), r, f, u),
+        z = toYaw(fr.z:normalized(), r, f, u) }
+    end
+  end
+  cmd(id, "controller.getControllerSafe('bfishItem').flop(0)")
+  return true
+end
+
+local function rotAbout(v, axis, a)                 -- (axis: 'x' or 'z' of the yawed frame)
+  local c, s = math.cos(a), math.sin(a)
+  if axis == 'z' then return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z) end
+  return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c)
+end
+
+-- Turn the carried item: yaw (rad) about the up axis, pitch (rad) about the view's right (R + the mouse).
+function M.turn(yaw, pitch)
+  if not (carried and hold.axes) then return end
+  for _, k in ipairs({ 'x', 'y', 'z' }) do
+    hold.axes[k] = rotAbout(rotAbout(hold.axes[k], 'z', yaw), 'x', pitch)
+  end
+  -- (kept square: the errors of many small turns would skew it)
+  local x = hold.axes.x:normalized()
+  local z = x:cross(hold.axes.y):normalized()
+  hold.axes = { x = x, y = z:cross(x), z = z }
+end
+
+-- Hold it nearer (step < 0) or farther (the wheel).
+function M.reach(step)
+  if not carried then return end
+  hold.dist = math.max(M.HOLD_MIN, math.min(M.HOLD_MAX, hold.dist + step))
+end
+
+-- Where a held item is: at the crosshair, dist out along the view (the current distance if nil), never in the ground.
+function M.holdPoint(camPos, camFwd, dist)
+  local p = camPos + camFwd * (dist or hold.dist)
+  local g = be and be.getSurfaceHeightBelow and be:getSurfaceHeightBelow(vec3(p.x, p.y, camPos.z + 0.3))
+  if g and g > -1e5 and p.z < g + M.HOLD_CLEAR then p = vec3(p.x, p.y, g + M.HOLD_CLEAR) end
+  return p
+end
+
+-- Let go of the carried item; throwDir (vec3, optional): thrown that way.
+function M.drop(throwDir)
+  local id = carried
+  if not id then return end
+  carried = nil
+  list[id].flopAt = os.clockhp() + M.STUN_S                         -- (it lies stunned a moment: grab it again)
+  list[id].plant = M.STANDS[list[id].kind] and not throwDir or nil   -- (set down, not thrown: it stands where it lands)
+  list[id].thrownAt = throwDir and os.clockhp() or nil
+  local v = throwDir and throwDir * M.THROW_SPEED + vec3(0, 0, 1.5) or vec3()
+  cmd(id, string.format("controller.getControllerSafe('bfishItem').release(%.3f,%.3f,%.3f)", v.x, v.y, v.z))
+end
+
+-- The way from p to the nearest water (x, y unit), or nil: a few probes round it, near first.
+local function waterDir(p)
+  if not probeWater then return nil end
+  for _, r in ipairs({ 1.5, 3, 5, 8 }) do
+    local best
+    for k = 0, 7 do
+      local a = k * math.pi / 4
+      local x, y = p.x + math.cos(a) * r, p.y + math.sin(a) * r
+      if probeWater(x, y) then best = vec3(math.cos(a), math.sin(a), 0) break end
+    end
+    if best then return best end
+  end
+end
+
+-- Is p in the water (under a surface deep enough to swim off in)?
+local function inWater(p)
+  local w = probeWater and probeWater(p.x, p.y)
+  return w and p.z < w.z + 0.08
+end
+
+-- A fish (or a bag of ice) lying on (or dropped on) a container: its centre over the lid (not beside the box, not
+-- just hopping past).
+local function onBox(p)
+  for id, it in pairs(list) do
+    if containers.isBox(it.kind) and id ~= carried then
+      local f = M.frame(id)
+      if f and f.x then
+        local d = p - f.centre
+        local hx, hy, hz = f.x:length() / 2, f.y:length() / 2, f.z:length() / 2
+        local lx, ly, lz = d:dot(f.x:normalized()), d:dot(f.y:normalized()), d:dot(f.z:normalized())
+        if math.abs(lx) < hx and math.abs(ly) < hy and lz > hz - 0.02 and lz < hz + 0.4 then return id end
+      end
+    end
+  end
+end
+
+-- A car's frame: its position, and its right, forward and up.
+local function carFrame(car)
+  local fwd, up = car:getDirectionVector():normalized(), car:getDirectionVectorUp():normalized()
+  return car:getPosition(), fwd:cross(up), fwd, up
+end
+
+local function toCar(v, r, f, u) return vec3(v:dot(r), v:dot(f), v:dot(u)) end
+local function fromCar(c, r, f, u) return r * c.x + f * c.y + u * c.z end
+
+-- The car an item lies in or on (inside its box, or a little over it: its roof, its bed), or nil.
+local function carUnder(p)
+  for i = 0, be:getObjectCount() - 1 do
+    local o = be:getObject(i)
+    local model = o and o:getJBeamFilename()
+    if model and not NOT_CARS[model] and o.getSpawnWorldOOBB then
+      local bb = o:getSpawnWorldOOBB()
+      local d, h = p - bb:getCenter(), bb:getHalfExtents()
+      local z = d:dot(bb:getAxis(2))
+      if math.abs(d:dot(bb:getAxis(0))) < h.x + 0.1 and math.abs(d:dot(bb:getAxis(1))) < h.y + 0.1
+        and z > -h.z and z < h.z + 0.6 then
+        return o
+      end
+    end
+  end
+end
+
+-- Tie an item (it, at frame f) to its place in a car: its centre and pose kept in the car's frame.
+local function tie(it, car, f)
+  local pos, r, fw, u = carFrame(car)
+  it.tether = { car = car:getId(), carAt = vec3(pos), at = toCar(f.centre - pos, r, fw, u),
+    x = toCar(f.x:normalized(), r, fw, u), y = toCar(f.y:normalized(), r, fw, u) }
+end
+
+-- An item moved by d at once (as it is; v: at that velocity, nil: still).
+local function moveBy(id, d, v)
+  local o = obj(id)
+  local ref = o:getRefNodeId()
+  local rp = o:getPosition()
+  o:setClusterPosRelRot(ref, rp.x + d.x, rp.y + d.y, rp.z + d.z, 0, 0, 0, 1)
+  o:applyClusterVelocityScaleAdd(ref, 0, v and v.x or 0, v and v.y or 0, v and v.z or 0)
+end
+
+-- Each frame, a tied item kept to its place in its car; untied if it's far from it (fell out) or the car's gone.
+local function steerTether(id, it, dt)
+  local t = it.tether
+  local car = be:getObjectByID(t.car)
+  local f = car and M.frame(id)
+  if not (car and f and f.x) then it.tether = nil return end
+  local pos, r, fw, u = carFrame(car)
+  local at = pos + fromCar(t.at, r, fw, u)
+  -- (the car reset or teleported, not driven there: what's tied in it goes along)
+  local v = car:getVelocity()
+  local speed = v:length()
+  -- (the faster of now and the frame before: a crash stops it within a frame, and that's no jump)
+  local jumped = t.carAt and (pos - t.carAt):length() > M.CAR_JUMP_M + 1.5 * math.max(speed, t.carSpeed or 0) * dt
+  t.carAt, t.carSpeed = vec3(pos), speed
+  local off = (f.centre - at):length()
+  -- (BeamNG.Earth moving its origin moves both: the item is in its place already, and keeps its speed)
+  if jumped and off > 0.5 * M.TETHER_BREAK then moveBy(id, at - f.centre, v) return end
+  if off > M.TETHER_BREAK then
+    it.tether = nil
+    cmd(id, "controller.getControllerSafe('bfishItem').release(0,0,0)")
+    return
+  end
+  local a, b = fromCar(t.x, r, fw, u), fromCar(t.y, r, fw, u)
+  cmd(id, string.format("controller.getControllerSafe('bfishItem').tether(%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d)",
+    at.x, at.y, at.z, v.x, v.y, v.z, a.x, a.y, a.z, b.x, b.y, b.z, t.deck and 1 or 0))
+end
+
+-- A keepnet in the water: kept where it was set, floating just under the surface, level (staked at the bank, as
+-- real ones are), until it's picked up. Far from that place (the world's origin moved, something knocked it away): let
+-- go, and set again wherever it is if that's in the water.
+local function steerMoor(id, it)
+  local m = it.moor
+  local f = M.frame(id)
+  if not f or (f.centre - m.at):length() > M.MOOR_BREAK then
+    it.moor = nil
+    cmd(id, "controller.getControllerSafe('bfishItem').release(0,0,0)")
+    return
+  end
+  cmd(id, string.format(
+    "controller.getControllerSafe('bfishItem').tether(%.3f,%.3f,%.3f,0,0,0,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f)",
+    m.at.x, m.at.y, m.at.z, m.x.x, m.x.y, m.x.z, m.y.x, m.y.y, m.y.z))
+end
+
+-- Where a keepnet (at frame f) is kept in the water, or nil: it's not in the water.
+local function mooring(f)
+  local w = probeWater and probeWater(f.centre.x, f.centre.y)
+  if not (w and f.centre.z < w.z + 0.3) then return nil end
+  local y = vec3(f.y.x, f.y.y, 0)
+  y = y:length() > 1e-3 and y:normalized() or vec3(0, 1, 0)
+  return { at = vec3(f.centre.x, f.centre.y, w.z - M.MOOR_DEPTH), x = y:cross(vec3(0, 0, 1)), y = y }
+end
+
+-- Is it in the water (a keepnet set there)?
+function M.wet(id) return list[id] ~= nil and list[id].moor ~= nil end
+
+-- An item under the ground (fallen through it, pushed into it): lifted back onto it, still. True if it was.
+local function rescue(id, p)
+  local g = be and be.getSurfaceHeightBelow and be:getSurfaceHeightBelow(vec3(p.x, p.y, p.z + 2))
+  if not g or g < -1e5 or p.z > g - 0.12 then return false end
+  moveBy(id, vec3(0, 0, g + 0.2 - p.z))
+  return true
+end
+
+-- Camp gear on the ground (M.STANDS, at frame f): set down by the player and lying still, it's stood up where it is
+-- (its heading kept: the controller's stand); standing, a hard knock (a car) lays it over for good, until picked up.
+local function standUp(id, it, f)
+  local speed = obj(id):getVelocity():length()
+  if it.standing then
+    if speed > M.STAND_KNOCK and os.clockhp() - (it.standAt or 0) > M.STAND_GRACE_S then
+      it.standing, it.plant = nil, nil
+      cmd(id, "controller.getControllerSafe('bfishItem').release(0,0,0)")
+      if onEvent then onEvent('knocked', it) end
+    end
+    return
+  end
+  if not (it.plant and f.z and speed < 0.3) then return end
+  local up = vec3(0, 0, 1)
+  local y = vec3(f.y.x, f.y.y, 0)
+  if y:length() < 0.3 * f.y:length() then y = vec3(f.z.x, f.z.y, 0) end      -- (lying on its back: the top's way)
+  y = y:length() > 1e-4 and y:normalized() or vec3(0, 1, 0)
+  local x = y:cross(up)
+  it.standing, it.standAt = true, os.clockhp()
+  cmd(id, string.format("controller.getControllerSafe('bfishItem').stand(%.4f,%.4f,%.4f,%.4f,%.4f,%.4f)", x.x, x.y,
+    x.z, y.x, y.y, y.z))
+end
+
+-- Every frame: the carried item held in front of the eyes; landed fish flop toward the water, get away in it, go
+-- into a cooler they lie on; anything that sank into the ground lifted out.
+function M.update(dt, camPos, camFwd)
+  if carried then
+    if not obj(carried) then carried = nil
+    else
+      local it = list[carried]
+      local target = M.holdPoint(camPos, camFwd)
+      -- lagging behind (caught on an edge): pulled up as well as toward the hands, so it climbs over it
+      local f = M.frame(carried)
+      local lag = f and (f.centre - target):length() or 0
+      local aim = target + vec3(0, 0, math.min(0.8, math.max(0, lag - 0.3) * 0.7))
+      local turn = ''
+      if hold.axes then
+        local r, f, u = yawFrame(camFwd)
+        local a, b = fromYaw(hold.axes.x, r, f, u), fromYaw(hold.axes.y, r, f, u)
+        turn = string.format(',%.4f,%.4f,%.4f,%.4f,%.4f,%.4f', a.x, a.y, a.z, b.x, b.y, b.z)
+      else
+        turn = ',nil,nil,nil,nil,nil,nil'
+      end
+      local wriggle = it.kind == 'fish' and freshness.vigour(it.data) or 0                  -- (a live fish)
+      cmd(carried, string.format("controller.getControllerSafe('bfishItem').hold(%.3f,%.3f,%.3f%s,%.2f)", aim.x,
+        aim.y, aim.z, turn, wriggle))
+      -- still stuck a moment later (a boot's wall, a wall between): it's simply put in the hands (a heavy thing lags
+      -- of itself: only when it's much farther behind, and longer)
+      local k = heft(it)
+      if f and lag > 0.5 * k then it.farFor = (it.farFor or 0) + dt else it.farFor = 0 end
+      if it.farFor > M.CAUGHT_S * k then
+        it.farFor = 0
+        moveBy(carried, target - f.centre)
+      end
+    end
+  end
+  local now = os.clockhp()
+  for id, it in pairs(list) do
+    if obj(id) and id ~= carried and not it.hanging then
+      -- over the boat's deck: it is set down there at once (the boat has no floor to fall on). A fish or a bag of ice
+      -- over a container lands on that.
+      if onDeck and not it.tether and not it.moor and not it.released and not (it.thrownAt and now - it.thrownAt < M.THROWN_S) then
+        local f = M.frame(id)
+        if f and not ((it.kind == 'fish' or it.kind == 'ice') and onBox(f.centre)) then it.tether = onDeck(id, it, f) end
+        if it.tether then it.standing, it.plant, it.still = nil, nil, nil end
+      end
+      if it.tether then
+        steerTether(id, it, dt)
+      elseif it.moor then
+        steerMoor(id, it)
+      elseif now - (it.groundAt or 0) > 0.3 then
+        local f = M.frame(id)
+        -- (its speed from where its nodes were last time: a vehicle's getVelocity reads nonsense for some items)
+        local vel = f and it.groundP and (f.centre - it.groundP) / math.max(1e-3, now - it.groundAt) or vec3(0, 0, 0)
+        it.groundAt, it.groundP = now, f and f.centre
+        if f and rescue(id, f.centre) then it.born = now end          -- (not counted as back in the water)
+        -- a keepnet let go in the water: it stays there
+        if it.kind == 'keepnet' and f and f.x then it.moor = mooring(f) end
+        -- lying still in (or on) a car a moment: tied to its place there, so it rides along
+        local car = not it.moor and f and f.x and carUnder(f.centre)
+        if car and (vel - car:getVelocity()):length() < 0.4 then
+          it.still = (it.still or 0) + 0.3
+          if it.still >= M.SETTLE_S then
+            it.standing = nil
+            tie(it, car, f)
+          end
+        else
+          it.still = nil
+        end
+        if f and not it.tether and M.STANDS[it.kind] then standUp(id, it, f) end
+      end
+    end
+    if not obj(id) then
+      list[id] = nil
+    elseif (it.kind == 'fish' or it.kind == 'ice') and id ~= carried and not it.hanging then
+      local f = M.frame(id)
+      local p = f and f.centre
+      local speed = (p and it.lastP and dt > 0) and (p - it.lastP):length() / dt or 0
+      it.lastP = p
+      if p and now - it.born > 0.8 then
+        -- (on a container first: a keepnet floats in the water)
+        local box = speed < 1.2 and onBox(p)
+        if box and box ~= it.refusedBy then
+          -- (the game may refuse it, a full cooler, a fish too big: it stays where it is, and that container isn't
+          -- asked again until it's picked up)
+          if not onEvent or onEvent('stored', it, box) ~= false then M.remove(id) else it.refusedBy = box end
+        elseif it.kind == 'fish' and not it.data.junk and not (it.tether and it.tether.deck) and inWater(p) then
+          M.remove(id)
+          if onEvent then onEvent('escaped', it, p) end
+        elseif it.kind == 'fish' then
+          if now - it.flopAt > M.FLOP_EVERY_S and not it.dead then
+            -- as hard as it still has life in it (freshness: weaker out of the water, then dead and still)
+            it.flopAt = now
+            local s = freshness.vigour(it.data)
+            local d = waterDir(p)
+            cmd(id, string.format("controller.getControllerSafe('bfishItem').flop(%.2f,%s,%s)", s,
+              d and string.format('%.3f', d.x) or 'nil', d and string.format('%.3f', d.y) or 'nil'))
+            if s <= 0 then it.dead = true end
+          end
+        end
+      end
+    end
+  end
+end
+
+return M

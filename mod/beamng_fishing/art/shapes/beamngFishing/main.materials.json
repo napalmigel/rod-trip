@@ -1,0 +1,2987 @@
+{
+ "bfish_bass_body": {
+  "name": "bfish_bass_body",
+  "mapTo": "bfish_bass_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "77340791-5240-5f6c-86d4-422c95569289",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bass_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bass_fin": {
+  "name": "bfish_bass_fin",
+  "mapTo": "bfish_bass_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "8f21a517-1d6a-5fc9-b2e9-c4f935c390f9",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bass_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bass_gold_body": {
+  "name": "bfish_bass_gold_body",
+  "mapTo": "bfish_bass_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "8566c2ed-8efe-5765-b7ef-d8a1b0dfcd34",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bass_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bass_gold_fin": {
+  "name": "bfish_bass_gold_fin",
+  "mapTo": "bfish_bass_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "da990b23-5eb1-5cd8-8978-5adde8658311",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bass_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bobber_red": {
+  "name": "bfish_bobber_red",
+  "mapTo": "bfish_bobber_red",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "2dc32605-a3c4-5a91-aff3-413ebe8b4059",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.807,
+     0.0319,
+     0.013,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.35
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bobber_stick": {
+  "name": "bfish_bobber_stick",
+  "mapTo": "bfish_bobber_stick",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "0dbce8a7-39c7-5199-90dc-7d80fffa6f9b",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     0.4342,
+     0.0144,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.4
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bobber_white": {
+  "name": "bfish_bobber_white",
+  "mapTo": "bfish_bobber_white",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "0685f227-8051-5b16-9c36-23936d098728",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.9216,
+     0.9047,
+     0.855,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.35
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_boot_leather": {
+  "name": "bfish_boot_leather",
+  "mapTo": "bfish_boot_leather",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a97f8777-6e65-5146-abeb-a8137d58ba68",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.1022,
+     0.0423,
+     0.016,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.7
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_boot_sole": {
+  "name": "bfish_boot_sole",
+  "mapTo": "bfish_boot_sole",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "85542a22-744e-50e2-a658-1c250ab9b380",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0232,
+     0.0176,
+     0.0144,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.7
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_brass": {
+  "name": "bfish_brass",
+  "mapTo": "bfish_brass",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "b00f0f9d-2569-5301-bfdb-ad27142ccec8",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.5841,
+     0.3613,
+     0.0423,
+     1.0
+    ],
+    "metallicFactor": 1.0,
+    "roughnessFactor": 0.3
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bream_body": {
+  "name": "bfish_bream_body",
+  "mapTo": "bfish_bream_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a8c8fea0-f55a-526f-99b2-baad041be35e",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bream_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bream_fin": {
+  "name": "bfish_bream_fin",
+  "mapTo": "bfish_bream_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "3e9d2da4-67b5-5a79-af59-29e5545ab727",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bream_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bream_gold_body": {
+  "name": "bfish_bream_gold_body",
+  "mapTo": "bfish_bream_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "e2958dea-be37-5c83-8fdb-c0362cc2223f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bream_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bream_gold_fin": {
+  "name": "bfish_bream_gold_fin",
+  "mapTo": "bfish_bream_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "f501e4e0-87b6-50df-abd8-cb214901e319",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bream_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bream_s_body": {
+  "name": "bfish_bream_s_body",
+  "mapTo": "bfish_bream_s_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d9c15b1e-883d-548f-9160-c5f82e6db760",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bream_s_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bream_s_fin": {
+  "name": "bfish_bream_s_fin",
+  "mapTo": "bfish_bream_s_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "ea730fd7-13b4-5a56-90d4-4a374e74bf36",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bream_s_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bream_s_gold_body": {
+  "name": "bfish_bream_s_gold_body",
+  "mapTo": "bfish_bream_s_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "85641a62-14fb-5772-9fdc-57c6beb7d44d",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bream_s_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_bream_s_gold_fin": {
+  "name": "bfish_bream_s_gold_fin",
+  "mapTo": "bfish_bream_s_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "7859fc42-f2fb-5312-a47e-9285b893d163",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/bream_s_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_btrout_body": {
+  "name": "bfish_btrout_body",
+  "mapTo": "bfish_btrout_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "700a6091-084a-5579-b079-864e5e0fcdd3",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/btrout_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_btrout_fin": {
+  "name": "bfish_btrout_fin",
+  "mapTo": "bfish_btrout_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "e968ffdf-6a9e-55ed-ab42-882282257779",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/btrout_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_btrout_gold_body": {
+  "name": "bfish_btrout_gold_body",
+  "mapTo": "bfish_btrout_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "43c7e665-fa3d-5bdb-99db-e73d253ee273",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/btrout_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_btrout_gold_fin": {
+  "name": "bfish_btrout_gold_fin",
+  "mapTo": "bfish_btrout_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "7f71f461-d6bd-5679-9125-44e1d1acd230",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/btrout_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_carp_body": {
+  "name": "bfish_carp_body",
+  "mapTo": "bfish_carp_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "8710baca-7bf4-5ad9-bc7e-16861a576891",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/carp_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_carp_fin": {
+  "name": "bfish_carp_fin",
+  "mapTo": "bfish_carp_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "c4d9ce76-128e-5f9a-9188-58d7139bbfff",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/carp_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_carp_gold_body": {
+  "name": "bfish_carp_gold_body",
+  "mapTo": "bfish_carp_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d1010b7f-ae0f-5fbe-a536-dd30773d271c",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/carp_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_carp_gold_fin": {
+  "name": "bfish_carp_gold_fin",
+  "mapTo": "bfish_carp_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "b0ce3a18-173f-538b-8bfa-708a99d98500",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/carp_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_chub_body": {
+  "name": "bfish_chub_body",
+  "mapTo": "bfish_chub_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "738e0af2-e5d8-5814-bfd7-e664515e40c2",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/chub_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_chub_fin": {
+  "name": "bfish_chub_fin",
+  "mapTo": "bfish_chub_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "610caa69-7989-5386-b809-ca778ef0fe1f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/chub_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_chub_gold_body": {
+  "name": "bfish_chub_gold_body",
+  "mapTo": "bfish_chub_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "1fa9ce63-0c98-52eb-b9c8-0d64ac670cf0",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/chub_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_chub_gold_fin": {
+  "name": "bfish_chub_gold_fin",
+  "mapTo": "bfish_chub_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "4c607e43-d62b-5173-8fe8-2e7b204155b0",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/chub_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_cod_body": {
+  "name": "bfish_cod_body",
+  "mapTo": "bfish_cod_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "9293bc0b-da3d-5bad-8ec1-1d58cfa961f2",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/cod_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_cod_fin": {
+  "name": "bfish_cod_fin",
+  "mapTo": "bfish_cod_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "095d6be5-c8de-5f3a-987d-2a0fa4cd6890",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/cod_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_cod_gold_body": {
+  "name": "bfish_cod_gold_body",
+  "mapTo": "bfish_cod_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "6ffed6c7-1350-534f-ad15-20c236da7a69",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/cod_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_cod_gold_fin": {
+  "name": "bfish_cod_gold_fin",
+  "mapTo": "bfish_cod_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "b17ab8d2-d47a-551e-b49b-f988e5514275",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/cod_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_conger_body": {
+  "name": "bfish_conger_body",
+  "mapTo": "bfish_conger_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "54a76171-7fc1-5e81-aa8b-a976e21ab34e",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/conger_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_conger_fin": {
+  "name": "bfish_conger_fin",
+  "mapTo": "bfish_conger_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "39b920be-aede-5fa2-b870-53189cdd0ca1",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/conger_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_conger_gold_body": {
+  "name": "bfish_conger_gold_body",
+  "mapTo": "bfish_conger_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "4e77778d-f257-54c8-8c98-ce5469d37965",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/conger_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_conger_gold_fin": {
+  "name": "bfish_conger_gold_fin",
+  "mapTo": "bfish_conger_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "f811a781-ac9a-50c1-81c9-98b56c0f7ee7",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/conger_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_eye_black": {
+  "name": "bfish_eye_black",
+  "mapTo": "bfish_eye_black",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "bf3e8b48-faec-5e87-89cf-ff8de77131f5",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0056,
+     0.0056,
+     0.007,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.15
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_eye_iris": {
+  "name": "bfish_eye_iris",
+  "mapTo": "bfish_eye_iris",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "5a192c08-c9f8-51de-b043-b93a5222a419",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.5841,
+     0.4072,
+     0.1221,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.25
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_eye_iris_conger": {
+  "name": "bfish_eye_iris_conger",
+  "mapTo": "bfish_eye_iris_conger",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "be1a2003-1b9e-5d1e-80b9-2c48bd16011f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.2542,
+     0.2542,
+     0.2462,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.25
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_eye_iris_roach": {
+  "name": "bfish_eye_iris_roach",
+  "mapTo": "bfish_eye_iris_roach",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "5e967b71-51ec-5c01-ba5e-2fd3dc3c22b2",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.552,
+     0.0356,
+     0.0232,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.25
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_eye_iris_rtrout": {
+  "name": "bfish_eye_iris_rtrout",
+  "mapTo": "bfish_eye_iris_rtrout",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a9751375-0a85-57cc-9359-4e0981de7232",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.5841,
+     0.4072,
+     0.1221,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.25
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_eye_iris_wels": {
+  "name": "bfish_eye_iris_wels",
+  "mapTo": "bfish_eye_iris_wels",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "9fdbec99-8a3f-567e-806d-5f3fe1874156",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.1441,
+     0.1441,
+     0.1022,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.25
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_eye_iris_zander": {
+  "name": "bfish_eye_iris_zander",
+  "mapTo": "bfish_eye_iris_zander",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "f36774fc-984d-56f6-9c2a-ab67647dc682",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.6867,
+     0.6584,
+     0.5271,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.25
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_flounder_body": {
+  "name": "bfish_flounder_body",
+  "mapTo": "bfish_flounder_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "f7420568-e447-5e26-9677-61347b1b0c59",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/flounder_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_flounder_fin": {
+  "name": "bfish_flounder_fin",
+  "mapTo": "bfish_flounder_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "42028327-bbe3-5b52-8ac0-2899a9cf2008",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/flounder_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_flounder_gold_body": {
+  "name": "bfish_flounder_gold_body",
+  "mapTo": "bfish_flounder_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "aa5f8d4f-627b-57be-ba9a-228f89157e70",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/flounder_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_flounder_gold_fin": {
+  "name": "bfish_flounder_gold_fin",
+  "mapTo": "bfish_flounder_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "8cd38d7f-3a3a-5c29-b57a-0983075a0f48",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/flounder_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_foam": {
+  "name": "bfish_foam",
+  "mapTo": "bfish_foam",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "75719c17-6e83-5aa1-b7da-df09e5aff7d5",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.624,
+     0.7682,
+     0.8228,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 1.0,
+    "opacityFactor": 0.32
+   }
+  ],
+  "doubleSided": false,
+  "translucent": true,
+  "translucentZWrite": false,
+  "castShadows": false
+ },
+ "bfish_garfish_body": {
+  "name": "bfish_garfish_body",
+  "mapTo": "bfish_garfish_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "2fc01a37-78e3-5b6b-8fe7-d255415a22ad",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/garfish_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_garfish_fin": {
+  "name": "bfish_garfish_fin",
+  "mapTo": "bfish_garfish_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "ebe2ff33-7aa7-5f40-b1a7-13aa8a7b09ed",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/garfish_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_garfish_gold_body": {
+  "name": "bfish_garfish_gold_body",
+  "mapTo": "bfish_garfish_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "3e47c296-2b5c-56c5-a057-f6c2750a7c98",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/garfish_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_garfish_gold_fin": {
+  "name": "bfish_garfish_gold_fin",
+  "mapTo": "bfish_garfish_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "65018e8f-c8a9-54ba-b1e5-da731c14faff",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/garfish_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_grayling_body": {
+  "name": "bfish_grayling_body",
+  "mapTo": "bfish_grayling_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "c2d0ca6b-b7ba-57eb-81e5-e676a7607fc1",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/grayling_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_grayling_fin": {
+  "name": "bfish_grayling_fin",
+  "mapTo": "bfish_grayling_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "82d7be6d-1418-5d50-9269-fc6d1d312761",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/grayling_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_grayling_gold_body": {
+  "name": "bfish_grayling_gold_body",
+  "mapTo": "bfish_grayling_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "6f41f5b6-16b3-5167-ab8d-0009aaa4f020",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/grayling_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_grayling_gold_fin": {
+  "name": "bfish_grayling_gold_fin",
+  "mapTo": "bfish_grayling_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "21de9208-b349-5649-9b53-c84d00f8a65f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/grayling_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_lantern_flame": {
+  "name": "bfish_lantern_flame",
+  "mapTo": "bfish_lantern_flame",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "419ec0a0-57d2-5af3-b083-124421b95dcf",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     0.8714,
+     0.4793,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "emissive": true,
+    "emissiveFactor": [
+     1.0,
+     0.8714,
+     0.4793
+    ],
+    "emissiveIntensityNits": 3000
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_lantern_lit": {
+  "name": "bfish_lantern_lit",
+  "mapTo": "bfish_lantern_lit",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "cffb7a9d-1f70-56ab-b720-8c12ca78b6ec",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     0.5776,
+     0.1746,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "emissive": true,
+    "emissiveFactor": [
+     1.0,
+     0.5776,
+     0.1746
+    ],
+    "emissiveIntensityNits": 450,
+    "opacityFactor": 0.6
+   }
+  ],
+  "doubleSided": false,
+  "translucent": true,
+  "translucentZWrite": false,
+  "castShadows": false
+ },
+ "bfish_mackerel_body": {
+  "name": "bfish_mackerel_body",
+  "mapTo": "bfish_mackerel_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "9e459d81-04ab-5f9d-8bbb-cf64b8c68877",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/mackerel_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_mackerel_fin": {
+  "name": "bfish_mackerel_fin",
+  "mapTo": "bfish_mackerel_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "82327529-62c0-55f4-b54b-c52f5a598f21",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/mackerel_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_mackerel_gold_body": {
+  "name": "bfish_mackerel_gold_body",
+  "mapTo": "bfish_mackerel_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "943f9d58-4eba-58c1-b6be-9f439dd2a789",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/mackerel_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_mackerel_gold_fin": {
+  "name": "bfish_mackerel_gold_fin",
+  "mapTo": "bfish_mackerel_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "ffe09b5d-cfbf-5b08-abb5-52f209f78d80",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/mackerel_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_mullet_body": {
+  "name": "bfish_mullet_body",
+  "mapTo": "bfish_mullet_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "730d1882-baef-597e-8525-03c17bf83eb6",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/mullet_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_mullet_fin": {
+  "name": "bfish_mullet_fin",
+  "mapTo": "bfish_mullet_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "df445600-0b72-56da-82ce-0f894edf143f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/mullet_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_mullet_gold_body": {
+  "name": "bfish_mullet_gold_body",
+  "mapTo": "bfish_mullet_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "e9277755-7081-58f0-9e37-f1b5100c42cd",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/mullet_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_mullet_gold_fin": {
+  "name": "bfish_mullet_gold_fin",
+  "mapTo": "bfish_mullet_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d3f0f89f-8e05-54fd-9622-edbc0f97bdb5",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/mullet_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_perch_body": {
+  "name": "bfish_perch_body",
+  "mapTo": "bfish_perch_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a94a0874-ebe6-52eb-b947-bcda92c7ba19",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/perch_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_perch_fin": {
+  "name": "bfish_perch_fin",
+  "mapTo": "bfish_perch_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "134d437b-61f0-56d2-9f4c-b7d4f6a640d1",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/perch_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_perch_gold_body": {
+  "name": "bfish_perch_gold_body",
+  "mapTo": "bfish_perch_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "1864c969-8795-5078-80b4-2efefeb2944e",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/perch_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_perch_gold_fin": {
+  "name": "bfish_perch_gold_fin",
+  "mapTo": "bfish_perch_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "4e1f88e3-9252-5eed-8b88-8b8ffe9a848f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/perch_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pike_body": {
+  "name": "bfish_pike_body",
+  "mapTo": "bfish_pike_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "b52ad50d-e294-502a-ab17-7a5630c573b1",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/pike_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pike_fin": {
+  "name": "bfish_pike_fin",
+  "mapTo": "bfish_pike_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "5ad9c0e5-b70f-50fe-9ed7-d41bf18a1bb5",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/pike_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pike_gold_body": {
+  "name": "bfish_pike_gold_body",
+  "mapTo": "bfish_pike_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d5cb617f-8108-54f0-b047-efe27c258c0a",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/pike_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pike_gold_fin": {
+  "name": "bfish_pike_gold_fin",
+  "mapTo": "bfish_pike_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "c2fd84a9-0cff-5aea-b58a-7b3555ee22c5",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/pike_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pollock_body": {
+  "name": "bfish_pollock_body",
+  "mapTo": "bfish_pollock_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "62ad9104-80b0-5c2e-9715-f5f9b4b4173d",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/pollock_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pollock_fin": {
+  "name": "bfish_pollock_fin",
+  "mapTo": "bfish_pollock_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d91168af-29e7-5fdd-a115-924dc3fce773",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/pollock_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pollock_gold_body": {
+  "name": "bfish_pollock_gold_body",
+  "mapTo": "bfish_pollock_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "8885b598-e4b8-5076-bda5-743c67612112",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/pollock_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pollock_gold_fin": {
+  "name": "bfish_pollock_gold_fin",
+  "mapTo": "bfish_pollock_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d001d5dc-2258-572a-a6e4-27af9683090a",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/pollock_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_roach_body": {
+  "name": "bfish_roach_body",
+  "mapTo": "bfish_roach_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "757a2481-80be-5e01-81a8-952aa4413222",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/roach_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_roach_fin": {
+  "name": "bfish_roach_fin",
+  "mapTo": "bfish_roach_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "3f993509-48e5-57bd-b449-d6598d81ae88",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/roach_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_roach_gold_body": {
+  "name": "bfish_roach_gold_body",
+  "mapTo": "bfish_roach_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a2c424d4-77cf-5789-94de-1e65426c52e1",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/roach_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_roach_gold_fin": {
+  "name": "bfish_roach_gold_fin",
+  "mapTo": "bfish_roach_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "3ce157fb-7d8e-594e-be1b-1018e60f04fd",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/roach_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_carbon_blank": {
+  "name": "bfish_rod_carbon_blank",
+  "mapTo": "bfish_rod_carbon_blank",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "7a3e9f8d-9360-52f3-af1d-b854ffb0ae76",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/carbon_blank.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_carbon_dark": {
+  "name": "bfish_rod_carbon_dark",
+  "mapTo": "bfish_rod_carbon_dark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d29c61c8-f38e-5c5d-b347-8940643b9b68",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0103,
+     0.011,
+     0.0123,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.45
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_carbon_grip": {
+  "name": "bfish_rod_carbon_grip",
+  "mapTo": "bfish_rod_carbon_grip",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "cabb95b5-58cb-5213-8d12-d2706154a035",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.85,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/carbon_grip.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_carbon_metal": {
+  "name": "bfish_rod_carbon_metal",
+  "mapTo": "bfish_rod_carbon_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d830eb28-9276-5e76-bc66-02971b3c160e",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.6308,
+     0.6584,
+     0.6867,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_carbon_reel": {
+  "name": "bfish_rod_carbon_reel",
+  "mapTo": "bfish_rod_carbon_reel",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "7642ab6a-0b2d-5326-bc0f-95889554094b",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.45,
+    "roughnessFactor": 0.35,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/carbon_reel.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_carbon_spool": {
+  "name": "bfish_rod_carbon_spool",
+  "mapTo": "bfish_rod_carbon_spool",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "6e1ce0f3-7be0-5579-8f3a-6c94e2960291",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/carbon_spool.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_carbon_wrap": {
+  "name": "bfish_rod_carbon_wrap",
+  "mapTo": "bfish_rod_carbon_wrap",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "9ae81a50-d4e5-5f2d-afe5-e690ce9ccd5f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.4,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/carbon_wrap.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_deepsea_blank": {
+  "name": "bfish_rod_deepsea_blank",
+  "mapTo": "bfish_rod_deepsea_blank",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "c6460e6f-c52e-5d48-9cdf-63396114421f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/deepsea_blank.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_deepsea_dark": {
+  "name": "bfish_rod_deepsea_dark",
+  "mapTo": "bfish_rod_deepsea_dark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a0b2e742-15cf-52ca-9df6-d3c8fdb50246",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0103,
+     0.011,
+     0.0123,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.45
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_deepsea_grip": {
+  "name": "bfish_rod_deepsea_grip",
+  "mapTo": "bfish_rod_deepsea_grip",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "48b4b740-a610-54e3-b958-4bbfa75328bd",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.85,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/deepsea_grip.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_deepsea_metal": {
+  "name": "bfish_rod_deepsea_metal",
+  "mapTo": "bfish_rod_deepsea_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "ba7b55ac-70fe-5be5-936a-985fa3267f9b",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.7454,
+     0.5271,
+     0.117,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_deepsea_reel": {
+  "name": "bfish_rod_deepsea_reel",
+  "mapTo": "bfish_rod_deepsea_reel",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "7d73486c-a531-5652-b9c1-615caf31d0ee",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.45,
+    "roughnessFactor": 0.35,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/deepsea_reel.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_deepsea_spool": {
+  "name": "bfish_rod_deepsea_spool",
+  "mapTo": "bfish_rod_deepsea_spool",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "701d6071-a032-55a9-a4ea-2f008d880b53",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/deepsea_spool.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_deepsea_wrap": {
+  "name": "bfish_rod_deepsea_wrap",
+  "mapTo": "bfish_rod_deepsea_wrap",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "f1e5830b-cebf-5489-916d-8974a3ddaa97",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.4,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/deepsea_wrap.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_starter_blank": {
+  "name": "bfish_rod_starter_blank",
+  "mapTo": "bfish_rod_starter_blank",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "62e028ff-3e33-526d-83c1-790f944c2f05",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/starter_blank.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_starter_dark": {
+  "name": "bfish_rod_starter_dark",
+  "mapTo": "bfish_rod_starter_dark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "6c2b18ce-06b4-5a12-9d76-c1068e4a2b6f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0103,
+     0.011,
+     0.0123,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.45
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_starter_grip": {
+  "name": "bfish_rod_starter_grip",
+  "mapTo": "bfish_rod_starter_grip",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a6bc9e4f-a9ba-53f6-a595-d39fcf768e35",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.85,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/starter_grip.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_starter_metal": {
+  "name": "bfish_rod_starter_metal",
+  "mapTo": "bfish_rod_starter_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a6eb6510-5c02-5957-9665-17491f6544b1",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3231,
+     0.3515,
+     0.3813,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_starter_reel": {
+  "name": "bfish_rod_starter_reel",
+  "mapTo": "bfish_rod_starter_reel",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a192c652-6314-50f5-a686-364548ad3342",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.45,
+    "roughnessFactor": 0.35,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/starter_reel.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_starter_spool": {
+  "name": "bfish_rod_starter_spool",
+  "mapTo": "bfish_rod_starter_spool",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "5125b3bb-3ca3-5d67-8169-a7ef2442ebf7",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/starter_spool.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rod_starter_wrap": {
+  "name": "bfish_rod_starter_wrap",
+  "mapTo": "bfish_rod_starter_wrap",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "10139cec-4547-5f5b-b376-acf25c51edec",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.4,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/starter_wrap.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rtrout_body": {
+  "name": "bfish_rtrout_body",
+  "mapTo": "bfish_rtrout_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "7b4c2bd9-ba8a-576a-9df9-220136328e4b",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/rtrout_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rtrout_fin": {
+  "name": "bfish_rtrout_fin",
+  "mapTo": "bfish_rtrout_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "1b144a4f-f80e-58b1-913d-68069fc60225",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/rtrout_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rtrout_gold_body": {
+  "name": "bfish_rtrout_gold_body",
+  "mapTo": "bfish_rtrout_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d6ad95ae-7783-52fa-87e0-9e9014738b05",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/rtrout_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_rtrout_gold_fin": {
+  "name": "bfish_rtrout_gold_fin",
+  "mapTo": "bfish_rtrout_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "82adbc7e-7c9b-5e37-bbc5-56af04315178",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/rtrout_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_salmon_body": {
+  "name": "bfish_salmon_body",
+  "mapTo": "bfish_salmon_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "04738f59-ee46-5739-97f6-4cee67814efe",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/salmon_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_salmon_fin": {
+  "name": "bfish_salmon_fin",
+  "mapTo": "bfish_salmon_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "48a7124e-b441-5368-af4d-59dddf7c63f3",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/salmon_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_salmon_gold_body": {
+  "name": "bfish_salmon_gold_body",
+  "mapTo": "bfish_salmon_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d75f685a-cdfc-5ecd-88be-b93855df8607",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/salmon_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_salmon_gold_fin": {
+  "name": "bfish_salmon_gold_fin",
+  "mapTo": "bfish_salmon_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "056dda32-7724-5538-aa54-285723435249",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/salmon_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_sinker_bait": {
+  "name": "bfish_sinker_bait",
+  "mapTo": "bfish_sinker_bait",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "954822cf-31be-5b7d-8098-9c99e572e809",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.6939,
+     0.5395,
+     0.4342,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_sinker_lead": {
+  "name": "bfish_sinker_lead",
+  "mapTo": "bfish_sinker_lead",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "ff1fc46c-5312-5279-89d5-1f9c7dadc7b7",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.15,
+     0.162,
+     0.1812,
+     1.0
+    ],
+    "metallicFactor": 0.6,
+    "roughnessFactor": 0.45
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_soil": {
+  "name": "bfish_soil",
+  "mapTo": "bfish_soil",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "34110db6-17e0-56de-911c-0e2686890fdf",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0685,
+     0.0356,
+     0.0176,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.95
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_spinner_blade": {
+  "name": "bfish_spinner_blade",
+  "mapTo": "bfish_spinner_blade",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "e5584ad2-e091-5e5a-81c4-cdf352beca2e",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.807,
+     0.807,
+     0.8228,
+     1.0
+    ],
+    "metallicFactor": 1.0,
+    "roughnessFactor": 0.2
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_spinner_body": {
+  "name": "bfish_spinner_body",
+  "mapTo": "bfish_spinner_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "152a9c38-de6b-50ea-b182-c54b4518a55e",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.807,
+     0.0319,
+     0.013,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.7
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_spinner_hook": {
+  "name": "bfish_spinner_hook",
+  "mapTo": "bfish_spinner_hook",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "487620de-b929-50bd-a5e3-f444e2ad9b9d",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0423,
+     0.0423,
+     0.0482,
+     1.0
+    ],
+    "metallicFactor": 1.0,
+    "roughnessFactor": 0.3
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_stall_board": {
+  "name": "bfish_stall_board",
+  "mapTo": "bfish_stall_board",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "0c7ec41c-9d60-5c37-81d6-a50fbffab4e1",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0176,
+     0.0612,
+     0.0423,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.7
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_stall_fish": {
+  "name": "bfish_stall_fish",
+  "mapTo": "bfish_stall_fish",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "767b6957-dd5e-503e-a157-1ecd72ddba62",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3467,
+     0.4342,
+     0.4793,
+     1.0
+    ],
+    "metallicFactor": 0.35,
+    "roughnessFactor": 0.35
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_stall_ice": {
+  "name": "bfish_stall_ice",
+  "mapTo": "bfish_stall_ice",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "98fdf365-7657-50f9-a6d5-626caecba48c",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.6584,
+     0.807,
+     0.855,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.25
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_stall_paint": {
+  "name": "bfish_stall_paint",
+  "mapTo": "bfish_stall_paint",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "b0499cc9-1fc2-56ed-8754-d30b789839b9",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8879,
+     0.8632,
+     0.7913,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_stall_post": {
+  "name": "bfish_stall_post",
+  "mapTo": "bfish_stall_post",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "df8e901b-d1ad-5188-91af-8aeb9c71ac19",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.1046,
+     0.1144,
+     0.1248,
+     1.0
+    ],
+    "metallicFactor": 0.6,
+    "roughnessFactor": 0.45
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_stall_red": {
+  "name": "bfish_stall_red",
+  "mapTo": "bfish_stall_red",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "b93eadb6-3764-5cc6-a473-1ae7fbbc5362",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.4793,
+     0.0319,
+     0.0232,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.75
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_stall_white": {
+  "name": "bfish_stall_white",
+  "mapTo": "bfish_stall_white",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "93db1a8f-d39c-5e2c-81af-a326b6e1482f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8632,
+     0.8148,
+     0.7157,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.75
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_stall_wood": {
+  "name": "bfish_stall_wood",
+  "mapTo": "bfish_stall_wood",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "609779e7-2c69-5039-98e6-0308f6b515b2",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3231,
+     0.1441,
+     0.0452,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_stall_wood_dark": {
+  "name": "bfish_stall_wood_dark",
+  "mapTo": "bfish_stall_wood_dark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "f84e6a16-ad67-54d7-a852-73e95dca95a2",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.147,
+     0.063,
+     0.0232,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.85
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_tench_body": {
+  "name": "bfish_tench_body",
+  "mapTo": "bfish_tench_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "0649db1d-214c-51ad-a730-48f02cc789d7",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/tench_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_tench_fin": {
+  "name": "bfish_tench_fin",
+  "mapTo": "bfish_tench_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "cd75aebf-5d35-57e0-9b48-407e0505face",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/tench_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_tench_gold_body": {
+  "name": "bfish_tench_gold_body",
+  "mapTo": "bfish_tench_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d32cb6dd-0d67-5a9d-9143-fea73961a97a",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/tench_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_tench_gold_fin": {
+  "name": "bfish_tench_gold_fin",
+  "mapTo": "bfish_tench_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "67b5a63d-6cea-5bb7-a071-a2b037332191",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/tench_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_trap_dark": {
+  "name": "bfish_trap_dark",
+  "mapTo": "bfish_trap_dark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "23fdb56c-3639-5f35-ae1a-856417f97626",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0467,
+     0.0545,
+     0.0612,
+     1.0
+    ],
+    "metallicFactor": 0.6,
+    "roughnessFactor": 0.6
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_tyre_rim": {
+  "name": "bfish_tyre_rim",
+  "mapTo": "bfish_tyre_rim",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "9398563a-5c65-521b-aa9b-0363ec64d08f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.2542,
+     0.2705,
+     0.2874,
+     1.0
+    ],
+    "metallicFactor": 0.8,
+    "roughnessFactor": 0.35
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_tyre_rubber": {
+  "name": "bfish_tyre_rubber",
+  "mapTo": "bfish_tyre_rubber",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "75eb9f7c-5df3-5d35-a51c-03dbbef6d021",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0123,
+     0.0123,
+     0.0137,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_wels_body": {
+  "name": "bfish_wels_body",
+  "mapTo": "bfish_wels_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "7825fbae-f22b-5c2f-86f8-82573e2c35aa",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/wels_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_wels_fin": {
+  "name": "bfish_wels_fin",
+  "mapTo": "bfish_wels_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "26f918c8-9035-57d3-b194-225a87efe628",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/wels_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_wels_gold_body": {
+  "name": "bfish_wels_gold_body",
+  "mapTo": "bfish_wels_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "ec9e4d7f-65bb-5711-8ef2-e8ff952a1e05",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/wels_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_wels_gold_fin": {
+  "name": "bfish_wels_gold_fin",
+  "mapTo": "bfish_wels_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "536869e2-c73f-5516-bcb9-0168873900b8",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/wels_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_zander_body": {
+  "name": "bfish_zander_body",
+  "mapTo": "bfish_zander_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "e41c5d32-3d31-50b4-b16f-3664d95b2030",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/zander_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_zander_fin": {
+  "name": "bfish_zander_fin",
+  "mapTo": "bfish_zander_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "0e28e071-4186-5879-b54d-5eebe348ab02",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/zander_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_zander_gold_body": {
+  "name": "bfish_zander_gold_body",
+  "mapTo": "bfish_zander_gold_body",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "7c8b4a62-ccc1-5c37-8b09-349693ca0000",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.22,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/zander_gold_body.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_zander_gold_fin": {
+  "name": "bfish_zander_gold_fin",
+  "mapTo": "bfish_zander_gold_fin",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "41573d5a-c655-5271-9ef2-42e59a60bc19",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.45,
+    "baseColorMap": "/art/shapes/beamngFishing/fish/zander_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ }
+}

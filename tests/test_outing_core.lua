@@ -1,0 +1,467 @@
+-- The outing end to end against the stubs, with stand-in vehicles (items, a car, the boat): the cooler carried to the
+-- car and out again, a fish put in the car's cooler, selling from a parked car, a car gone from the map; the boat
+-- pumped up, sat in, things on its deck, a lure towed behind it, stepping out, packed up; the goals met and paid.
+local stubs = require('stubs')
+local h = require('helpers')
+
+-- a lake from y = 10 on (its surface at z 0, 3 m deep past a shelf), dry land before it 0.2 m up
+stubs.waterBlock('pond', vec3(0, 60, 0), vec3(200, 100, 20))
+stubs.groundAt = function(_, y) return y >= 12 and -3 or (y >= 10 and -0.45 or 0.2) end
+getmetatable(vec3()).__div = getmetatable(vec3()).__div or function(a, b) return vec3(a.x / b, a.y / b, a.z / b) end
+local now = 100
+os.clockhp = function() return now end
+
+local vehicles, nextVid = {}, 5000
+local function vlist()
+  local l = {}
+  for _, o in pairs(vehicles) do l[#l + 1] = o end
+  table.sort(l, function(a, b) return a.id < b.id end)
+  return l
+end
+local function makeVehicle(model, pos, size, dir)
+  nextVid = nextVid + 1
+  local o = { id = nextVid, model = model, pos = vec3(pos), vel = vec3(0, 0, 0), cmds = {}, size = size,
+    dir = dir or vec3(0, 1, 0) }
+  function o:getId() return self.id end
+  function o:getPosition() return vec3(self.pos) end
+  function o:getVelocity() return vec3(self.vel) end
+  function o:getDirectionVector() return vec3(self.dir) end
+  function o:getDirectionVectorUp() return vec3(0, 0, 1) end
+  function o:getJBeamFilename() return self.model end
+  function o:getNodeCount() return 8 end
+  function o:getNodePosition(i)
+    local x, y, z = math.floor(i / 4) % 2, math.floor(i / 2) % 2, i % 2
+    return vec3((x - 0.5) * self.size.x, (y - 0.5) * self.size.y, (z - 0.5) * self.size.z)
+  end
+  function o:queueLuaCommand(s)
+    self.cmds[#self.cmds + 1] = s
+    local x, y, z = s:match('%.hold%(([-%d.]+),([-%d.]+),([-%d.]+)')
+    if not x then x, y, z = s:match('%.tether%(([-%d.]+),([-%d.]+),([-%d.]+)') end
+    if x then self.pos = vec3(tonumber(x), tonumber(y), tonumber(z)) end
+  end
+  function o:getRefNodeId() return 0 end
+  function o:setClusterPosRelRot(_, x, y, z) self.pos = vec3(x, y, z) end
+  function o:applyClusterVelocityScaleAdd(_, _, x, y, z) self.pushed = vec3(x, y, z) end
+  function o:delete() vehicles[self.id] = nil end
+  function o:getSpawnWorldOOBB()
+    local me = self
+    return { getCenter = function() return vec3(me.pos) end, getHalfExtents = function() return me.size * 0.5 end,
+      getAxis = function(_, i) return vec3(i == 0 and 1 or 0, i == 1 and 1 or 0, i == 2 and 1 or 0) end }
+  end
+  vehicles[o.id] = o
+  return o
+end
+be.getObjectByID = function(_, id) return vehicles[id] end
+be.getObjectCount = function() return #vlist() end
+be.getObject = function(_, i) return vlist()[i + 1] end
+be.enterVehicle = function() end
+core_vehicles = {
+  spawnNewVehicle = function(model, opts)
+    if model == 'bfish_boat' then
+      -- (its model's bow is its -Y: spawned turned round)
+      return makeVehicle(model, opts.pos, vec3(1.7, 3.4, 0.5), opts.rot.fwd * -1)
+    end
+    return makeVehicle(model, opts.pos, vec3(0.3, 0.3, 0.3))
+  end,
+  getVehicleDetails = function() return { model = { Brand = 'Burnside', Name = 'Special' } } end,
+}
+local walkedTo
+gameplay_walk = { setWalkingMode = function(_, pos) walkedTo = pos end }
+local stubCreate = createObject
+function createObject(class)
+  local o = stubCreate(class)
+  function o:setPosition(p) self.pos = vec3(p) end
+  function o:postApply() end
+  return o
+end
+
+local core = require('beamngFishing/core')
+local boat = require('beamngFishing/boat')
+local stow = require('beamngFishing/stow')
+core.onExtensionLoaded()
+local T = {}
+
+local fwd = vec3(0, 1, 0)
+core_camera.getForward = function() return vec3(fwd) end
+local walkerVeh = getPlayerVehicle()
+local seat                                              -- the boat's vehicle while sat in it
+function getPlayerVehicle() return seat or walkerVeh end
+local eyes = core_camera.getPosition
+core_camera.getPosition = function() return seat and boat.eye(seat) or eyes() end
+
+local function run(seconds, each)
+  local dt = 1 / 30
+  for _ = 1, math.floor(seconds / dt + 0.5) do
+    if each and each() then return true end
+    now = now + dt
+    core.onUpdate(dt, dt)
+    core.onPreRender(dt)
+  end
+  return false
+end
+local function lookAt(p) fwd = (p - core_camera.getPosition()):normalized() run(0.2) end
+local function st() return (core.state()) end
+local function P() return select(3, core.state()) end
+local function I() return core._items end
+local function itemOf(kind) for id, it in pairs(I().all()) do if it.kind == kind then return id, it end end end
+local function hud() core.requestHud() return stubs.ui.BeamNGFishingHud end
+local function view() core.requestProfile() return stubs.ui.BeamNGFishingProfile end
+local function key(k) for _, e in ipairs(hud().itemKeys or {}) do if e.key == k then return e.text end end end
+local function catch(id, value)
+  return { id = id, name = id, kg = 0.4, value = value, tier = 'common', alive = 0, fresh = 1, time = 0 }
+end
+-- take hold of an item: the eyes on it, the button down
+local function grab(id)
+  lookAt(I().frame(id).centre)
+  h.eq(st().lookItem, id, 'the item looked at')
+  core.grabDown()
+  h.eq(I().carried(), id, 'in the hands')
+end
+
+local car
+function T.a_theCoolerIntoTheCar()
+  stubs.player.pos = vec3(0, 0, 0)
+  run(0.1)
+  car = makeVehicle('burnside', vec3(4, 0, 1), vec3(2, 5.2, 1.6))
+  core.uiBringCooler()
+  local id = itemOf('cooler')
+  assert(id, 'the cooler at your feet')
+  grab(id)
+  stubs.player.pos = vec3(1.6, -0.2, 0)               -- (carried over to the car)
+  run(0.3)
+  lookAt(car.pos)
+  h.eq(key('E'), 'Into the Burnside Special', 'the card says where it goes')
+  local money = P().money
+  core.take()
+  h.eq(itemOf('cooler'), nil, 'no longer in the hands')
+  h.eq(stow.find(P(), 'cooler'), 'burnside', 'in the car')
+  h.eq(P().money, money + 15, 'the goal paid')
+  h.eq(hud().goal.title, 'Pack the car', 'and shown')
+  h.eq(st().drawErrors, nil, 'draw errors')
+end
+
+function T.b_aFishIntoItsCooler()
+  local id = I().spawn('fish', catch('perch', 20), vec3(1.7, 0.6, 1.0), vec3(1, 0, 0))
+  grab(id)
+  lookAt(car.pos)
+  core.take()
+  h.eq(#P().cooler, 1, 'the fish in the cooler that is in the car')
+  h.eq(itemOf('fish'), nil, 'out of the hands')
+end
+
+function T.c_whereItIsAndOutAgain()
+  local v = view()
+  assert(v.boxes[1].where:find('Burnside Special', 1, true), 'the tackle box says which car: ' .. tostring(v.boxes[1].where))
+  h.eq(v.boxes[1].out, true, 'out, in the car')
+  h.eq(v.cars[1].name, 'Burnside Special') h.eq(#v.cars[1].things, 1)
+  run(0.2)
+  h.eq(stubs.maps.BeamNGFishingCar, true, 'E and the wheel are the car\'s, hands empty')
+  h.eq(stubs.maps.BeamNGFishingGrab, nil, 'the left mouse stays the game\'s: the doors')
+  core.carUse()
+  local id = itemOf('cooler')
+  assert(id and I().carried() == id, 'the cooler in your hands')
+  h.eq(next(P().cars), nil, 'the car empty')
+  core.take()
+  h.eq(stow.find(P(), 'cooler'), 'burnside', 'and in again')
+end
+
+function T.d_aCarGoneFromTheMapGivesThingsBack()
+  vehicles[car.id] = nil
+  run(0.2)
+  local v = view()
+  assert(v.boxes[1].where:find('not on this map', 1, true), 'said so')
+  h.eq(v.boxes[1].out, false, 'so it can be set down')
+  core.uiBringBox('cooler')
+  assert(itemOf('cooler'), 'the cooler at your feet')
+  h.eq(#P().cooler, 1, 'with the fish in it')
+  h.eq(next(P().cars), nil, 'no longer in that car')
+end
+
+function T.e_theBoatPumpedUp()
+  stubs.player.pos = vec3(0, 0, 0)
+  P().money = 500
+  core.uiBuy('camp', 'boat')
+  local id = itemOf('boat')
+  assert(id, 'its bag set down')
+  lookAt(I().frame(id).centre)
+  h.eq(key('E'), 'Into your backpack', 'no water near: nothing to pump it up for')
+  stubs.player.pos = vec3(0, 8, 0)
+  vehicles[id].pos = vec3(0.6, 8.8, 0.35)
+  run(1.2)
+  lookAt(I().frame(id).centre)
+  h.eq(key('E'), 'Pump it up', 'by the water')
+  core.take()
+  run(1)
+  assert(hud().dig and hud().dig > 0, 'the pumping shown')
+  run(boat.PUMP_S + 0.5)
+  assert(boat.out(), 'the boat in the world')
+  h.eq(itemOf('boat'), nil, 'its bag gone')
+  assert(boat.out():getPosition().y > 10, 'on the water')
+  assert(#boat.out().cmds > 0 and boat.out().cmds[#boat.out().cmds]:find('c.water', 1, true), 'told where the water is')
+end
+
+function T.f_satInItThingsGoOnItsDeck()
+  local o = boat.out()
+  o.pos = vec3(0, 40, 0)
+  o.dir = vec3(0, 1, 0)
+  seat, fwd = o, vec3(0, 1, 0)
+  run(0.3)
+  h.eq(stubs.maps.BeamNGFishingBoat, true, 'F is the boat\'s')
+  h.eq(stubs.blocked.beamngFishingBoatExit, true, 'the game\'s own way out off')
+  h.eq(stubs.canvas.locked, true, 'looking round with the mouse')
+  h.eq(hud().boat.depth, 3, 'the sounder: the depth')
+  local id = I().spawn('fish', catch('pike', 30), vec3(0.1, 40.6, 0.5), vec3(0, 1, 0))
+  run(0.4)
+  local it = I().get(id)
+  assert(it and it.tether and it.tether.deck, 'let go of over the deck: aboard')
+  local place = I().frame(id).centre - o.pos            -- (its place on the deck: kept wherever the boat goes)
+  local function kept(what) h.near((I().frame(id).centre - o.pos - place):length(), 0, 0.05, what) end
+  o.vel = vec3(0, 5, 0)
+  run(1, function() o.pos = o.pos + vec3(0, 5 / 30, 0) end)
+  kept('it rides along at speed')
+  o.vel = vec3(0, 0, 0)
+  o.pos = vec3(0, 42, 0)
+  run(0.3)
+  kept('recovered a few metres off: along with it')
+  assert(I().get(id), 'and did not swim off')
+  o.pos = vec3(0, 60, 0)                                -- (put somewhere else at once: a reset, a teleport)
+  run(0.2)
+  kept('teleported: along with it')
+  local item = vehicles[id]                             -- (BeamNG.Earth moves its origin: both at once, at speed)
+  o.vel, item.pushed = vec3(0, 5, 0), nil
+  o.pos, item.pos = o.pos + vec3(0, -15, 0), item.pos + vec3(0, -15, 0)
+  run(0.1)
+  h.eq(item.pushed, nil, 'the origin moved: nothing to put back, its speed kept')
+  h.eq(I().get(id).tether.deck, true, 'still tied')
+  o.vel = vec3(0, 0, 0)
+  h.eq(I().get(id).tether.deck, true, 'still tied')
+  o.pos = vec3(0, 42, 0)
+  run(0.2)
+  core.boatOut()
+  h.eq(walkedTo, nil, 'too deep to step out')
+end
+
+function T.g_aLureTowedBehind()
+  P().baits.spinner, P().bait = 3, 'spinner'
+  core.toggleRod()
+  core.actionDown() run(0.6) core.actionUp()
+  run(2.5, function() return st().phase == 'waiting' end)
+  h.eq(st().phase, 'waiting', 'the line out')
+  local o, y0 = boat.out(), st().spot.y
+  st().wait = 1e6
+  o.vel = vec3(0, -1.2, 0)
+  -- (the boat runs back away from it)
+  local dt = 1 / 30
+  run(3, function() o.pos = o.pos + vec3(0, -1.2 * dt, 0) end)
+  h.eq(st().trolling, true, 'it fishes on the move')
+  assert(st().spot.y < y0 - 2, 'towed along: ' .. st().spot.y .. ' from ' .. y0)
+  h.eq(hud().trolling, true, 'the HUD knows')
+  o.vel = vec3(0, -5, 0)
+  run(2)
+  h.eq(st().phase, 'ready', 'too fast: the line comes in')
+  o.vel = vec3(0, 0, 0)
+  core.toggleRod()
+  h.eq(st().drawErrors, nil, 'draw errors')
+end
+
+function T.h_outOfItAndPackedUp()
+  local o = boat.out()
+  o.pos = vec3(0, 13.5, 0)
+  fwd = vec3(0, -1, 0)
+  run(0.2)
+  core.boatOut()
+  assert(walkedTo and walkedTo.y < 12, 'onto the shelf')
+  seat = nil
+  stubs.player.pos = vec3(0, 10.6, 0)
+  run(0.3)
+  h.eq(stubs.maps.BeamNGFishingBoat, nil, 'F the game\'s again')
+  h.eq(stubs.blocked.beamngFishingBoatExit, false)
+  lookAt(o.pos)
+  h.eq(st().lookBoat, true, 'the boat looked at')
+  h.eq(key('E'), nil, 'a fish still in it: not packed up')
+  core.take()
+  assert(boat.out() and not boat.working(), 'things in it: it stays')
+  local fish = itemOf('fish')
+  I().remove(fish)
+  lookAt(o.pos)
+  h.eq(key('E'), 'Pack it up')
+  core.take()
+  run(boat.PACK_S + 0.5)
+  h.eq(boat.out(), nil, 'the boat gone')
+  assert(itemOf('boat'), 'its bag set down')
+end
+
+function T.i_soldFromAParkedCar()
+  local p = P()
+  p.cars = {}
+  stow.put(p, 'burnside', 'Burnside Special', { kind = 'fish', c = catch('carp', 40) }, 500)
+  car = makeVehicle('burnside', vec3(4, 0, 1), vec3(2, 5.2, 1.6))
+  local outing = require('beamngFishing/outing')
+  local function dist(at) return (at - vec3(0, 0, 0)):length() end
+  local list = outing.fishParked(dist)
+  h.eq(#list, 1, 'the fish in the boot counts at the stall')
+  h.eq(outing.takeFish(list[1].key, list[1].index, {}), false, 'only that very fish')
+  h.eq(outing.takeFish(list[1].key, list[1].index, list[1].c), true)
+  h.eq(next(p.cars), nil, 'gone from the car')
+  car.pos = vec3(60, 0, 1)
+  stow.put(p, 'burnside', 'Burnside Special', { kind = 'cooler' }, 500)
+  h.eq(outing.boxParked('cooler', dist), false, 'parked too far off')
+end
+
+function T.j_goalsFollowTheEvents()
+  local p = P()
+  h.eq(view().goals.all, #require('beamngFishing/goals').LIST)
+  assert(view().goals.done >= 1, 'some met on the way')
+  local money = p.money
+  require('beamngFishing/outing').caught({ afloat = true, troll = true })
+  h.eq(p.money, money + 120, 'from the boat and trolling: both paid')
+  require('beamngFishing/outing').caught({ afloat = true })
+  h.eq(p.money, money + 120, 'once')
+end
+
+function T.k_theLevelEnds()
+  core.onClientEndMission()
+  h.eq(stubs.blocked.beamngFishingBoatExit, false, 'nothing left blocked')
+  h.eq(P().camp.boat, 1, 'the boat back in the bag')
+end
+
+-- The inventory (bag.lua): what it shows, and a thing moved between the backpack, the ground, the cooler and the car.
+local bag = require('beamngFishing/bag')
+local pockets = require('beamngFishing/pockets')
+local function side(id) for _, s in ipairs(view().inv.sides) do if s.id == id then return s end end end
+local function inPack(kind) for _, e in ipairs(view().inv.pack) do if e.kind == kind then return e end end end
+
+function T.l_theInventoryShowsWhatIsThere()
+  I().clearOrphans()
+  for id in pairs(I().all()) do I().remove(id) end
+  stubs.player.pos = vec3(0, 0, 0)
+  local p = P()
+  p.cars, p.pack, p.cooler, p.dropped, p.camp, p.boxes.freezer.owned = {}, {}, {}, {}, { lantern = 1 }, true
+  run(0.3)
+  core.menuOpened(true)
+  local v = view()
+  assert(v.inv, 'the inventory with the menu open')
+  h.eq(inPack('cooler') ~= nil, true, 'the cooler is on your back')
+  h.eq(inPack('lantern'), nil)
+  h.eq(inPack('camp').name, 'Storm lantern')
+  h.eq(v.inv.hand.ref, p.rod, 'the rod')
+  h.eq(side('box:cooler').note:find('on your back', 1, true), 1)
+  h.eq(v.inv.far[1], 'freezer', 'nobody carries the freezer')
+  h.eq(side('car:burnside'), nil, 'no car near')
+end
+
+function T.m_movedAboutNothingIsLost()
+  local p = P()
+  car = makeVehicle('burnside', vec3(2.6, 0, 1), vec3(2, 5.2, 1.6))
+  run(0.2)
+  h.eq(side('car:burnside').name, 'Burnside Special', 'the car you stand at')
+  local c = catch('perch', 20)
+  pockets.put(p, nil, { kind = 'fish', c = c })
+  h.eq(core.uiMove('bag', inPack('fish').id, 'box:cooler'), true)
+  h.eq(p.cooler[1], c, 'in the cooler on your back')
+  h.eq(core.uiMove('box:cooler', '1', 'ground'), true)
+  h.eq(#p.cooler, 0)
+  local id = itemOf('fish')
+  h.eq(I().get(id).data, c, 'the same fish on the ground')
+  h.eq(core.uiMove('ground', tostring(id), 'car:burnside'), true)
+  h.eq(itemOf('fish'), nil)
+  h.eq(stow.things(p, 'burnside')[1].c, c, 'in the car')
+  h.eq(core.uiMove('car:burnside', '1', 'bag'), true)
+  h.eq(#pockets.fish(p), 1, 'and back')
+  h.eq(core.uiMove('bag', 'packed:cooler', 'car:burnside'), true)
+  h.eq(stow.find(p, 'cooler'), 'burnside')
+  h.eq(inPack('cooler'), nil)
+  assert(side('box:cooler').note:find('in the Burnside', 1, true), 'its fish still within reach')
+  -- tackle, camp gear
+  h.eq(core.uiMove('bag', 'bait:worm', 'car:burnside'), true)
+  h.eq(p.baits.worm, 0)
+  h.eq(#p.dropped, 0, 'it does not lie about as well')
+  h.eq(core.uiMove('car:burnside', '2', 'bag'), true)
+  assert(p.baits.worm > 0, 'the worms back')
+  h.eq(core.uiMove('bag', 'camp:lantern', 'ground'), true)
+  assert(itemOf('lantern'), 'set down')
+  h.eq(core.uiMove('ground', tostring((itemOf('lantern'))), 'bag'), true)
+  h.eq(p.camp.lantern, 1)
+end
+
+function T.ma_partOfAPack()
+  local p = P()
+  p.baits.worm = 12
+  h.eq(core.uiMove('bag', 'bait:worm', 'ground', 5), true)
+  h.eq(p.baits.worm, 7, 'the rest stays with you')
+  local id, it = itemOf('pack')
+  h.eq(it.data.count, 5)
+  h.eq(core.uiMove('ground', tostring(id), 'car:burnside', 2), true)
+  h.eq(it.data.count, 3, 'part of what lies there')
+  h.eq(core.uiMove('ground', tostring(id), 'car:burnside'), true, 'the rest onto it')
+  local things = stow.things(p, 'burnside')
+  h.eq(things[#things].rec.count, 5, 'one pack in the car')
+  h.eq(#p.dropped, 0)
+  h.eq(core.uiMove('car:burnside', tostring(#things), 'car:nothere', 2), false)
+  local cell = things[#things].slot
+  h.eq(core.uiMove('car:burnside', tostring(#things), 'car:burnside#' .. cell.c .. '.' .. (cell.x + 1) .. '.' .. cell.y), true)
+  h.eq(things[#things].slot.x, cell.x + 1, 'moved over in the car')
+  h.eq(things[#things].rec.count, 5, 'refused: whole again')
+  h.eq(#p.dropped, 0)
+  h.eq(core.uiMove('car:burnside', tostring(#things), 'bag'), true)
+  h.eq(p.baits.worm, 12, 'none lost')
+  p.ice = 3
+  h.eq(core.uiMove('bag', 'ice:ice', 'ground', 2), true)
+  h.eq(p.ice, 1)
+  h.eq(#p.dropped, 2, 'two bags on the ground')
+  for i in pairs(I().all()) do local d = I().get(i) if d.kind == 'ice' then core.uiMove('ground', tostring(i), 'bag') end end
+  h.eq(p.ice, 3)
+end
+
+function T.n_whatCannotGoStays()
+  local p = P()
+  h.eq(core.uiMove('bag', 'rod:' .. p.rod, 'ground'), false, 'the last rod stays with you')
+  assert(p.rods[p.rod])
+  local worms = p.baits.worm
+  p.camp.boat = 1
+  h.eq(core.uiMove('bag', 'camp:boat', 'box:cooler'), false, 'no boat in the cooler')
+  h.eq(p.camp.boat, 1)
+  p.camp.boat = nil
+  h.eq(core.uiMove('bag', 'bait:worm', 'box:cooler#tray.3.1', 2), true, 'worms in its tackle tray')
+  h.eq(p.baits.worm, worms - 2)
+  h.eq(p.tray.things[1].slot.x, 3, 'where they were dropped')
+  h.eq(core.uiMove('box:cooler', 't1', 'box:cooler#tray.5.1'), true)
+  h.eq(p.tray.things[1].slot.x, 5, 'and moved')
+  local e
+  for _, i in ipairs(side('box:cooler').items) do if i.id == 't1' then e = i end end
+  h.eq(e.comp, 'tray') h.eq(e.count, 2)
+  h.eq(core.uiMove('box:cooler', 't1', 'car:nothere'), false)
+  h.eq(#p.tray.things, 1, 'back in the tray')
+  h.eq(core.uiMove('box:cooler', 't1', 'bag'), true)
+  h.eq(p.baits.worm, worms)
+  h.eq(#p.dropped, 0)
+  local big = catch('wels', 90)
+  big.kg = 50
+  I().spawn('fish', big, vec3(0.5, 0.8, 1), vec3(1, 0, 0))
+  run(0.1)
+  local id = itemOf('fish')
+  h.eq(core.uiMove('ground', tostring(id), 'box:cooler'), false, 'too big for it')
+  h.eq(I().get(id).data, big, 'still lying there')
+  p.pack[#p.pack + 1] = { id = 'f999', t = { kind = 'fish', c = catch('carp', 5) } }
+  p.pack[#p.pack].t.c.kg = 30
+  h.eq(core.uiMove('ground', tostring(id), 'bag'), false, 'too heavy with the rest')
+  assert(view().error == nil, 'the word on it is said once')
+  h.eq(core.uiMove('car:nothere', '1', 'bag'), false)
+  h.eq(core.uiMove('ground', tostring(id), 'shop'), false, 'no market here')
+  I().remove(id)
+end
+
+function T.o_intoTheHands()
+  local p = P()
+  local n = #p.pack
+  h.eq(core.uiHold('bag', 'packed:f999'), true)
+  h.eq(#p.pack, n - 1)
+  h.eq(I().carried(), (itemOf('fish')), 'in your hands')
+  core.menuOpened(false)
+  core.take()
+  h.eq(#p.pack, n, 'E: in the backpack again')
+  h.eq(itemOf('fish'), nil)
+  core.menuOpened(false)
+end
+
+return T

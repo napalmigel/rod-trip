@@ -1,0 +1,10 @@
+{
+ "format": 2,
+ "model": "bfish_item",
+ "parts": {
+  "bfish_item_body": "bfish_cooler"
+ },
+ "vars": {
+  "$mass": 4.0
+ }
+}

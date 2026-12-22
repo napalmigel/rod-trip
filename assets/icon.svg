@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16263c"/><stop offset=".55" stop-color="#8a5a4c"/><stop offset="1" stop-color="#f7a75a"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d98a52"/><stop offset=".22" stop-color="#3d5a70"/><stop offset="1" stop-color="#0c1a28"/>
+    </linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff8a2e"/><stop offset=".5" stop-color="#ff6600"/><stop offset="1" stop-color="#c74400"/>
+    </linearGradient>
+    <linearGradient id="low" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eef1f5"/><stop offset="1" stop-color="#aeb8c4"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="96" height="96" rx="20"/></clipPath>
+    <clipPath id="dry"><rect width="96" height="66"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="96" height="58" fill="url(#sky)"/>
+    <path d="M0 58 V46 L16 34 L28 44 L44 28 L60 43 L74 33 L96 47 V58Z" fill="#2a3140"/>
+    <rect y="57" width="96" height="39" fill="url(#sea)"/>
+    <ellipse cx="48" cy="69" rx="39" ry="9" fill="none" stroke="#fff" stroke-width="2" opacity=".28"/>
+    <ellipse cx="48" cy="69" rx="27" ry="6" fill="none" stroke="#fff" stroke-width="2.6" opacity=".6"/>
+    <path d="M58.6 9.6 C70 13 84 8 100 -4" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/>
+    <g clip-path="url(#dry)"><g transform="rotate(12 48 60)">
+      <rect x="45.6" y="8" width="4.8" height="24" rx="2.4" fill="#ff6600"/>
+      <g>
+        <circle cx="48" cy="50" r="20" fill="url(#low)"/>
+        <path d="M28 50 A20 20 0 0 1 68 50Z" fill="url(#top)"/>
+        <path d="M28.1 52 A20 20 0 0 1 28.1 48 H67.9 A20 20 0 0 1 67.9 52Z" fill="#b33d00"/>
+        <circle cx="48" cy="31" r="3.6" fill="#c74400"/>
+        <ellipse cx="40.5" cy="39" rx="4.5" ry="6" fill="#fff" opacity=".5" transform="rotate(28 40.5 39)"/>
+      </g>
+    </g></g>
+    <ellipse cx="48" cy="66" rx="17" ry="3.6" fill="none" stroke="#fff" stroke-width="1.6" opacity=".75"/>
+    <path d="M34 72 H62 M39 77 H57 M43 82 H53" stroke="#ffb27a" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+  </g>
+</svg>

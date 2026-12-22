@@ -1,0 +1,49 @@
+{
+ "displayName": "Mouse",
+ "bindings": [
+  {
+   "control": "button0",
+   "action": "beamngFishing_grab"
+  },
+  {
+   "control": "button1",
+   "action": "beamngFishing_throw"
+  },
+  {
+   "control": "button0",
+   "action": "beamngFishing_use"
+  },
+  {
+   "control": "button0",
+   "action": "beamngFishing_dig"
+  },
+  {
+   "control": "zaxis",
+   "action": "beamngFishing_wheel"
+  },
+  {
+   "control": "xaxis",
+   "action": "beamngFishing_turnX"
+  },
+  {
+   "control": "yaxis",
+   "action": "beamngFishing_turnY"
+  },
+  {
+   "control": "zaxis",
+   "action": "beamngFishing_reach"
+  },
+  {
+   "control": "xaxis",
+   "action": "beamngFishing_lookX"
+  },
+  {
+   "control": "yaxis",
+   "action": "beamngFishing_lookY"
+  },
+  {
+   "control": "zaxis",
+   "action": "beamngFishing_carPick"
+  }
+ ]
+}

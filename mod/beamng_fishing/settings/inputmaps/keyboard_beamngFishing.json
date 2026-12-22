@@ -1,0 +1,73 @@
+{
+ "displayName": "Keyboard",
+ "bindings": [
+  {
+   "control": "1",
+   "action": "beamngFishing_slot1"
+  },
+  {
+   "control": "2",
+   "action": "beamngFishing_slot2"
+  },
+  {
+   "control": "3",
+   "action": "beamngFishing_slot3"
+  },
+  {
+   "control": "4",
+   "action": "beamngFishing_slot4"
+  },
+  {
+   "control": "5",
+   "action": "beamngFishing_slot5"
+  },
+  {
+   "control": "6",
+   "action": "beamngFishing_slot6"
+  },
+  {
+   "control": "7",
+   "action": "beamngFishing_slot7"
+  },
+  {
+   "control": "8",
+   "action": "beamngFishing_slot8"
+  },
+  {
+   "control": "h",
+   "action": "beamngFishing_toggleRod"
+  },
+  {
+   "control": "i",
+   "action": "beamngFishing_menu"
+  },
+  {
+   "control": "k",
+   "action": "beamngFishing_phone"
+  },
+  {
+   "control": "q",
+   "action": "beamngFishing_cancel"
+  },
+  {
+   "control": "e",
+   "action": "beamngFishing_take"
+  },
+  {
+   "control": "g",
+   "action": "beamngFishing_drop"
+  },
+  {
+   "control": "r",
+   "action": "beamngFishing_rotate"
+  },
+  {
+   "control": "e",
+   "action": "beamngFishing_carUse"
+  },
+  {
+   "control": "f",
+   "action": "beamngFishing_boatOut"
+  }
+ ]
+}

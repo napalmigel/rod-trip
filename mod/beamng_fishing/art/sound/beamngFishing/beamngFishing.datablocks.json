@@ -1,0 +1,79 @@
+{
+ "bfish_whoosh": {
+  "name": "bfish_whoosh",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/whoosh.wav",
+  "preload": true
+ },
+ "bfish_plop": {
+  "name": "bfish_plop",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/plop.wav",
+  "preload": true
+ },
+ "bfish_blip": {
+  "name": "bfish_blip",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/blip.wav",
+  "preload": true
+ },
+ "bfish_splash": {
+  "name": "bfish_splash",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/splash.wav",
+  "preload": true
+ },
+ "bfish_click": {
+  "name": "bfish_click",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/click.wav",
+  "preload": true
+ },
+ "bfish_snap": {
+  "name": "bfish_snap",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/snap.wav",
+  "preload": true
+ },
+ "bfish_flap": {
+  "name": "bfish_flap",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/flap.wav",
+  "preload": true
+ },
+ "bfish_bell": {
+  "name": "bfish_bell",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/bell.wav",
+  "preload": true
+ },
+ "bfish_dig": {
+  "name": "bfish_dig",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/dig.wav",
+  "preload": true
+ },
+ "bfish_thud": {
+  "name": "bfish_thud",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/thud.wav",
+  "preload": true
+ },
+ "bfish_goal": {
+  "name": "bfish_goal",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/goal.wav",
+  "preload": true
+ }
+}

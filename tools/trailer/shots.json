@@ -1,0 +1,33 @@
+{
+ "size": [1920, 1080],
+ "top": 0.02,
+ "cards": {
+  "title": [["ROD TRIP", 0.17, "big", false], ["Fishing for BeamNG.drive", 0.046, "small", false]],
+  "end": [["ROD TRIP", 0.15, "big", false], ["Free mod for BeamNG.drive", 0.05, "big", false], ["Made for BeamNG.Earth. Works on any map with water.", 0.034, "small", false], [" ", 0.06, "small", false], ["World in the pictures: BeamNG.Earth. Map data: Overture Maps, OpenStreetMap contributors, ESA WorldCover, Sentinel-2, Mapterhorn", 0.0185, "small", false], ["Not affiliated with BeamNG GmbH or BeamNG.Earth", 0.0185, "small", false]]},
+ "shots": [
+  {"clip": "open.mp4", "at": 1.4, "bars": 2, "sound": 0.8, "fadein": 1.2},
+  {"clip": "camp.mp4", "at": 1.6, "bars": 1, "sound": 0.7},
+  {"clip": "rodrest.mp4", "at": 1.6, "bars": 1, "sound": 0.7},
+  {"clip": "arrive.mp4", "at": 4.7, "bars": 2, "sound": 0.9},
+  {"clip": "title.mp4", "at": 1.0, "bars": 2, "sound": 0.6, "card": "title", "blur": 0, "dark": 0.02, "cardtop": 0.1},
+  {"clip": "fight.mp4", "at": 1.55, "bars": 1, "sound": 1.0},
+  {"clip": "bite.mp4", "at": 4.55, "bars": 1, "sound": 1.0, "caption": "Wait for it."},
+  {"clip": "leap.mp4", "at": 6.4, "bars": 0.5, "sound": 1.0},
+  {"clip": "leap.mp4", "at": 9.62, "bars": 0.5, "sound": 1.0},
+  {"clip": "fight.mp4", "at": 12.1, "bars": 1, "sound": 1.0, "caption": "Too tight, and the line snaps."},
+  {"clip": "fight.mp4", "at": 25.4, "bars": 1, "sound": 1.0},
+  {"clip": "cooler.mp4", "at": 1.7, "bars": 1, "sound": 1.0, "caption": "Keep it cold."},
+  {"clip": "pack.mp4", "at": 1.55, "bars": 2, "sound": 0.8, "gain": 1.8, "crop": [0.05, 0.06, 0.78, 0.78], "zoom": [1, 1.05], "caption": ["Everything you own is real.", "So pack the car well"]},
+  {"clip": "bed.mp4", "at": 1.3, "bars": 1, "sound": 1.0, "caption": "And drive carefully."},
+  {"clip": "jump.mp4", "at": 7.35, "bars": 1.5, "sound": 1.0},
+  {"clip": "sell.mp4", "at": 4.8, "bars": 1.5, "sound": 0.8, "gain": 1.7, "crop": [0.05, 0.055, 0.88, 0.88], "zoom": [1, 1.04], "caption": "Sell whatever is left."},
+  {"clip": "dusk.mp4", "at": 1.0, "bars": 3, "speed": 1.4, "sound": 0.7, "caption": "Stay the night.", "gain": 1.15},
+  {"clip": "night.mp4", "at": 1.5, "bars": 1, "sound": 0.8, "gain": 1.25},
+  {"clip": "boat.mp4", "at": 2.5, "bars": 1, "sound": 1.0, "caption": "Go further out."},
+  {"clip": "phone.mp4", "at": 3.25, "bars": 1, "sound": 0.8, "crop": [0.24, 0.215, 0.76, 0.76], "caption": ["Contests and salmon runs", "Within 200 km, and round the world"], "gain": 1.2},
+  {"clip": "map.mp4", "at": 1.0, "bars": 0.5, "sound": 0.4, "crop": [0.27, 0.12, 0.56, 0.56], "zoom": [1, 1.05]},
+  {"clip": "w1.mp4", "at": 1.5, "bars": 0.5, "sound": 0.5, "caption": "Lough Mask, Ireland"},
+  {"clip": "w2.mp4", "at": 1.5, "bars": 0.5, "sound": 0.5, "caption": "Seward, Alaska"},
+  {"clip": "w3.mp4", "at": 1.5, "bars": 0.5, "sound": 0.5, "caption": "Goseong, South Korea"},
+  {"clip": "open.mp4", "at": 3.0, "bars": 3, "speed": 0.85, "sound": 0.4, "card": "end", "fadeout": 1.6, "blur": 0.8, "dark": 0.14}]
+}

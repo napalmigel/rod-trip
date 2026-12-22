@@ -1,0 +1,21 @@
+{
+  "domElement": "<beamng-fishing-hud></beamng-fishing-hud>",
+  "name": "Fishing HUD",
+  "types": [
+    "ui.apps.categories.utility"
+  ],
+  "description": "Your fishing hotbar (rod, bait, cooler, money), the cast's power, the line's tension in a fight and the catch you just landed.",
+  "css": {
+    "bottom": "6px",
+    "left": "50%",
+    "width": "800px",
+    "height": "300px"
+  },
+  "author": "napalmigel",
+  "version": "2.0",
+  "directive": "beamngFishingHud",
+  "appName": "beamngFishingHud",
+  "category": "Fishing",
+  "isAuxiliary": false,
+  "interactive": "no"
+}

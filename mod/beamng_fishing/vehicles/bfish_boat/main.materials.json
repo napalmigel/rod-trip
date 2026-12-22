@@ -1,0 +1,211 @@
+{
+ "bfishv_boat_dark": {
+  "name": "bfishv_boat_dark",
+  "mapTo": "bfishv_boat_dark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "8252d7ad-e1c6-5c75-aca6-67e2a3f0a041",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0242,
+     0.0296,
+     0.0343,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.7
+   }
+  ]
+ },
+ "bfishv_boat_grey": {
+  "name": "bfishv_boat_grey",
+  "mapTo": "bfishv_boat_grey",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "05b4e37b-f09b-5b68-95a1-455d12878ad9",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.2747,
+     0.3095,
+     0.3325,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.62
+   }
+  ]
+ },
+ "bfishv_boat_metal": {
+  "name": "bfishv_boat_metal",
+  "mapTo": "bfishv_boat_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "1729378c-83ac-5759-a9e4-00aa52488ff8",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3231,
+     0.3515,
+     0.3712,
+     1.0
+    ],
+    "metallicFactor": 0.8,
+    "roughnessFactor": 0.35
+   }
+  ]
+ },
+ "bfishv_boat_plank": {
+  "name": "bfishv_boat_plank",
+  "mapTo": "bfishv_boat_plank",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "941f9142-95e3-59f6-aab4-91459354928b",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.4342,
+     0.2664,
+     0.117,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.7
+   }
+  ]
+ },
+ "bfishv_boat_rope": {
+  "name": "bfishv_boat_rope",
+  "mapTo": "bfishv_boat_rope",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "f697cafb-488a-5e20-ad25-6edf018ff572",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.6867,
+     0.624,
+     0.4678,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   }
+  ]
+ },
+ "bfishv_boat_wood": {
+  "name": "bfishv_boat_wood",
+  "mapTo": "bfishv_boat_wood",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "dd4421a0-0d3e-5ec1-9353-83d25de19d7d",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.2542,
+     0.1441,
+     0.0595,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.75
+   }
+  ]
+ },
+ "bfishv_motor_band": {
+  "name": "bfishv_motor_band",
+  "mapTo": "bfishv_motor_band",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "c559cbe7-ba89-5202-b200-9617db3f4030",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.7913,
+     0.7682,
+     0.7011,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.4
+   }
+  ]
+ },
+ "bfishv_motor_black": {
+  "name": "bfishv_motor_black",
+  "mapTo": "bfishv_motor_black",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "c8d405fa-a01d-5262-b993-1fd358ae9270",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.011,
+     0.0123,
+     0.0137,
+     1.0
+    ],
+    "metallicFactor": 0.1,
+    "roughnessFactor": 0.5
+   }
+  ]
+ },
+ "bfishv_motor_cowl": {
+  "name": "bfishv_motor_cowl",
+  "mapTo": "bfishv_motor_cowl",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "152088f8-3dbb-52b5-bc77-070cff188ca8",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0168,
+     0.0529,
+     0.107,
+     1.0
+    ],
+    "metallicFactor": 0.1,
+    "roughnessFactor": 0.35
+   }
+  ]
+ },
+ "bfishv_motor_leg": {
+  "name": "bfishv_motor_leg",
+  "mapTo": "bfishv_motor_leg",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "64aac399-8b89-5b59-9c33-10f7b646643b",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0723,
+     0.0865,
+     0.0976,
+     1.0
+    ],
+    "metallicFactor": 0.6,
+    "roughnessFactor": 0.4
+   }
+  ]
+ },
+ "bfishv_motor_prop": {
+  "name": "bfishv_motor_prop",
+  "mapTo": "bfishv_motor_prop",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "498e7a62-5bcc-5cf0-bd06-91b90c41fdd6",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.4851,
+     0.5089,
+     0.5271,
+     1.0
+    ],
+    "metallicFactor": 0.9,
+    "roughnessFactor": 0.3
+   }
+  ]
+ }
+}
