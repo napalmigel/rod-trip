@@ -48,6 +48,48 @@ function T.boxesOnBoxesRaiseTheRoof()
   h.near(z[1].top, 0.89 + 0.25 + places.HEAD, 1e-9, 'and room for two')
 end
 
+-- As big as it really is, not as the boxes career mode puts in it (the Covet's, the 800-Series', a pickup's: x, y as the game has them).
+function T.aBootIsBiggerThanItsBoxes()
+  local covet = places.boxZones({ { x = 0, y = 1.27, z = 0.44, size = 'M' }, { x = 0, y = 1.55, z = 0.44, size = 'M' } })
+  local r = covet[1].rects
+  local function size(z) local a, b, c, d = 9, -9, 9, -9 for _, q in ipairs(z.rects) do a, b, c, d = math.min(a, q[1]), math.max(b, q[2]), math.min(c, q[3]), math.max(d, q[4]) end return b - a, d - c end
+  local w, l = size(covet[1])
+  h.near(w, 0.91, 0.01) assert(l > 0.6 and l < 0.75, l)
+  assert(r[1][3] < 1.0, 'toward the seats, not out of the back')
+  local chair = gear('camp', 'chair')
+  assert(places.fits(nil, covet, chair), 'the folded chair goes in') h.eq(places.fits(nil, covet, { kind = 'freezer' }), false)
+  w = size(places.boxZones(BOXES)[1])
+  h.near(w, 1.51, 0.01, 'wide enough already')
+  local bed = places.boxZones({ { x = 0, y = 1.1, z = 0.77, size = 'XL' }, { x = 0, y = 2.1, z = 0.77, size = 'XL' } })
+  h.near((size(bed[1])), 1.18, 0.01, 'a bed has walls')
+  -- (a saloon's, the LeGran's: three boxes round the wheel arches)
+  local saloon = places.boxZones({ { x = -0.33, y = 1.83, z = 0.51, size = 'M' }, { x = 0, y = 1.44, z = 0.51, size = 'M' }, { x = 0.33, y = 1.83, z = 0.51, size = 'M' } })
+  assert(places.fits(nil, saloon, chair), 'the chair in a saloon') h.eq(places.fits(nil, saloon, gear('camp', 'boat')), false, 'the boat is too high')
+  -- (two boxes a hand apart stand on one floor)
+  local van = places.boxZones({ { x = 0, y = 0.72, z = 0.75, size = 'L' }, { x = 0, y = 1.32, z = 0.75, size = 'L' } })
+  assert(places.fits(nil, van, chair))
+end
+
+-- The cooler first, then the folded chair: no floor is left for it, but there would be under the cooler.
+function T.theFlatOnesUnderneath()
+  local z = places.boxZones({ { x = -0.3, y = 1.67, z = 0.55, size = 'M', turned = true }, { x = 0, y = 1.67, z = 0.55, size = 'M', turned = true }, { x = 0.3, y = 1.67, z = 0.55, size = 'M', turned = true } })
+  z[1].top = 1.25                                      -- (the 800-Series estate's)
+  local c = car('cooler')
+  places.arrange(c, z)
+  local before = c.things[1].at
+  c.things[2] = gear('camp', 'chair')
+  h.eq(places.arrange(c, z), true)
+  local cooler, chair = c.things[1].at, c.things[2].at
+  h.near(chair.z, 0.55, 1e-9, 'the chair on the floor') h.near(cooler.z, 0.55 + chair.h, 1e-6, 'the cooler on it')
+  h.near(before.z, 0.55, 1e-9)
+  h.eq(places.arrange(c, z), false, 'and so they stay')
+  -- (what finds no place either way is in the car all the same, and the others stay where they are)
+  for _ = 1, 12 do c.things[#c.things + 1] = { kind = 'livewell' } end
+  places.arrange(c, z)
+  h.eq(c.things[14].at, false) h.near(c.things[2].at.z, 0.55, 1e-9)
+  h.eq(places.arrange(c, z), false)
+end
+
 function T.packsEachWhereItFits()
   local c = car('cooler', gear('camp', 'boat'), gear('rod', 'deepsea'), gear('bait', 'worm'), 'keepnet')
   h.eq(places.arrange(c, zones()), true)
@@ -57,7 +99,7 @@ function T.packsEachWhereItFits()
   h.near(at[2].z, 0.69, 1e-9, "the boat's bag, too high for the boot, on the back seat")
   h.eq(at[3].long, true, 'the rod between the seats')
   assert(at[4].y > 1.4, 'the worms in the boot')
-  assert(at[5].y < 0.3, 'the folded net beside the driver')
+  assert(at[5].y > 1.4, 'the folded net beside them')
   for i = 1, #at do for j = i + 1, #at do
     assert(at[i].long or at[j].long or apart(at[i], at[j]), 'things ' .. i .. ' and ' .. j .. ' in each other')
   end end

@@ -17,9 +17,9 @@
 -- gets the cursor's moves with Windows' acceleration on them and the view jumps.) The lock is taken only on the
 -- player's own input (the rod out, back from a menu), never polled for; after Alt+Tab the engine locks it again
 -- itself on the next mouse move.
--- The number keys, H and I are an action map of ours (BeamNGFishingWalk) pushed only while walking, the mouse button
+-- The number keys and H are an action map of ours (BeamNGFishingWalk) pushed only while walking, the mouse button
 -- another (BeamNGFishingRod) only with the rod out: driving, 1..9 still change the camera and the left mouse still
--- grabs nodes.
+-- grabs nodes. I and K (BeamNGFishingBag; the game leaves both free) work in a car as well.
 --
 -- Phases: off -> ready -> charging -> flying -> waiting (-> nibble -> waiting)* -> bite -> hooked -> landing -> ready,
 -- or -> result (a lost fish, a missed cast) -> ready. Beside the phase, the rod may be in a bank stick (st.rest, E on
@@ -1802,6 +1802,15 @@ local function navigate(route)
   return false
 end
 
+-- In a car, in free play or on a server: your backpack and your phone are with you there. (A race, a mission, a career has other
+-- things in mind with its keys.)
+M.FREE_PLAY = { freeroam = true, multiplayer = true }
+function M.inCar(p)
+  local gs = rawget(_G, 'core_gamestate')
+  local s = type(gs) == 'table' and type(gs.state) == 'table' and gs.state.state
+  return p ~= nil and not p.walking and M.FREE_PLAY[s] == true
+end
+
 local menuToggledAt = -1
 local menuTab = nil             -- the tab the tackle box opens at (nil: the bag)
 function M.toggleMenu(tab)
@@ -1835,7 +1844,11 @@ end
 -- (its screen says it is up, or gone)
 function M.phoneOpened(on)
   M.phoneUp = on == true
-  if M.phoneUp then phone.opened() end
+  if M.phoneUp then
+    local p = player()
+    if p and not p.walking then water.scan(clock, true, p.pos) end     -- (its forecast: in a car nobody has looked for the water yet)
+    phone.opened()
+  end
   M.events.shown = M.phoneUp
   M.menuOpened(M.phoneUp)
 end
@@ -2824,6 +2837,7 @@ local function onUpdate(dtReal, dtSim)
   if walker and not M.begun then M.begun = true outing.begin() end   -- (the goals an older save has met; a boat left out)
   updateMarket(dtSim, dtReal, walker, walking)         -- (the stalls, and whether you're at one)
   setMap('BeamNGFishingWalk', walking)                -- the hotbar's keys only on foot
+  setMap('BeamNGFishingBag', walking or M.inCar(walker))   -- the inventory's and the phone's in a car too
   setCamerasBlocked(walking)
   if walking ~= st.wasWalking then st.wasWalking = walking updateMouse() end
   -- the game's vehicle triggers (doors, the boot) switch off while the mouse is locked: ours is a look-round lock
@@ -2833,8 +2847,8 @@ local function onUpdate(dtReal, dtSim)
   -- the items: what the eyes rest on, the one carried (on foot); the landed fish (always: one in a car's boot flops
   -- too, and goes into a cooler it lands on)
   local camPos, camFwd = core_camera.getPosition(), core_camera.getForward():normalized()
-  -- (the water round you: on foot, for what lies about, and for the boat, whatever the rod does)
-  if (dtSim or 0) > 0 and (walking or next(items.all()) or boat.out()) then
+  -- (the water round you: on foot, for what lies about, for the boat, whatever the rod does, and for the phone's forecast in a car)
+  if (dtSim or 0) > 0 and (walking or M.phoneUp or next(items.all()) or boat.out()) then
     water.scan(clock, nil, walker and walker.pos or camPos)
   end
   if walking and (dtSim or 0) > 0 then
@@ -3661,6 +3675,7 @@ local function onExtensionLoaded()
     end })
   M.setupPhone()
   M.company.setup({ player = player, earth = function() return earthHas('transform') end, coolerLevel = function() return P().coolerLevel end })
+  M.company.packed = outing.packedFor
   M.sharing.setup({ P = P, save = save, st = function() return st end, send = function() if sendHud then sendHud() end end, player = player,
     stow = stowRod, weigh = weighBox, level = function() return cfg.share end, setDown = setDown, weightText = weightText })
   M.session.setup({ say = function(text) message(text, 6, true) end, hud = ensureHud })
@@ -3709,6 +3724,7 @@ local function onExtensionUnloaded()
   sfx.clear()
   setMap('BeamNGFishingRod', false)
   setMap('BeamNGFishingWalk', false)
+  setMap('BeamNGFishingBag', false)
   setMap('BeamNGFishingGrab', false)
   setMap('BeamNGFishingThrow', false)
   setMap('BeamNGFishingSeat', false)

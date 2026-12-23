@@ -190,6 +190,53 @@ function T.itemsStayOutOfBeamMP()
   be.getObjectByID, extensions, MPVehicleGE = was, ext, nil
 end
 
+-- BeamMP as it is (4.23.2): one note for "the next one is somebody else's". Loading takes a second, and you get out meanwhile.
+function T.twoGetOutAtOnce()
+  local sent, remote, objects, during = {}, false, {}, nil
+  local wasGe, wasSpawn, wasGet = rawget(_G, 'MPVehicleGE'), rawget(_G, 'spawn'), be.getObjectByID
+  MPVehicleGE = { onVehicleSpawned = function(id)
+    if not remote then sent[#sent + 1] = id end
+    remote = false
+  end }
+  be.getObjectByID = function(_, id) return objects[id] end
+  local nextId = 100
+  spawn = { spawnVehicle = function(model, _, _, _, o)
+    nextId = nextId + 1
+    local id, name = nextId, o.vehicleName or 'clone'
+    for _, x in pairs(objects) do if x.name == name then name = 'clone' .. id end end
+    o.vehicleName = name
+    objects[id] = { name = name, getField = function(s) return s.name end, getJBeamFilename = function() return model end }
+    local d = during
+    during = nil
+    if d then d() end                                  -- (the keys are listened to while it loads)
+    if model == 'broken' then error('no such model') end
+    MPVehicleGE.onVehicleSpawned(id)
+    return id
+  end }
+  local before = spawn.spawnVehicle
+  local function theirs(model) remote = true return spawn.spawnVehicle(model or 'unicycle', nil, nil, nil, { vehicleName = 'multiplayerVehicle' }) end
+  local mine
+  local function getOut() mine = spawn.spawnVehicle('unicycle', nil, nil, nil, {}) end
+  join()
+  theirs() h.eq(#sent, 0, 'theirs alone')
+  getOut() h.eq(#sent, 1) h.eq(sent[1], mine, 'yours alone')
+  during = getOut
+  local his = theirs()
+  h.eq(#sent, 2, 'one of the two') h.eq(sent[2], mine, 'yours, not theirs') assert(his ~= mine)
+  during = function() getOut() objects[mine] = nil end -- (and back in the car at once)
+  theirs() h.eq(#sent, 2, 'gone again: not told of')
+  during = function() spawn.spawnVehicle('bfish_item', nil, nil, nil, {}) end
+  theirs() h.eq(#sent, 2, 'a thing of yours put down meanwhile is nobody\'s business')
+  during = getOut
+  h.eq(pcall(theirs, 'broken'), false, 'an error stays one')
+  remote = false
+  getOut() h.eq(sent[#sent], mine, 'and nothing waits for ever')
+  core.session.letIn()
+  h.eq(spawn.spawnVehicle, before, 'put back')
+  alone()
+  MPVehicleGE, spawn, be.getObjectByID = wasGe, wasSpawn, wasGet
+end
+
 -- The copy of the mod swapped from within a frame (swap.lua, joining from a map): the game calls the old one's onUpdate once more
 -- after it was unloaded. And BeamMP's list of handlers, as it is (4.23): a second one of a name, where there is only that one, is
 -- put beside the first. Together they made two anglers of one, and two fish.

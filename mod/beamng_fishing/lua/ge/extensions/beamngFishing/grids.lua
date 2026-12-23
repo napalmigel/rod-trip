@@ -88,6 +88,21 @@ local function firstFree(car, c, w, h, but)
   end
 end
 
+-- Is a compartment too small for a thing, even empty? (Its cells, and how high and long it really is: known once for each size.)
+local known, many = {}, 0
+function M.never(c, t)
+  local w, h = M.cells(t)
+  if w > c.cols or h > c.rows then return true end
+  local look = places.look(t)
+  if #c.zones == 0 or not look then return false end
+  local key = string.format('%s|%.2f,%.2f,%.2f', places.sig(c.zones), places.size(look))
+  if known[key] == nil then
+    if many > 400 then known, many = {}, 0 end
+    known[key], many = not places.fits(nil, c.zones, t), many + 1
+  end
+  return known[key]
+end
+
 -- Free cells for a thing in a car (p.cars[key], or nil: empty): { c, x, y }, or nil and why. want: { c, x, y }: there
 -- if it can be, else elsewhere in that compartment; nil: the first compartment it goes in.
 function M.find(car, comps, t, want)
@@ -95,7 +110,7 @@ function M.find(car, comps, t, want)
   local why
   for _, c in ipairs(comps) do
     if not want or want.c == c.id then
-      if w > c.cols or h > c.rows or not places.fits(nil, c.zones, t) then
+      if M.never(c, t) then
         why = why or 'too big for the ' .. c.name:lower()
       else
         if want and want.x and want.y then

@@ -240,7 +240,7 @@
   "onDown": "if beamngFishing_core then beamngFishing_core.toggleMenu() end",
   "title": "Fishing: backpack",
   "desc": "Opens your backpack beside what you stand at: the cooler, the car, the ground, a market's trader (I).",
-  "actionMap": "BeamNGFishingWalk"
+  "actionMap": "BeamNGFishingBag"
  },
  "beamngFishing_phone": {
   "cat": "gameplay",
@@ -249,7 +249,7 @@
   "onDown": "if beamngFishing_core then beamngFishing_core.togglePhone() end",
   "title": "Fishing: phone",
   "desc": "On foot or in the boat: your phone, with the markets and their orders, a depth chart of the water round you, when the fish bite, your goals, the species guide and the settings (K).",
-  "actionMap": "BeamNGFishingWalk"
+  "actionMap": "BeamNGFishingBag"
  },
  "beamngFishing_lookX": {
   "cat": "gameplay",

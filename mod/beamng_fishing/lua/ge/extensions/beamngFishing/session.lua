@@ -4,6 +4,7 @@
 -- BeamMP's files are not changed; everything here is a no-op without it.
 local wire = require('beamngFishing/wire')
 local company = require('beamngFishing/company')
+local trunk = require('beamngFishing/trunk')
 local M = {}
 
 M.HELLO_S = 4                -- s between two hellos until the server answers
@@ -11,11 +12,14 @@ M.HELLOS = 8                 -- ... and after so many it has no plugin of ours: 
 M.NAME = 'beamngFishing'     -- our handlers' name with BeamMP
 M.HUD_S = 3                  -- s after the welcome BeamMP's own screen layout is there: ours goes into it (a thing given to you needs its
                              -- keys and its name, the rod never taken out)
+M.SEAT_S = 0.5               -- s between two looks at who sits where
 M.STATUS_S = 5               -- s between two looks at how it goes, written to STATUS (BeamMP turns the game's MCP server off)
 M.STATUS = '/temp/beamngFishing/session.json'
 
 local on, hellos, helloIn = false, 0, 0
 local wrapped, original = nil, nil
+local spawns, spawned = nil, nil      -- the game's spawn.spawnVehicle, and ours in its place
+local fetching, held = {}, {}         -- the options of the others' vehicles being loaded; your own that came up meanwhile
 local say = function() end   -- fn(text): a line on the screen
 local hud, hudIn = nil, nil  -- fn(): our HUD into the layout on the screen; s until it's asked for
 local count, statusIn = { out = 0, bytes = 0, poses = 0, things = 0, errors = 0 }, 0
@@ -59,6 +63,7 @@ local function welcome(text)
   M.me, M.status = tostring(t.you), 'together'
   company.myName = type(t.names) == 'table' and type(t.names[M.me]) == 'string' and t.names[M.me] or nil
   company.bodyOf, hudIn = M.bodyOf, M.HUD_S
+  company.carNo, company.carObj, company.seat, trunk.own = M.carNo, M.carObj, M.seatOf, M.isYours
   company.connect(send)
   local names = {}
   for id, name in pairs(type(t.names) == 'table' and t.names or {}) do
@@ -111,6 +116,121 @@ function M.bodyOf(id)
   end
 end
 
+-- Two anglers get out of their cars at once. BeamMP takes the next vehicle that comes up for the one it's just fetching from the
+-- server; but loading one takes a second, the game goes on listening to your keys, and your own figure is there first. Then yours is
+-- never sent, and theirs is, under your name: they see themselves twice (4.23.2; the first evening of two players). So yours waits
+-- until theirs is through.
+M.THEIRS = 'multiplayerVehicle'       -- what BeamMP calls each of the others' vehicles when it spawns one
+local function inTurn()
+  local sp = rawget(_G, 'spawn')
+  if type(sp) ~= 'table' or type(sp.spawnVehicle) ~= 'function' or spawned then return end
+  spawns = sp.spawnVehicle
+  spawned = function(model, config, pos, rot, options, ...)
+    if not wrapped or type(options) ~= 'table' or options.vehicleName ~= M.THEIRS then
+      return spawns(model, config, pos, rot, options, ...)
+    end
+    fetching[#fetching + 1] = options                  -- (the game writes the name it really gets into it, before the hooks)
+    local ok, veh = pcall(spawns, model, config, pos, rot, options, ...)
+    for i, o in ipairs(fetching) do if o == options then table.remove(fetching, i) break end end
+    if #fetching == 0 and #held > 0 then
+      local mine = held
+      held = {}
+      for _, id in ipairs(mine) do if original and be:getObjectByID(id) then original(id) end end
+    end
+    if not ok then error(veh, 0) end
+    return veh
+  end
+  sp.spawnVehicle = spawned
+end
+local function mustWait(o)
+  if #fetching == 0 then return false end
+  local name = o.getField and o:getField('name', '')
+  for _, f in ipairs(fetching) do if f.vehicleName == name then return false end end
+  return true
+end
+
+-- BeamMP's vehicles: the server's name ('0-1') of one of the game's, and back; whether it's yours.
+local function record(fn, v)
+  local ge = rawget(_G, 'MPVehicleGE')
+  if type(ge) ~= 'table' or type(ge[fn]) ~= 'function' then return nil end
+  local ok, r = pcall(ge[fn], v)
+  return ok and type(r) == 'table' and not r.isDeleted and r or nil
+end
+function M.carNo(id)
+  local r = record('getVehicleByGameID', id)
+  return r and type(r.serverVehicleString) == 'string' and r.serverVehicleString or nil
+end
+function M.carObj(no)
+  local r = record('getVehicleByServerID', no)
+  local o = r and be:getObjectByID(tonumber(r.gameVehicleID) or -1)
+  return o and o:getJBeamFilename() ~= 'unicycle' and o or nil
+end
+function M.isYours(id)
+  local r = record('getVehicleByGameID', id)
+  return not r or r.isLocal == true
+end
+
+-- Who sits in a car is seen in it. The game takes your figure away when you get in and shows the one that is built into the seat
+-- (gameplay_seatOccupants, 0.41), but only for you: BeamMP tells nobody. So each angler says which seat of which car is theirs, and the
+-- others put the game's own dummy there: seen, as heavy as a passenger, and the seat is taken.
+local seated, seatIn = {}, 0          -- id -> { veh, seat, check }: the dummies that are ours
+local myCar, mySeat = nil, nil
+local function seats() local so = rawget(_G, 'gameplay_seatOccupants') return type(so) == 'table' and so.setDummyOccupant and so or nil end
+local function getUp(id)
+  local s, so = seated[id], seats()
+  seated[id] = nil
+  if s and so then pcall(so.clearDummyOccupant, s.veh, s.seat) end
+end
+function M.seatOf() return myCar, mySeat end
+function M.allUp() for id in pairs(seated) do getUp(id) end end
+local function taken(so, veh, seat)
+  local ok, l = pcall(so.getSeats, veh)
+  for _, s in ipairs(ok and type(l) == 'table' and l or {}) do if s.seatId == seat then return s.occupantType == 'dummy' end end
+  return false
+end
+-- (The game paints each dummy at random, bright green or pink: grey, as they are on foot. It asks math.random for the three shares.)
+M.GREY = 96
+local function sitDown(so, veh, seat)
+  local real = math.random
+  math.random = function() return M.GREY end
+  local ok, sits = pcall(so.setDummyOccupant, veh, seat)
+  math.random = real
+  return ok and sits == true
+end
+local function seatThem(dt)
+  seatIn = seatIn - dt
+  if seatIn > 0 then return end
+  seatIn = M.SEAT_S
+  local so = seats()
+  if not so then return end
+  local ok, p = pcall(so.getPlayerPresence, 0)
+  p = ok and type(p) == 'table' and p or {}
+  local car = p.seatId and p.vehicleId and M.carNo(p.vehicleId) or nil
+  local seat = car and tostring(p.seatId) or nil
+  if car ~= myCar or seat ~= mySeat then
+    myCar, mySeat = car, seat
+    company.seated()
+  end
+  local want, had = company.seats(), {}
+  for id in pairs(seated) do had[#had + 1] = id end
+  for _, id in ipairs(had) do
+    local s, w = seated[id], want[id]
+    local o = w and M.carObj(w.car)
+    s.check = s.check - M.SEAT_S
+    if not (o and o:getId() == s.veh and w.seat == s.seat) then getUp(id)
+    elseif s.check <= 0 then                           -- (a car put together anew has thrown them out)
+      s.check = 3
+      if not taken(so, s.veh, s.seat) then seated[id] = nil end
+    end
+  end
+  for id, w in pairs(want) do
+    local o = not seated[id] and M.carObj(w.car)
+    if o and not taken(so, o:getId(), w.seat) then
+      if sitDown(so, o:getId(), w.seat) then seated[id] = { veh = o:getId(), seat = w.seat, check = 3 } end
+    end
+  end
+end
+
 -- BeamMP told of a new vehicle: not of ours. (Its extension's hook is replaced and the game's list of hooks made again.)
 function M.keepOut()
   local ge = rawget(_G, 'MPVehicleGE')
@@ -120,9 +240,11 @@ function M.keepOut()
   wrapped = function(id, ...)
     local o = be and be:getObjectByID(id)
     if o and o:getJBeamFilename() == 'bfish_item' then return end
+    if o and mustWait(o) then held[#held + 1] = id return end
     return orig(id, ...)
   end
   ge.onVehicleSpawned = wrapped
+  inTurn()
   if extensions and extensions.hookUpdate then pcall(extensions.hookUpdate, 'onVehicleSpawned') end
 end
 function M.letIn()
@@ -131,7 +253,9 @@ function M.letIn()
     ge.onVehicleSpawned = original
     if extensions and extensions.hookUpdate then pcall(extensions.hookUpdate, 'onVehicleSpawned') end
   end
-  wrapped, original = nil, nil
+  wrapped, original, held = nil, nil, {}
+  local sp = rawget(_G, 'spawn')
+  if spawned and type(sp) == 'table' and sp.spawnVehicle == spawned then sp.spawnVehicle, spawned, spawns = spawns, nil, nil end
 end
 
 -- (Signed off before signing on: BeamMP, given a second handler of the same name for an event with only that one, keeps the first
@@ -154,6 +278,8 @@ end
 
 function M.leave()
   if not on then return end
+  M.allUp()
+  trunk.own = nil
   on, M.status, M.me = false, 'alone', nil
   handlers(false)
   company.connect(nil)
@@ -207,6 +333,7 @@ function M.update(dt)
     end
     pcall(jsonWriteFile, M.STATUS, { t = os.time(), status = M.status, me = M.me, count = count, others = all }, true)
   end
+  if M.status == 'together' then seatThem(dt) end
   if M.status == 'asking' then
     helloIn = helloIn - dt
     if helloIn <= 0 then

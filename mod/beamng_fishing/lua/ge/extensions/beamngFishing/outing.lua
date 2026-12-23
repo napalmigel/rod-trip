@@ -326,6 +326,27 @@ function M.draw(keep)
   end
 end
 
+-- ... and for the other anglers on a server (company.lua): each thing in your cars within so many m, { car (the vehicle's id), n (its
+-- place in the list), kind, data (items.lua's), pos, y, z (places.pose's, in the car's frame) }.
+function M.packedFor(within)
+  local out, cars = {}, cx.P().cars
+  if not (cars and next(cars) and be and be.getObjectByID) then return out end
+  local eye = core_camera.getPosition()
+  for key in pairs(cars) do
+    local o = vehicleOf(key, eye)
+    if o and (vec3(o:getPosition()) - eye):length() < within then
+      for i, t in ipairs(arrange(key, o).things) do
+        local look = t.at and places.look(t)
+        if look then
+          local pos, y, z = places.pose(look, t.at)
+          out[#out + 1] = { car = o:getId(), n = i, kind = t.rec and items.kindOf(t.rec) or t.kind, data = t.rec or t.c or {}, pos = pos, y = y, z = z }
+        end
+      end
+    end
+  end
+  return out
+end
+
 -- Which of a car's things the eyes rest on (its place in the list), or nil.
 local function seen(car, camPos, camFwd)
   local rec, o = (cx.P().cars or {})[car.key], vehicleOf(car.key, camPos)

@@ -306,6 +306,127 @@ function T.aFishOnTheBank()
   fine()
 end
 
+-- Cars (BeamMP's part stood in for): hers is '0-0' with the server, another number in each of the two games; his is '1-0'.
+local function cars()
+  local list = {}
+  for _, p in ipairs({ ann, bo }) do
+    p.cars, p.chairs, p.mySeat = {}, {}, nil
+    for i, no in ipairs({ '0-0', '1-0' }) do
+      as(p, function()
+        local o = makeVehicle('pickup', nil, vec3(i * 4, -4, 0))
+        o.dir = vec3(0, 1, 0)
+        function o:getDirectionVector() return vec3(self.dir) end
+        function o:getDirectionVectorUp() return vec3(0, 0, 1) end
+        p.vehicles[o.id], p.cars[no], list[p.name .. no] = o, o, o
+      end)
+    end
+  end
+  local function rec(p, no) return p.cars[no] and { serverVehicleString = no, gameVehicleID = p.cars[no].id, isLocal = no:sub(1, 1) == tostring(p.id), jbeam = 'pickup' } end
+  MPVehicleGE = { getVehicles = function() return {} end, getVehicleByServerID = function(no) return rec(me, no) end,
+    getVehicleByGameID = function(id) for no, o in pairs(me.cars) do if o.id == id then return rec(me, no) end end end }
+  -- (the game's seats, 0.41)
+  gameplay_seatOccupants = {
+    getPlayerPresence = function() local s = me.mySeat return s and me.cars[s[1]] and { vehicleId = me.cars[s[1]].id, seatId = s[2] } or nil end,
+    getSeats = function(veh)
+      local l = {}
+      for _, id in ipairs({ 'FL', 'FR' }) do
+        local s = me.mySeat
+        local who = s and me.cars[s[1]] and me.cars[s[1]].id == veh and s[2] == id and 'player' or me.chairs[veh .. id]
+        l[#l + 1] = { seatId = id, occupied = who ~= nil, occupantType = who }
+      end
+      return l
+    end,
+    setDummyOccupant = function(veh, seat)
+      for _, s in ipairs(gameplay_seatOccupants.getSeats(veh)) do
+        if s.seatId == seat then
+          if s.occupantType == 'player' then return false, 'occupied' end
+          me.chairs[veh .. seat], me.paint = 'dummy', math.random(64, 240)
+          return true
+        end
+      end
+      return false, 'invalidSeat'
+    end,
+    clearDummyOccupant = function(veh, seat) me.chairs[veh .. seat] = nil return true end }
+  return list
+end
+local function noCars()
+  for _, p in ipairs({ ann, bo }) do for _, o in pairs(p.cars) do p.vehicles[o.id] = nil end p.cars, p.chairs, p.mySeat = {}, {}, nil end
+  MPVehicleGE, gameplay_seatOccupants = nil, nil
+end
+
+-- What's packed in her car, in its place there, wherever the car goes.
+function T.packedInHerCar()
+  begin()
+  local list = cars()
+  local was = ann.core.company.packed
+  ann.core.company.packed = function() return { { car = list['Ann0-0'].id, n = 1, kind = 'chair', data = {}, pos = { 0.3, 1.2, 0.6 }, y = { 0, 1, 0 }, z = { 0, 0, 1 } },
+    { car = list['Ann0-0'].id, n = 2, kind = 'rod', data = { id = 'cat', reel = 'swift' }, pos = { -0.3, 1.0, 0.6 }, y = { 0, 1, 0 }, z = { 0, 0, 1 } } } end
+  local function drawn(pattern, at)
+    for _, o in pairs(stubs.objects) do
+      if o.fields.shapeName and not o.hidden and o.fields.shapeName:find(pattern) and o.pos and (vec3(o.pos) - at):length() < 0.02 then return true end
+    end
+    return false
+  end
+  local function there() return list['Bo0-0'].pos + vec3(-0.3, -1.2, 0.6) end    -- (x is the car's left, y its rear)
+  run(0.6)
+  local th = bo.core.company.others()['0'].things
+  local n, any = 0, nil
+  for _, t in pairs(th) do n, any = n + 1, t end
+  h.eq(n, 2) h.eq(any.at[5], '0-0') h.eq(any.now, nil, 'not to be aimed at, nor taken')
+  h.eq(drawn('stow_chair', there()), true, 'the chair in its bed') h.eq(drawn('stow_reel_swift', list['Bo0-0'].pos + vec3(0.3, -1.0, 0.6)), true, 'the rod with its reel')
+  list['Bo0-0'].pos = vec3(20, 30, 1)                  -- (it drives: nothing more to say)
+  run(0.1)
+  h.eq(drawn('stow_chair', there()), true, 'and rides along')
+  local said = 0
+  lost = function(_, name) if name == 'rtThings' then said = said + 1 end end
+  run(1)
+  h.eq(said, 0, 'told once, however far it goes')
+  ann.core.company.packed = function() return {} end
+  run(0.6)
+  h.eq(next(bo.core.company.others()['0'].things), nil, 'taken out')
+  ann.core.company.packed = was
+  noCars()
+  fine()
+end
+
+-- Who gets into a car is seen in it by the others, in their seat; getting out, leaving and moving over free it.
+function T.seenInTheSeat()
+  begin()
+  local list = cars()
+  local function dummy(p, no, seat) return p.chairs[list[p.name .. no].id .. seat] end
+  ann.mySeat = { '0-0', 'FL' }
+  run(1.2)
+  h.eq(bo.paint, bo.core.session.GREY, 'grey, not pink') assert(math.random(1, 1000) + math.random(1, 1000) + math.random(1, 1000) ~= 3 * bo.paint, 'the dice as before')
+  h.eq(dummy(bo, '0-0', 'FL'), 'dummy', 'she drives') h.eq(dummy(ann, '0-0', 'FL'), nil, 'in her own game she is there herself')
+  bo.mySeat = { '0-0', 'FR' }
+  run(1.2)
+  h.eq(dummy(ann, '0-0', 'FR'), 'dummy', 'he beside her') h.eq(dummy(bo, '0-0', 'FL'), 'dummy')
+  bo.mySeat = { '1-0', 'FL' }
+  run(1.2)
+  h.eq(dummy(ann, '0-0', 'FR'), nil, 'over to his own') h.eq(dummy(ann, '1-0', 'FL'), 'dummy')
+  bo.chairs = {}                                       -- (her car put together anew in his game: the game throws the dummies out)
+  run(5)
+  h.eq(dummy(bo, '0-0', 'FL'), 'dummy', 'there again')
+  bo.cars['0-0'] = nil                                 -- (out of sight: BeamMP took it away)
+  run(1.2)
+  h.eq(next(bo.chairs), nil)
+  bo.cars['0-0'] = list['Bo0-0']
+  run(1.2)
+  h.eq(dummy(bo, '0-0', 'FL'), 'dummy')
+  ann.mySeat = nil
+  run(1.2)
+  h.eq(next(bo.chairs), nil, 'she got out')
+  ann.mySeat = { '1-0', 'FL' }                         -- (both say it's their seat)
+  run(1.2)
+  h.eq(next(bo.chairs), nil, 'nobody on his lap')
+  bo.mySeat, ann.mySeat = nil, { '0-0', 'FL' }
+  run(1.2)
+  h.eq(dummy(bo, '0-0', 'FL'), 'dummy')
+  as(bo, function() bo.on = false bo.core.onUpdate(1 / 30, 1 / 30) end)
+  h.eq(next(bo.chairs), nil, 'he left the server')
+  noCars()
+end
+
 -- His ground is 20 cm lower there (no snow in his world, say): what she put down stands on it, as it does on hers.
 function T.anotherGround()
   begin()

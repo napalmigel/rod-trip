@@ -136,6 +136,24 @@ function T.thingsThereAndBack()
   h.eq(rod.look.rec.reel, 'ox', 'the reel it came with')
 end
 
+function T.packedInACar()
+  local at = wire.onCar('1-0', 0.512, -1.27, 0.8)
+  local r = wire.readThing(through(wire.thing(1e8 + 7, wire.what('rod', { id = 'cat' }), at, vec3(0, 1, 0), vec3(0, 0, 1))), props)
+  h.eq(r.at[1], 2) h.eq(r.at[2], 51) h.eq(r.at[3], -127) h.eq(r.at[5], '1-0') h.eq(r.open, false)
+  h.eq(wire.toGame({}, r.at), nil, 'nowhere in the world by itself')
+  for _, bad in ipairs({ { 2, 1, 1, 1 }, { 2, 1, 1, 1, 'x' }, { 2, 1, 1, 1, '1-0; quit()' }, { 2, 1e6, 0, 0, '1-0' }, { 2, 1, 1, 1, 5 }, { 2, 1, 1, 1, '1-1234567890123' } }) do
+    h.eq(wire.readPlace(bad), nil)
+  end
+  local a = wire.thing(1, wire.what('ice', {}), wire.onCar('0-0', 1, 1, 1), vec3(0, 1, 0), vec3(0, 0, 1))
+  local b = wire.thing(1, wire.what('ice', {}), wire.onCar('0-1', 1, 1, 1), vec3(0, 1, 0), vec3(0, 0, 1))
+  h.eq(wire.same(a, a), true) h.eq(wire.same(a, b), false, 'in another car')
+  local p = { time = 1, phase = 'off', at = wire.place({}, 1, 2, 3), yaw = 0, car = '1-0', seat = 'FR' }
+  local q = wire.readPose(through(wire.pose(p)))
+  h.eq(q.car, '1-0') h.eq(q.seat, 'FR')
+  p.seat = nil h.eq(wire.readPose(through(wire.pose(p))).car, nil, 'a car alone is no seat')
+  h.eq(wire.readPose({ s = 1, h = 1, p = wire.onCar('1-0', 0, 0, 0), y = 0, l = 0 }), nil, 'nobody stands in a car\'s frame')
+end
+
 function T.thingsNobodyKnows()
   local function read(w) return wire.readThing({ k = 1, w = w, p = { 0, 0, 0, 0 }, d = { 0, 100, 0, 0, 0, 100 } }, props) end
   assert(read({ 'reel', 'ox' }))

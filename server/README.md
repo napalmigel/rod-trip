@@ -37,7 +37,8 @@ of them lose its UDP).
 
 - Your rod, reel and hands, as you hold them; the cast, the float, the bent blank, the fish on the line.
 - Your things on the ground and in your hands: fish, coolers, rods, a pitched tent, a burning fire, a lit lantern.
-- You yourself, on foot: BeamMP's own figure.
+- What's packed in your car: the rods on the back seat, the cool box in the boot. To look at, not to take.
+- You yourself: on foot BeamMP's own figure, in a car the game's, in the seat you took (cars that have seats for it).
 
 Your save stays yours: money, gear and catch are on your PC, as when you play alone.
 
@@ -59,5 +60,6 @@ down but your cooler.
 - *"This server has another version of Rod Trip"*: the plugin and the mod in `Resources/Client` are of different releases.
 - *Your mods are off after playing on a server:* BeamMP turns them off for the session. Rod Trip turns itself on again. For the others, open
   the mod manager.
+- *No minimap:* BeamMP has a screen layout of its own, without one. Add the game's *Navigation* app to it in the UI apps editor.
 - *Somebody's fish is gone before you could take it:* a live one flops off, faster than you'd think.
 - Every 5 seconds the game writes how it goes to `temp/beamngFishing/session.json` in its user folder. Send me that with your `beamng.log`.

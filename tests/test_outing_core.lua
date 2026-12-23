@@ -138,6 +138,13 @@ function T.a_theCoolerIntoTheCar()
   h.eq(P().money, money + 15, 'the goal paid')
   h.eq(hud().goal.title, 'Pack the car', 'and shown')
   h.eq(st().drawErrors, nil, 'draw errors')
+  -- (what the others on a server are told of it: what is drawn here, in the car's own frame)
+  local outing, n = require('beamngFishing/outing'), 0
+  for _, t in ipairs(P().cars.burnside.things) do if t.at then n = n + 1 end end
+  local l = outing.packedFor(60)
+  h.eq(#l, n)
+  for _, e in ipairs(l) do h.eq(e.car, car.id) assert(e.kind and #e.pos == 3 and #e.y == 3 and #e.z == 3) end
+  h.eq(#outing.packedFor(1), 0, 'too far off')
 end
 
 function T.b_aFishIntoItsCooler()
@@ -394,6 +401,44 @@ function T.m_movedAboutNothingIsLost()
   assert(itemOf('lantern'), 'set down')
   h.eq(core.uiMove('ground', tostring((itemOf('lantern'))), 'bag'), true)
   h.eq(p.camp.lantern, 1)
+end
+
+-- From the driver's seat: your backpack, and the boot and the seats of that car; not the ground, nor another car.
+function T.mab_fromTheSeat()
+  local other = makeVehicle('pickup', vec3(0, 2.5, 1), vec3(2, 5, 1.6))
+  local ground = I().spawn('fish', catch('perch', 5), vec3(0.5, 0.5, 0.2), vec3(0, 1, 0))
+  run(0.2)
+  assert(side('ground') and side('car:pickup'), 'on foot: both')
+  seat = car
+  run(0.2)
+  h.eq(side('car:burnside').note, 'you sit in it') h.eq(side('car:pickup'), nil) h.eq(side('ground'), nil)
+  h.eq(core.uiMove('bag', 'camp:lantern', 'car:burnside'), true, 'out of the backpack onto a seat')
+  local n
+  for i, t in ipairs(stow.things(P(), 'burnside')) do if t.rec and t.rec.id == 'lantern' then n = i end end
+  h.eq(core.uiMove('car:burnside', tostring(n), 'bag'), true, 'and back') h.eq(P().camp.lantern, 1)
+  local ok = core.uiMove('bag', 'camp:lantern', 'ground')
+  h.eq(ok ~= true, true, 'nothing out of the window') h.eq(P().camp.lantern, 1, 'still there')
+  h.eq(core.uiMove('ground', tostring(ground), 'bag') ~= true, true, 'nor anything in through it')
+  seat = nil
+  I().remove(ground)
+  other:delete()
+  run(0.2)
+end
+
+-- The squares are red where a thing never goes, whatever is free: what the screen shows is what happens.
+function T.ma_theScreenKnowsWhatNeverFits()
+  local grids, real = require('beamngFishing/grids'), nil
+  real, grids.never = grids.never, function(_, t) return t.rec ~= nil and t.rec.id == 'lantern' end
+  local v = view().inv
+  grids.never = real
+  local s = side('car:burnside')
+  assert(s.comps and s.comps[1], 'its compartments')
+  local lantern, others = nil, 0
+  for _, e in ipairs(v.pack) do
+    if e.ref == 'lantern' then lantern = e else others = others + 1 h.eq(e.never, nil, e.name) end
+  end
+  h.eq(lantern.never[1], 'car:burnside#' .. s.comps[1].id) h.eq(v.hand.never, nil)
+  assert(others > 0)
 end
 
 function T.ma_partOfAPack()

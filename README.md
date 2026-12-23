@@ -61,9 +61,9 @@ On foot (press **F** to get out of the car):
 | **G** | Set down the rod in your hand, or the bait on the hook (its whole pack) |
 | **H** | Put the rod away, or take the last one out again |
 | **Q** with a fish on the line | Let it go |
-| **I** | The inventory: your backpack beside what you stand at (containers, cars, the ground, a market's trader with the day's orders). The game keeps running while it's open. |
+| **I** | The inventory: your backpack beside what you stand at (containers, cars, the ground, a market's trader with the day's orders). In a car too: your backpack beside its boot and seats. The game keeps running while it's open. |
 | In the inventory | **Drag** a thing to another grid, onto a number, a reel onto **Reel** (the rod you use), or outside the panels to drop it. **Double click** sends it across. **Right click** lists what can be done with it, and how many. **Shift** + drag asks how many, **Ctrl** + drag takes half. Pointed at a thing: **1 – 8** puts it on that slot, **G** or **Delete** drops it. |
-| **K** | The phone: the forecast, the market and its orders, the fishing events, your spots, the species, the goals, the settings and the controls. Its **Map** opens the game's own map (BeamNG.Earth's there). |
+| **K** | The phone, on foot and in a car: the forecast, the market and its orders, the fishing events, your spots, the species, the goals, the settings and the controls. Its **Map** opens the game's own map (BeamNG.Earth's there). |
 
 The number keys, G, H, I and K belong to the fishing mod only while you're on foot or in the boat. In a car, 1–9 still switch the
 camera. The left mouse belongs to the rod while the rod is out, and to the item you look at or carry; otherwise it
@@ -95,9 +95,10 @@ The details: [docs/features.md](docs/features.md).
 ![Two anglers by a lake, one with a line out, one at the fire](docs/pictures/0.2.0-alpha/camp.jpg)
 
 On a [BeamMP](https://beammp.com) server with Rod Trip's plugin you see each other fish: the rod in the hands, the cast, the fish on the
-line, and what lies about at your camp. You hand each other fish and tackle, sit in a friend's spare chair and cook on their fire. It's in
+line, what lies about at your camp, who sits in which car and what is packed in it. You hand each other fish and tackle, sit in a friend's
+spare chair and cook on their fire. It's in
 the [alpha releases](https://github.com/napalmigel/rod-trip/releases) only, not in the latest one. How to host a server, what each player
-needs and what goes from hand to hand: [server/README.md](server/README.md). **Tested by two copies of the game only** (*Status*).
+needs and what goes from hand to hand: [server/README.md](server/README.md). What has been tried and what hasn't: *Status*.
 
 ## How it works
 
@@ -247,7 +248,9 @@ Made for BeamNG.drive 0.41 and BeamNG.Earth 1.11.
   eaten on their fire, their chair, leaving, the game closed while on the server; with 0.1.1, 0.1.2 or no Rod Trip of their own. On
   BeamNG.Earth's planet: set down beside each other, a camp by a lake shared, fish handed there and back. Tests cover the rest that can
   be handed over, and that nothing is lost or doubled.
-  Not yet: two people, players far apart on the net, cars about.
+  Two cars: driver and passenger seen in their seats, what is packed in the car, both getting out at the same moment.
+- **By two people over the internet** (0.2.0-alpha.1): an hour and three quarters on BeamNG.Earth's planet, without an error of the mod's. What
+  they found is put right since. Not yet: more than two, a server full of cars, packed things in a car on the move.
 - **Covered by tests only, not seen in the game yet:** trolling and a fish towing the boat, the spinner, the drag, the bell
   and a strike from the bank stick, the minnow trap, digging for worms, ice, the livewell, selling to a clean-up's or a bounty's
   stand, a tagged fish.

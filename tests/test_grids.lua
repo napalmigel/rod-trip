@@ -29,7 +29,7 @@ function T.eachPlaceAtItsSize()
   assert(c[2].cols * c[2].rows > c[3].cols * c[3].rows, 'a bench holds more than a seat')
   local n = 0
   for _, q in ipairs(c) do n = n + q.cols * q.rows end
-  assert(n > 60 and n < 110, 'cells in all: ' .. n)
+  assert(n > 60 and n < 130, 'cells in all: ' .. n)
 end
 
 function T.nothingKnownOfTheCar()
@@ -49,6 +49,22 @@ function T.bigThingsNeedABigPlace()
   h.eq(s, nil, "the boat's bag is too high for the boot")
   h.eq(why, 'too big for the boot')
   h.eq(grids.find(nil, c, gear('camp', 'boat')).c, 'back', 'it goes on the back seat')
+end
+
+-- A folding chair goes folded: flat in a boot, across the back seat. (It counted as standing open, 90 cm high: into nothing but a load bed.)
+function T.theChairIsFolded()
+  local chair = { kind = 'gear', rec = { kind = 'camp', id = 'chair' } }
+  local w, l, high = places.size(places.look(chair))
+  assert(high < 0.15 and w < 0.7 and l < 0.95, string.format('%.2f %.2f %.2f', w, l, high))
+  local boot = { { floor = 0.4, top = 0.95, rects = { { -0.6, 0.6, 1.2, 2.0 } } } }
+  local seats = places.seatZones({ { id = 'RL', x = -0.35, y = 0.6, z = 0.5 }, { id = 'RR', x = 0.35, y = 0.6, z = 0.5 }, { id = 'FR', x = -0.35, y = -0.3, z = 0.5 } })
+  for _, z in ipairs(seats) do boot[#boot + 1] = z end
+  local comps, says = grids.compartments(boot, 500), {}
+  for _, c in ipairs(comps) do says[c.id] = grids.never(c, chair) end
+  h.eq(says.boot, false) h.eq(says.back, false) h.eq(says.front, true, 'not on the front seat')
+  local freezer = { kind = 'freezer' }
+  for _, c in ipairs(comps) do h.eq(grids.never(c, freezer), true, 'a chest freezer in the ' .. c.name) end
+  h.eq(select(2, grids.find(nil, comps, freezer, { c = 'boot', x = 1, y = 1 })), 'too big for the boot', 'the same said when it is let go')
 end
 
 function T.whereYouPutIt()

@@ -26,6 +26,8 @@ M.EYES_UP = 0.8              -- m its eyes are over its origin (core.lua's playe
 M.TALL_M = 1.45              -- m from their eyes to their feet
 M.GROUND_M = 0.7             -- m: your ground differs from theirs by less than this: a thing stands on yours as it does on theirs
 M.GROUND_S = 2               -- s between two looks at it (the land near you is drawn finer as it loads)
+M.CAR_M = 60                 -- m: what's packed in a car farther off isn't told, and isn't drawn
+M.MAX_PACKED = 40            -- ... nor more than so many things of yours
 M.LIGHT_M = 60               -- m: the light of a fire or a lantern farther than this isn't made
 
 local cx = nil               -- core.lua's: player() , earth() (BeamNG.Earth's api with 'transform', or nil)
@@ -34,6 +36,9 @@ M.bodyOf = nil               -- fn(id): where another player's walker is (vec3),
 -- (sharing.lua's: a word from another to you; one of them gone; alone again; whether others may pick up your thing; things of yours
 -- that are no items now: key -> { kind, pos (its model's origin), fwd })
 M.onHand, M.onGone, M.onAlone, M.openTo, M.extra, M.onFrame = nil, nil, nil, nil, nil, nil
+-- (outing.lua's: what's packed in your cars within m, each in its place there. session.lua's, of BeamMP's vehicles: the server's name
+-- of one of the game's, and back; the car you sit in, and the seat)
+M.packed, M.carNo, M.carObj, M.seat = nil, nil, nil, nil
 M.myName = nil               -- (on this server)
 M.lamps, M.fires = {}, {}    -- their lit lanterns (key -> the flame) and burning fires ({ pos, flames }) near you, as last drawn
 local others = {}            -- id -> { name, track, things = { key -> thing }, taken = { key -> true: you have it now }, crank, spool }
@@ -133,7 +138,9 @@ local function poseNow(now)
   local fwd = cam and cam.fwd or core_camera.getForward()
   local at = wire.place(frame(), eye.x, eye.y, eye.z)
   if not at then return nil end
-  local o = { time = now, phase = v and v.phase or 'off', at = at, yaw = math.atan2(fwd.x, fwd.y), look = math.asin(math.max(-1, math.min(1, fwd.z))) }
+  local car, seat
+  if M.seat then car, seat = M.seat() end
+  local o = { time = now, phase = v and v.phase or 'off', car = car, seat = seat, at = at, yaw = math.atan2(fwd.x, fwd.y), look = math.asin(math.max(-1, math.min(1, fwd.z))) }
   if v then
     o.rod, o.reel, o.pitch, o.load, o.pull, o.fish, o.rest = v.rod, v.reel, v.pitch, v.load, v.pull, v.fish, v.rest
     if last.t and now > last.t then
@@ -174,6 +181,17 @@ local function thingsNow()
     local mid = e.pos + e.fwd * ((b[2] + b[5]) / 2) + up * ((b[3] + b[6]) / 2)
     local at = wire.place(f0, mid.x, mid.y, mid.z)
     if at then out[key] = wire.thing(key, wire.what(e.kind, {}), at, e.fwd, up, { used = true, over = (b[3] + b[6]) / 2 }) end
+  end
+  local n, names = 0, {}
+  for _, e in ipairs(M.packed and M.carNo and M.packed(M.CAR_M) or {}) do
+    if names[e.car] == nil then names[e.car] = M.carNo(e.car) or false end
+    local what = names[e.car] and wire.what(e.kind, e.data, e.kind == 'cooler' and cx.coolerLevel and cx.coolerLevel() or nil)
+    if what and n < M.MAX_PACKED then
+      n = n + 1
+      local key = 1e8 + e.car % 1e6 * 100 + e.n         -- (the items' keys are vehicles' numbers, all smaller)
+      out[key] = wire.thing(key, what, wire.onCar(names[e.car], e.pos[1], e.pos[2], e.pos[3]), { x = e.y[1], y = e.y[2], z = e.y[3] },
+        { x = e.z[1], y = e.z[2], z = e.z[3] })
+    end
   end
   return out
 end
@@ -304,6 +322,28 @@ local function thingNow(t)
   return t.now
 end
 
+-- A thing packed in a car, in its place there (cars: their frames, found once a frame). It's only looked at: what's in somebody's
+-- car is theirs.
+local function drawPacked(who, t, keep, me, cars)
+  local no = t.at[5]
+  if cars[no] == nil then
+    local o = M.carObj and M.carObj(no)
+    if o then places.zones(o) end                      -- (read once: it knows where the car's frame begins)
+    cars[no] = o and places.frame(o) or false
+  end
+  local f, look = cars[no], places.look(t.look)
+  if not (f and look) or (f.o - me):length() > M.CAR_M then return end
+  local at = { pos = places.toWorld(f, { t.at[2] / 100, t.at[3] / 100, t.at[4] / 100 }), fwd = places.dir(f, { t.fwd.x, t.fwd.y, t.fwd.z }),
+    up = places.dir(f, { t.up.x, t.up.y, t.up.z }) }
+  local key, s = who .. t.key, look.scale
+  visuals.place(key, look.shape, at, vec3(s, s * (look.fold or 1), s))
+  keep[key] = true
+  if look.also then
+    visuals.place(key .. '_on', look.also, at, 1)
+    keep[key .. '_on'] = true
+  end
+end
+
 local function drawThing(who, t, keep, me, still)
   local n = thingNow(t)
   if not n or (n.pos - me):length() > M.THING_M then return end
@@ -340,13 +380,28 @@ function M.draw(dt, keep, drawRod, still)
   if next(M.lamps) then M.lamps = {} end
   if #M.fires > 0 then M.fires = {} end
   if not next(others) then return end
-  local me = core_camera.getPosition()
+  local me, cars = core_camera.getPosition(), {}
   for id, o in pairs(others) do
     drawAngler(id, o, dt, keep, me, drawRod)
     local who = 't' .. id .. '_'
-    for _, t in pairs(o.things) do drawThing(who, t, keep, me, still) end
+    for _, t in pairs(o.things) do
+      if t.at[1] == 2 then drawPacked(who, t, keep, me, cars) else drawThing(who, t, keep, me, still) end
+    end
   end
 end
+
+-- Who sits where, as they said last: id -> { car, seat } (session.lua puts them there).
+function M.seats()
+  local out = {}
+  for id, o in pairs(others) do
+    local l = o.track.list
+    local p = l[#l] and clock - (o.track.heard or -1e9) < wire.LOST_S and l[#l].pose
+    if p and p.car then out[id] = { car = p.car, seat = p.seat } end
+  end
+  return out
+end
+-- (yours changed: told at once)
+function M.seated() poseIn = 0 end
 
 -- (the world's origin moved: everything found again from where it was said to be)
 function M.rebased()

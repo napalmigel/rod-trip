@@ -378,6 +378,11 @@ methods were found.
 - **An extension that's loaded isn't loaded again** from a server's copy: the mod manager's `loadManualUnloadExtensions` skips it. The
   `modScript.lua` of the new copy runs before that, and puts away a version that can't make way by itself.
 - **Guests need no account:** `MPCoreNetwork.login({ Guest = 'name' })` gives a `guest1234567`; two launchers, two guests.
+- **Whose is the next vehicle?** BeamMP keeps one flag, "the next one that comes up is somebody else's", while it loads one (4.23.2). Keys are
+  listened to meanwhile: get out of a car in that second and your walker takes the flag, isn't sent, and theirs is sent under your name.
+  `session.lua` (`inTurn`) lets yours wait. Theirs are told by the options of `spawn.spawnVehicle` (`vehicleName = 'multiplayerVehicle'`).
+- **Seats (0.41):** `gameplay_seatOccupants.getPlayerPresence(0)` says which seat you're in; `setDummyOccupant(vehicle, seat)` shows the game's
+  figure in one, with its weight, without respawning the car. BeamMP uses neither: `session.lua` (`seatThem`) does.
 - **BeamNG.Earth:** every player has an origin of their own. Send latitude and longitude (`toGeo`, `toGame`), never metres.
 - **Two games on one PC** (about 3 GB of memory each on a small map): `tools/dev/two_games.py` starts them with a user folder and an
   MCP port of their own (`-nosteam -userpath F -enablemcp -mcpport N`); `tools/dev/relay.py` runs the real plugin and
@@ -389,4 +394,6 @@ methods were found.
 - **Two games on BeamNG.Earth's planet** need a world server each (one serves one user folder): `BeamNG.Earth-....exe --no-game --no-beammp
   --keep-mod --user-dir F/b/current --cache-dir F/cache_b -- --port 47614`, and the game `-bngeport 47614` (`two_games.py` gives it).
   About 25 GB of memory for all of it: with less than 2 GB left the world servers' workers die, and the water is gone.
+  **BeamNG.Earth's app remembers both folders** for its next start (`gameUserDir`, `cacheDir` in `%LOCALAPPDATA%/beamng-earth/app.json`):
+  note them before, put them back after, or the real game gets no ground.
 - **The walker's origin is 0.62 m over the ground,** at its middle; its eyes are 0.8 m over that.

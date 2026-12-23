@@ -182,6 +182,34 @@ function T.e2_gettingIntoACarPutsTheRodAway()
   run(0.1)
   h.eq(phase(), 'off', 'rod away in the car')
   h.eq(stubs.maps.BeamNGFishingWalk, nil, 'the number keys back to the cameras')
+  h.eq(stubs.maps.BeamNGFishingBag, nil, 'a car in a race: none of our keys')
+  core_gamestate = { state = { state = 'freeroam' } }
+  run(0.1)
+  h.eq(stubs.maps.BeamNGFishingBag, true, 'free play: the inventory and the phone')
+  core_gamestate.state.state = 'multiplayer'
+  run(0.1)
+  h.eq(stubs.maps.BeamNGFishingBag, true, 'on a server as well')
+  -- (the phone's forecast there: it looks for the water itself, and again as the car goes)
+  local water = require('beamngFishing/water')
+  local function word() core.requestProfile() return stubs.ui.BeamNGFishingProfile.phone.bites.word end
+  water.forget() water.scan(0, true, vec3(9000, 9000, 0))
+  local blocks = stubs.waterObjects
+  stubs.waterObjects = {}
+  water.scan(0, true, vec3(0, 0, 0))
+  stubs.waterObjects = blocks
+  core.phoneOpened(true)
+  assert(word(), 'the pond beside the road')
+  stubs.waterObjects = {}
+  run(8)
+  h.eq(word(), nil, 'driven on')
+  stubs.waterObjects = blocks
+  run(8)
+  assert(word(), 'and back')
+  core.phoneOpened(false)
+  core_gamestate.state.state = 'scenario'
+  run(0.1)
+  h.eq(stubs.maps.BeamNGFishingBag, nil)
+  core_gamestate = nil
   h.eq(stubs.blocked.beamngFishingCameras, false, 'and the camera keys work again')
   h.eq(stubs.visible('rod_'), 0, 'no rod beside the car')
   core.toggleRod()

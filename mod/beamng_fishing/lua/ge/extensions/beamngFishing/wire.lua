@@ -55,8 +55,18 @@ function M.place(frame, x, y, z)
   return { 0, int(x * 100), int(y * 100), int(z * 100) }
 end
 
+-- ... and one in a car: { 2, x, y, z (cm in the car's own frame: places.frame), the car, as the server calls it ('0-1') }. It's
+-- told once, however far the car goes.
+M.CAR_CM = 3000             -- no farther than this from the car's middle
+local function carId(v) return type(v) == 'string' and #v <= 12 and v:match('^%d+%-%d+$') or nil end
+function M.onCar(car, x, y, z) return { 2, int(x * 100), int(y * 100), int(z * 100), car } end
+
 function M.readPlace(p)
   if type(p) ~= 'table' then return nil end
+  if p[1] == 2 then
+    local x, y, z, car = num(p[2], -M.CAR_CM, M.CAR_CM), num(p[3], -M.CAR_CM, M.CAR_CM), num(p[4], -M.CAR_CM, M.CAR_CM), carId(p[5])
+    return x and y and z and car and { 2, x, y, z, car } or nil
+  end
   local on, a, b, c = p[1], num(p[2], -9.1e8, 9.1e8), num(p[3], -1.81e9, 1.81e9), num(p[4], -2e6, 2e6)
   if (on ~= 0 and on ~= 1) or not (a and b and c) then return nil end
   return { on, a, b, c }
@@ -64,6 +74,7 @@ end
 
 -- ... and back in this player's world: x, y, z, or nil (another kind of map, no world yet).
 function M.toGame(frame, p)
+  if p[1] == 2 then return nil end
   if p[1] == 1 then
     if not frame.game then return nil end
     return frame.game(p[2] / 1e7, p[3] / 1e7, p[4] / 100)
@@ -78,9 +89,11 @@ end
 -- o: time (s, your own clock: only its steps matter); phase; at (M.place: the eyes); yaw (the way they look, clockwise from north), look (up +) rad; rod, reel (ids); pitch, load
 -- (the rod's: rig.pose's pitch and tension); wind, run (rad/s: the handle, the spool running back); rest (it lies in a bank
 -- stick: at is the stick's fork); finish = {
--- kind, x, y, z } (m from the eyes: the line's end); pull (0..1+: the line's tension); fish = { id, len, gold, fwd, up }.
+-- kind, x, y, z } (m from the eyes: the line's end); pull (0..1+: the line's tension); fish = { id, len, gold, fwd, up }; car,
+-- seat: sitting in one (the server's name for it, the game's for the seat).
 function M.pose(o)
-  local t = { s = int((o.time or 0) * 1000), h = phaseNo[o.phase] or 1, p = o.at, y = int(o.yaw * 1000), l = int((o.look or 0) * 1000) }
+  local t = { s = int((o.time or 0) * 1000), h = phaseNo[o.phase] or 1, p = o.at, y = int(o.yaw * 1000), l = int((o.look or 0) * 1000),
+    v = o.seat and o.car or nil, j = o.car and o.seat or nil }
   if o.phase == 'off' or not o.rod then return t end
   if o.rest then t.q = 1 end
   t.r, t.e = o.rod, o.reel
@@ -110,8 +123,10 @@ function M.readPose(t)
   if type(t) ~= 'table' then return nil end
   local phase, at = M.PHASES[t.h], M.readPlace(t.p)
   local yaw, look, time = num(t.y, -7000, 7000), num(t.l, -1600, 1600), num(t.s, 0, 1e12)
-  if not (phase and at and yaw and look and time) then return nil end
+  if not (phase and at and at[1] ~= 2 and yaw and look and time) then return nil end
   local o = { time = time / 1000, phase = phase, at = at, yaw = yaw / 1000, look = look / 1000 }
+  local car, seat = carId(t.v), str(t.j)
+  if car and seat then o.car, o.seat = car, seat end
   local rod, reel = gear.rod(str(t.r)), gear.reel(str(t.e))
   if not (rod and reel) then o.phase = 'off' return o end
   o.rod, o.reel, o.rest = rod.id, reel.id, t.q == 1
@@ -292,7 +307,7 @@ end
 -- Is it still as it was sent? (a, b: M.thing's; not on the same kind of map: no.) On BeamNG.Earth MOVED_CM is in its units: a
 -- ten-millionth of a degree is about a centimetre.
 function M.same(a, b)
-  if a.p[1] ~= b.p[1] or a.o ~= b.o or a.s ~= b.s then return false end
+  if a.p[1] ~= b.p[1] or a.p[5] ~= b.p[5] or a.o ~= b.o or a.s ~= b.s then return false end
   for i = 2, 4 do if math.abs(a.p[i] - b.p[i]) > M.MOVED_CM then return false end end
   for i = 1, 6 do if math.abs(a.d[i] - b.d[i]) > M.TURNED * 100 then return false end end
   for i = 1, 10 do if a.w[i] ~= b.w[i] then return false end end

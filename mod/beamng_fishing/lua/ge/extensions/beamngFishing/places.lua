@@ -15,8 +15,10 @@ M.BOX = { S = { 0.24, 0.30, 0.12 }, M = { 0.59, 0.25, 0.25 }, L = { 0.59, 0.50, 
 M.HEAD = 0.20               -- m over the boxes there is still room for a thing
 M.FLOOR_M = 0.10            -- m: boxes this level with each other stand on one floor
 M.INSET = 0.06              -- m: a boot narrows to the rear: so much of its last box is no floor
+M.EASE = 0.16               -- m: ... and so much more floor there is round the boxes: they stand clear of the boot's walls ...
+M.BOOT_W, M.BOOT_L = 1.15, 1.0 -- ... up to a boot this wide and long (a bigger one is as big as its boxes say)
 M.STEADY = 0.6              -- of its foot a thing needs to stand on: no cooler on top of a rod
-M.GAP = 0.09                -- m between two boxes that is floor too
+M.GAP = 0.18                -- m between two boxes that is floor too
 M.SEAT_W, M.SEAT_L = 0.5, 0.5 -- m: a seat to put things on ...
 M.SEAT_FWD, M.SEAT_DOWN = 0.12, 0.03 -- ... this much ahead of, and under, where its occupant sits
 M.SEAT_OVER = 0.2           -- m: a thing on a seat may stick out over its edge
@@ -29,7 +31,9 @@ M.LONG_UP, M.LONG_BACK, M.LONG_STEP = 0.36, 0.50, 0.07 -- ... this much over the
                             -- the next one beside it
 M.LONG_MAX = 5              -- as many
 M.ON_SIDE = { rod_starter = true, rod_carbon = true, rod_cat = true } -- (folded rods, their reels flat)
-M.FOLD = { keepnet = 0.2 }  -- of its length: how short a thing folds up
+M.FOLD = { keepnet = 0.2, chair = 0.2 } -- of its length: how short a thing folds up
+M.LAID = { rest = true, chair = true }  -- (on their backs: a bank stick; a folding chair, folded)
+M.PACKING = 2               -- (another number when things take other places than before: cars packed by an older version are packed anew)
 
 ------------------------------------------------------------------------------------------
 -- the things' models
@@ -61,7 +65,7 @@ function M.look(t)
     return { shape = 'stow_' .. id, also = 'stow_' .. reel, scale = 1, box = box, pose = M.ON_SIDE[id] and 'side' or 'up' }
   end
   return { shape = id == 'cooler' and '/vehicles/bfish_item/cooler.dae' or ('stow_' .. id), scale = 1, fold = M.FOLD[id],
-    box = props[id], pose = id == 'rest' and 'lay' or M.ON_SIDE[id] and 'side' or 'up' }
+    box = props[id], pose = M.LAID[id] and 'lay' or M.ON_SIDE[id] and 'side' or 'up' }
 end
 
 -- its size as it lies: across, along, high.
@@ -78,6 +82,21 @@ end
 
 local function overlap(r, x0, x1, y0, y1)
   return r[1] < x1 - 0.02 and r[2] > x0 + 0.02 and r[3] < y1 - 0.02 and r[4] > y0 + 0.02
+end
+
+-- A boot (not a bed, which its boxes fill) reaches farther than career's boxes in it: a hatchback's took two of them, 59 x 47 cm, and
+-- so no folded chair.
+local function ease(z)
+  local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
+  for _, r in ipairs(z.rects) do x0, x1, y0, y1 = math.min(x0, r[1]), math.max(x1, r[2]), math.min(y0, r[3]), math.max(y1, r[4]) end
+  if y1 - y0 >= M.BED_M then return end
+  local side = math.max(0, math.min(M.EASE, (M.BOOT_W - (x1 - x0)) / 2))
+  local front = math.max(0, math.min(M.EASE, M.BOOT_L - (y1 - y0)))
+  -- (each part of it by itself: between the wheel arches a saloon's is narrower, but not as narrow as the one box there)
+  for _, r in ipairs(z.rects) do
+    r[1], r[2] = math.max(x0 - side, r[1] - M.EASE), math.min(x1 + side, r[2] + M.EASE)
+    r[3], r[4] = math.max(y0 - front, r[3] - M.EASE), math.min(y1, r[4] + M.EASE)
+  end
 end
 
 -- Zones to pack: { { floor, top, rects = { { x0, x1, y0, y1 } ... } } ... } from career's boxes ({ x, y, z, size = 'M',
@@ -117,6 +136,7 @@ function M.boxZones(boxes)
     end
     if not on then zones[#zones + 1] = { floor = r.z, top = r.z + r.h + M.HEAD, rects = { { r[1], r[2], r[3], r[4] } } } end
   end
+  for _, z in ipairs(zones) do ease(z) end
   return zones
 end
 
@@ -265,12 +285,32 @@ end
 
 -- A name for a set of zones: a car changed to other parts packs its things anew.
 function M.sig(zones)
-  local s = {}
+  local s = { tostring(M.PACKING) }
   for _, z in ipairs(zones) do
     s[#s + 1] = string.format('%.2f', z.floor)
     for _, r in ipairs(z.rects) do s[#s + 1] = string.format('%.2f,%.2f,%.2f,%.2f', r[1], r[2], r[3], r[4]) end
   end
   return table.concat(s, ' ')
+end
+
+-- All of a car's things put in again, the broad ones first (the folded chair under the cooler, as anybody would): { thing -> its
+-- place }, or nil: they don't all find one that way either.
+local function again(car, zones, zonesOf)
+  local list, taken, out = {}, {}, {}
+  for i, t in ipairs(car.things) do
+    local look = M.look(t)
+    if look then
+      local w, l, h = M.size(look)
+      list[#list + 1] = { t = t, i = i, w = w, l = l, h = h, foot = l >= M.LONG_M and 0 or w * l }
+    end
+  end
+  table.sort(list, function(a, b) if a.foot ~= b.foot then return a.foot > b.foot end return a.i < b.i end)
+  for _, e in ipairs(list) do
+    local at = M.find(zonesOf and zonesOf(e.t) or zones, taken, e.w, e.l, e.h)
+    if not at then return nil end
+    taken[#taken + 1], out[e.t] = at, at
+  end
+  return out
 end
 
 -- Give every thing in a car (p.cars[key]) that has none a place (t.at); the others keep theirs. True when one changed.
@@ -291,6 +331,11 @@ function M.arrange(car, zones, zonesOf)
       local look = M.look(t)
       local at
       if look then at = M.find(zonesOf and zonesOf(t) or zones, taken, M.size(look)) end
+      local all = look and not at and again(car, zones, zonesOf)
+      if all then
+        for _, o in ipairs(car.things) do o.at = all[o] or false end
+        return true
+      end
       t.at, changed = at or false, true                 -- (false: nowhere it can be seen: it is in the car all the same)
       if at then taken[#taken + 1] = at end
     end

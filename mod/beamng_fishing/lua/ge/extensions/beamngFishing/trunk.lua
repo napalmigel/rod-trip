@@ -91,15 +91,18 @@ function M.near(pos, within)
   return out
 end
 
--- The nearest car of a model (key) to pos: the vehicle, m away, the way to it (vec3); nil: none in the world.
+-- The nearest car of a model (key) to pos: the vehicle, m away, the way to it (vec3); nil: none in the world. On a server yours
+-- before somebody else's of that model.
+M.own = nil                  -- fn(id): is it yours (session.lua)
 function M.find(key, pos)
   if not (be and be.getObjectCount) then return nil end
-  local best, bestD, bestV
+  local best, bestD, bestV, bestOwn
   for i = 0, be:getObjectCount() - 1 do
     local o = be:getObject(i)
     if o and o.getJBeamFilename and o:getJBeamFilename() == key and M.usable(o) then
       local v = vec3(o:getPosition()) - pos
-      if not bestD or v:length() < bestD then best, bestD, bestV = o, v:length(), v end
+      local own = not M.own or M.own(o:getId())
+      if not bestD or (own and not bestOwn) or (own == bestOwn and v:length() < bestD) then best, bestD, bestV, bestOwn = o, v:length(), v, own end
     end
   end
   return best, bestD, bestV

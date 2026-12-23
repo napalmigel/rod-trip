@@ -84,10 +84,14 @@ local function here()
   return pl and pl.walking and not pl.boat and pl.pos or nil, pl
 end
 
--- The cars you can load: those beside you, and at a market those parked at its stall.
+-- The cars you can load: those beside you, and at a market those parked at its stall; sitting in one, that one.
 local function cars()
   local pos, out, seen = here(), {}, {}
-  if not pos then return out end
+  if not pos then
+    local _, pl = here()
+    if pl and not pl.walking and trunk.usable(pl.veh) then out[1] = trunk.car(pl.veh) end
+    return out
+  end
   for _, car in ipairs(trunk.near(pos, M.CAR_M)) do
     if #out < M.CARS and not seen[car.key] then out[#out + 1], seen[car.key] = car, true end
   end
@@ -168,6 +172,7 @@ local function takeFrom(from, id, n)
   if from == 'ground' then
     local it = items.get(tonumber(id))
     if not it or it.hanging then return nil, 'It is not there any more' end
+    if not here() then return nil, 'Out of reach' end    -- (from a car's seat)
     if st.rest and st.rest.id == tonumber(id) then return nil, 'Your rod is in it' end
     local part, back = split(p, it.data, n)
     if part then return part, back end
@@ -426,6 +431,7 @@ local function descOf(t)
   return g and g.desc
 end
 
+local whole = {}             -- what each item of the view being made is (stow.lua's thing)
 -- One item for the screen. quotes: what the market pays for each catch ({ [c] = q }).
 local function entry(p, src, id, t, quotes, more)
   local w, h = grids.cells(t)
@@ -445,6 +451,7 @@ local function entry(p, src, id, t, quotes, more)
     if e.count == 0 then e.count = -1 end
   end
   for k, v in pairs(more or {}) do e[k] = v end
+  whole[e] = t
   return e
 end
 
@@ -504,6 +511,7 @@ end
 
 function M.view()
   M.gather()
+  whole = {}
   profile.syncHotbar(cx.P())
   local p, st, near = cx.P(), cx.st(), cars()
   local quotes = {}
@@ -554,30 +562,42 @@ function M.view()
       out.far[#out.far + 1] = kind
     end
   end
-  local shown = {}
+  local shown, rooms = {}, {}
   local function carSide(key, name, note, car)
     shown[key] = true
     local s = { id = 'car:' .. key, kind = 'car', name = name, note = note, icon = 'car', items = {} }
     for _, c in ipairs(car and outing.gridsOf(car) or {}) do
       s.comps = s.comps or {}
       s.comps[#s.comps + 1] = { id = c.id, name = c.name, cols = c.cols, rows = c.rows }
+      rooms[#rooms + 1] = { name = s.id .. '#' .. c.id, c = c }
     end
     for i, t in ipairs(stow.things(p, key)) do
       s.items[i] = entry(p, s.id, i, t, quotes, s.comps and t.slot and { comp = t.slot.c, x = t.slot.x, y = t.slot.y })
     end
     out.sides[#out.sides + 1] = s
   end
-  for _, car in ipairs(near) do carSide(car.key, car.name, 'beside you', car) end
+  local afoot, pl = here()
+  for _, car in ipairs(near) do carSide(car.key, car.name, afoot and 'beside you' or 'you sit in it', car) end
   local ground = { id = 'ground', kind = 'ground', name = 'On the ground', note = 'round you', items = {} }
   for _, g in ipairs(onGround()) do
     ground.items[#ground.items + 1] = entry(p, 'ground', g.id, outing.thingOf(items.get(g.id)), quotes,
       { held = items.carried() == g.id })
   end
-  out.sides[#out.sides + 1] = ground
+  if afoot or pl and pl.boat then out.sides[#out.sides + 1] = ground end    -- (from a car's seat the ground is out of reach)
   local pos = here() or core_camera.getPosition()
   for _, car in ipairs(stow.list(p)) do
     if not shown[car.key] and not trunk.find(car.key, pos) then carSide(car.key, car.name, 'not on this map: take your things out') end
   end
+  -- (where in a car a thing never goes, too high or too long for it: the squares alone don't show that)
+  for e, t in pairs(whole) do
+    for _, r in ipairs(rooms) do
+      if grids.never(r.c, t) then
+        e.never = e.never or {}
+        e.never[#e.never + 1] = r.name
+      end
+    end
+  end
+  whole = {}
   return out
 end
 

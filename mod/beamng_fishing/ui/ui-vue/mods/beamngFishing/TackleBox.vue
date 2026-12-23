@@ -299,7 +299,7 @@ function aimAt(x, y, it) {
   const w = Math.min(it.w, c.cols), h = Math.min(it.h, c.rows)
   const at = { side: s.id, comp, w, h, x: Math.max(1, Math.min(c.cols - w + 1, cx - Math.floor((w - 1) / 2))),
     y: Math.max(1, Math.min(c.rows - h + 1, cy - Math.floor((h - 1) / 2))) }
-  at.ok = it.w <= c.cols && it.h <= c.rows && !s.items.some(o => o.comp === comp && !same(o, it)
+  at.ok = it.w <= c.cols && it.h <= c.rows && !(it.never || []).includes(`${s.id}#${comp}`) && !s.items.some(o => o.comp === comp && !same(o, it)
     && at.x < o.x + o.w && o.x < at.x + w && at.y < o.y + o.h && o.y < at.y + h)
   return at
 }
