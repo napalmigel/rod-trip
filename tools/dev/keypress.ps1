@@ -1,7 +1,7 @@
 # Dev test (not part of the mod): a key tap (and optional relative mouse moves) sent to the BeamNG window, brought to
 # the front first; -Restore gives the foreground back to the window that had it before (saved by -Save).
-#   powershell -File keypress.ps1 -Key 0x1B [-Moves 20 -Dx 10] [-Save] [-Restore]
-param([string]$Key = '', [int]$Moves = 0, [int]$Dx = 10, [int]$Dy = 0, [switch]$Save, [switch]$Restore)
+#   powershell -File keypress.ps1 -Key 0x1B [-Moves 20 -Dx 10] [-Save] [-Restore] [-Of 'BeamNG_two\b']   (-Of: the game started so)
+param([string]$Key = '', [int]$Moves = 0, [int]$Dx = 10, [int]$Dy = 0, [switch]$Save, [switch]$Restore, [string]$Of = '')
 
 Add-Type @"
 using System;
@@ -25,7 +25,8 @@ public static class BfKey {
 
 $saveFile = Join-Path $env:TEMP 'bfish_prev_window.txt'
 if ($Save) { [string][BfKey]::GetForegroundWindow() | Set-Content $saveFile }
-$p = Get-Process | Where-Object { $_.MainWindowTitle -like 'BeamNG.drive*' } | Select-Object -First 1
+$ids = @(Get-CimInstance Win32_Process -Filter "Name='BeamNG.drive.x64.exe'" | Where-Object { $_.CommandLine -like "*$Of*" } | ForEach-Object { $_.ProcessId })
+$p = Get-Process | Where-Object { $_.MainWindowTitle -like 'BeamNG.drive*' -and $ids -contains $_.Id } | Select-Object -First 1
 if (-not $p) { "game not running"; exit 1 }
 if ($Restore) {
   $prev = [IntPtr][long](Get-Content $saveFile)

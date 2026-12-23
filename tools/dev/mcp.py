@@ -9,11 +9,12 @@ Tools worth knowing: get_status, run_lua, get_logs {"lines": 200}, screenshot, r
 first: it can leave BeamNG.Earth's UI stuck), trigger_action, ui_eval. tools/list lists the rest."""
 import io
 import json
+import os
 import sys
 import time
 import urllib.request
 
-URL = 'http://127.0.0.1:29292/mcp'
+URL = 'http://127.0.0.1:%s/mcp' % os.environ.get('BF_MCP', '29292')   # (BF_MCP: another copy of the game, two_games.py)
 
 
 def call(method, params, rid=1, timeout=60):

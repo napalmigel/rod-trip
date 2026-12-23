@@ -90,6 +90,15 @@ UI layout the first time you take a rod out. If you remove it, it stays removed.
 
 The details: [docs/features.md](docs/features.md).
 
+## Together (an alpha)
+
+![Two anglers by a lake, one with a line out, one at the fire](docs/pictures/0.2.0-alpha/camp.jpg)
+
+On a [BeamMP](https://beammp.com) server with Rod Trip's plugin you see each other fish: the rod in the hands, the cast, the fish on the
+line, and what lies about at your camp. You hand each other fish and tackle, sit in a friend's spare chair and cook on their fire. It's in
+the [alpha releases](https://github.com/napalmigel/rod-trip/releases) only, not in the latest one. How to host a server, what each player
+needs and what goes from hand to hand: [server/README.md](server/README.md). **Tested by two copies of the game only** (*Status*).
+
 ## How it works
 
 | `mod/beamng_fishing/` | |
@@ -99,6 +108,9 @@ The details: [docs/features.md](docs/features.md).
 | `…/angler.lua`, `swim.lua` | The fight as you see it: the reel turning with the line, your hands, the fish swimming, its wake; how a hooked fish moves (pure) |
 | `…/motes.lua` | Particles made of the game's own pictures: spray, fire, smoke, breath, mist, fireflies |
 | `…/campsite.lua`, `hearth.lua` | The chair, the fire bowl and the tent in the world; the rules of the fire, the cooking and what a camp does for you (pure) |
+| `…/gift.lua`, `sharing.lua` | From hand to hand on a server: what may go, what is believed of it, who owns it meanwhile (pure); giving, picking up, their cooler, fire and chair |
+| `…/wire.lua`, `company.lua`, `session.lua`, `swap.lua` | Together on a BeamMP server: what anglers tell each other and what is believed of it (pure), the others and their things drawn, BeamMP's side of it, and which copy of the mod runs there |
+| `server/RodTrip/main.lua` | The server's plugin: passes the messages on, remembers who has what lying about |
 | `…/evening.lua`, `ducks.lua` | What a bank sounds and looks like: waves, crickets, frogs, an owl, a loon, mist, fireflies, your breath in the cold; the ducks on a lake and how they behave (pure) |
 | `…/look.lua` | The mouse's look round on foot: undoes the engine's over-counting of a fast-polling mouse (it reports a batch of events as a running total) |
 | `…/visuals.lua` | The models as TSStatics (no collision, not saved), moved every frame. Also the line, splashes and ripples. |
@@ -230,6 +242,12 @@ Made for BeamNG.drive 0.41 and BeamNG.Earth 1.11.
   the markets, the events (check-in at the stand and on the phone, a contest from the fee to the prize, directions, a trip),
   a loose catch lost off a pickup's bed. The 33 real events' places were all visited: there's water to fish at each.
 - **Installed as the zip,** without the developer's link: loads, no errors in the log.
+- **Together, by two copies of the game on a BeamMP server (3.9.3):** joining from the menu and from a map, the server's copy of the mod
+  taking over, a fight watched, a fish handed there and back, one picked up off the ground, one into the other's cooler, one cooked and
+  eaten on their fire, their chair, leaving, the game closed while on the server; with 0.1.1, 0.1.2 or no Rod Trip of their own. On
+  BeamNG.Earth's planet: set down beside each other, a camp by a lake shared, fish handed there and back. Tests cover the rest that can
+  be handed over, and that nothing is lost or doubled.
+  Not yet: two people, players far apart on the net, cars about.
 - **Covered by tests only, not seen in the game yet:** trolling and a fish towing the boat, the spinner, the drag, the bell
   and a strike from the bank stick, the minnow trap, digging for worms, ice, the livewell, selling to a clean-up's or a bounty's
   stand, a tagged fish.

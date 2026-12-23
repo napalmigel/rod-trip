@@ -234,13 +234,19 @@ end
 -- A thing (stow.lua's) into your hands: spawned at your side (straight ahead it could start inside a car) and picked up.
 -- Its item id, or nil.
 function M.intoHands(t)
-  if not items.canSpawn() then return nil end
   local fwd, pos = core_camera.getForward(), core_camera.getPosition()
   local f = vec3(fwd.x, fwd.y, 0)
   f = f:length() > 1e-3 and f:normalized() or vec3(0, 1, 0)
   local side = f:cross(vec3(0, 0, 1))
-  local id = spawnThing(t, pos + side * 0.75 - f * 0.1 - vec3(0, 0, 0.45), f)
-  if not id then return nil end
+  return M.thingAt(t, pos + side * 0.75 - f * 0.1 - vec3(0, 0, 0.45), f, true)
+end
+
+-- ... or at a point, its front along f; hands: picked up from there.
+function M.thingAt(t, at, f, hands)
+  if not items.canSpawn() then return nil end
+  local id = spawnThing(t, at, f)
+  if not (id and hands) then return id end
+  local fwd = core_camera.getForward()
   if t.kind == 'fish' then items.pickUp(id, fwd, { x = vec3(0, 1, 0), y = vec3(-1, 0, 0), z = vec3(0, 0, 1) })
   else
     local g = t.rec and t.rec.kind == 'reel' and gear.reel(t.rec.id)

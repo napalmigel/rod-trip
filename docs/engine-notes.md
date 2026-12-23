@@ -26,6 +26,9 @@ methods were found.
 - **Lua's limits:** 200 locals in a file's main chunk and 60 upvalues in a function. `core.lua` is close to the first and its
   `onUpdate` to the second ("function at line … has more than 60 upvalues"): put new code in a module hung on `M`.
 - **An "Invalid ZIP file" popup** can come from any broken zip in the mods folder: read which one before you suspect ours.
+- **An unloaded extension can be called once more.** Unloaded from within a hook, its other functions are still called in that frame when the
+  game is just building the hook's list (`hookFast` goes through the old list of modules). What it does then stays: ours signed itself up
+  with BeamMP again and lived on beside its successor. `onExtensionUnloaded` takes its own `on...` functions out of the module at the end.
 
 ## Input
 
@@ -352,3 +355,38 @@ methods were found.
 - **The game MCP's `load_file`** reads only the game's own file system. Send code with `run_lua` (`tools/dev/mcp.py lua`).
 - **Shell heredocs mangled scripts several times** (`\n`, quotes). Write scripts to files and run them.
 - **Line endings:** Python's `write_text` on Windows writes CRLF. The repo is LF, so pass `newline='\n'`.
+
+## BeamMP (client 4.23.2, server 3.9.3; read from its source)
+
+- **Every vehicle you spawn is sent to the server,** props too, and counts towards `MaxCars`; one too many is deleted *on your side*.
+  `session.keepOut()` wraps `MPVehicleGE.onVehicleSpawned` and calls `extensions.hookUpdate('onVehicleSpawned')`, or the old hook is
+  still called. The walker is a vehicle as well (the first is free), so others see you on foot without any work.
+- **Joining turns off every mod of yours** and mounts the server's (`mods/multiplayer/<zip>`, named `multiplayer<zip>`); leaving deletes
+  those and turns nothing back on. The Lua that runs isn't swapped. `swap.lua` does both, called from `onModActivated` and
+  `onModDeactivated`; `core_modmanager.deleteMod` calls no hook.
+- **Events:** `TriggerServerEvent(name, text)`, `AddEventHandler(name, fn, source)`; on the server `MP.RegisterEvent(name, 'aGlobal')` and
+  `MP.TriggerClientEvent(id, name, text)`. TCP, in order. The launcher aborts on a packet over 500 bytes with `Zp` in it (`wire.safe`).
+- **`AddEventHandler` can leave two handlers of one name** (4.23.2): it means to replace the one of the same source, but where that is the
+  event's only one it keeps it and adds the second; both are called. Call `RemoveEventHandler` first (`session.lua`'s `handlers`).
+- **The game's MCP server is off in a session,** on purpose: BeamMP wraps its `onUpdate`. Leave it off. `temp/beamngFishing/session.json`
+  tells how it goes, and `tools/dev/script.lua` runs a scenario loaded before joining, which writes its own log and pictures.
+- **An `IP` of `0.0.0.0` or `127.0.0.1` in `ServerConfig.toml` drops everyone who joins** (server 3.9.3: *bad address cast*, `to_v6()` of an
+  IPv4 address). `::` takes IPv4 as well; only this PC: `::ffff:127.0.0.1`.
+- **A game closed while on a server keeps all its mods off,** in `mods/db.json`, and the mod manager writes that file once more on the way
+  out (BeamMP deletes the server's mods in `onExit`): correcting the file isn't enough. `core_modmanager.getModDB(name)` gives its own
+  record, not a copy: `swap.lua` keeps that one's `active` true too, and asks `FS:isMounted(fullpath)` for the truth.
+- **An extension that's loaded isn't loaded again** from a server's copy: the mod manager's `loadManualUnloadExtensions` skips it. The
+  `modScript.lua` of the new copy runs before that, and puts away a version that can't make way by itself.
+- **Guests need no account:** `MPCoreNetwork.login({ Guest = 'name' })` gives a `guest1234567`; two launchers, two guests.
+- **BeamNG.Earth:** every player has an origin of their own. Send latitude and longitude (`toGeo`, `toGame`), never metres.
+- **Two games on one PC** (about 3 GB of memory each on a small map): `tools/dev/two_games.py` starts them with a user folder and an
+  MCP port of their own (`-nosteam -userpath F -enablemcp -mcpport N`); `tools/dev/relay.py` runs the real plugin and
+  `tools/dev/together.lua` joins each game to it, no BeamMP needed. The game tidies a new user folder at its first start and takes
+  links in `mods/unpacked` away: copy the mod in, never link it. With BeamMP each needs a launcher of its own (`--port 4454
+  --user-path F --no-launch`, in a folder of its own) and the setting `launcherPort`: both games connect to theirs.
+- **One game, two anglers:** `beamngFishing_core.company.echo(2, 2)` plays you back to yourself, 2 m east and 2 m north, through the
+  whole of the wire's format; `echo()` ends it.
+- **Two games on BeamNG.Earth's planet** need a world server each (one serves one user folder): `BeamNG.Earth-....exe --no-game --no-beammp
+  --keep-mod --user-dir F/b/current --cache-dir F/cache_b -- --port 47614`, and the game `-bngeport 47614` (`two_games.py` gives it).
+  About 25 GB of memory for all of it: with less than 2 GB left the world servers' workers die, and the water is gone.
+- **The walker's origin is 0.62 m over the ground,** at its middle; its eyes are 0.8 m over that.

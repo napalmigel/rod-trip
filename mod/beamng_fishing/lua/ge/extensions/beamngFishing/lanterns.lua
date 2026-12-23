@@ -49,38 +49,40 @@ function M.flameAt(f)
   return f.centre + up * M.FLAME_UP
 end
 
+local function shine(id, pos, paused)
+  local l = lights[id]
+  if l and not objOf(l) then lights[id], l = nil, nil end          -- (the level took it)
+  if not l then
+    l = create(pos)
+    lights[id] = l
+  end
+  if not l then return end
+  local o = objOf(l)
+  l.pos = pos
+  pcall(function() o:setPosition(pos) end)
+  if not paused and t >= l.flickerAt then
+    l.flickerAt = t + 1 / M.FLICKER_HZ
+    pcall(function()
+      o.intensity = camp.LANTERN_LM * camp.flicker(t)
+      o:postApply()
+    end)
+  end
+end
+
 -- Every frame: each lit lantern's light at its flame; a light for one newly lit, none for one put out or gone.
--- list: items.all(); frame: items.frame; paused: no flicker.
-function M.update(dt, list, frame, paused)
+-- list: items.all(); frame: items.frame; paused: no flicker; others: other anglers' (company.lua's lamps: key -> its flame).
+function M.update(dt, list, frame, paused, others)
   if not paused then t = t + (dt or 0) end
   for id, it in pairs(list) do
     if it.kind == 'lantern' and it.data and it.data.lit then
       local pos = M.flameAt(frame(id))
-      if pos then
-        local l = lights[id]
-        if l and not objOf(l) then lights[id], l = nil, nil end    -- (the level took it)
-        if not l then
-          l = create(pos)
-          lights[id] = l
-        end
-        if l then
-          local o = objOf(l)
-          l.pos = pos
-          pcall(function() o:setPosition(pos) end)
-          if not paused and t >= l.flickerAt then
-            l.flickerAt = t + 1 / M.FLICKER_HZ
-            pcall(function()
-              o.intensity = camp.LANTERN_LM * camp.flicker(t)
-              o:postApply()
-            end)
-          end
-        end
-      end
+      if pos then shine(id, pos, paused) end
     end
   end
+  for key, pos in pairs(others or {}) do shine(key, pos, paused) end
   for id in pairs(lights) do
     local it = list[id]
-    if not (it and it.kind == 'lantern' and it.data and it.data.lit) then remove(id) end
+    if not (it and it.kind == 'lantern' and it.data and it.data.lit) and not (others and others[id]) then remove(id) end
   end
 end
 

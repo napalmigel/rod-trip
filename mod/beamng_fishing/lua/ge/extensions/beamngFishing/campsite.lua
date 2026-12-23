@@ -23,10 +23,11 @@ M.DAWN, M.DUSK = 6.0, 19.5   -- h you wake at
 M.SLEEP_S = 2.6              -- s it stays dark
 
 local cx                     -- core.lua's: { P, save, st, send, player, setDown, note, passTime, hour, setHour, clockIsReal, rain }
-local seat = nil             -- { rec, pos, fwd, t }: sitting (the chair's drawn, no item meanwhile: you'd be inside it)
+local seat = nil             -- { rec, pos, fwd, t, key }: sitting (the chair's drawn, no item meanwhile: you'd be inside it), or in
+                             -- another angler's (theirs: sharing.lua's word for it; they have it drawn)
 local asleep = nil           -- { t, to, done }
-local lights = {}            -- item id -> { id, at }
-local clock = 0
+local lights = {}            -- item id (or another angler's fire's key) -> { id, at, seen }
+local clock, frames = 0, 0
 local wearAt, burnSaveAt = 0, 0
 
 function M.setup(c) cx = c end
@@ -73,17 +74,31 @@ local function sit(id, it)
   local f = items.frame(id)
   local v = getPlayerVehicle and getPlayerVehicle(0)
   if not (f and f.y and v) then return end
-  local at = vec3(f.centre.x, f.centre.y, f.centre.z - 0.45)
-  at.z = groundAt(vec3(at.x, at.y, at.z))
-  seat = { rec = it.data, pos = at, fwd = flat(f.y), t = 0 }
   items.remove(id)
   cx.st().lookItem = nil
+  M.sitAt(f.centre, f.y, it.data, nil, id)
+end
+
+-- Down in a chair (centre: its middle, y: the way it faces): yours (rec, its id before) or somebody else's (theirs).
+function M.sitAt(centre, y, rec, theirs, key)
+  local v = getPlayerVehicle and getPlayerVehicle(0)
+  if not (v and v:getJBeamFilename() == 'unicycle') then return false end
+  if seat then M.stand() end
+  local at = vec3(centre.x, centre.y, centre.z - 0.45)
+  at.z = groundAt(vec3(at.x, at.y, at.z))
+  seat = { rec = rec, pos = at, fwd = flat(y), t = 0, theirs = theirs, key = key }
   v:setPositionRotation(at.x, at.y, at.z + 0.62, 0, 0, 0, 1)
   if rawget(_G, 'gameplay_walk') and gameplay_walk.setRot then pcall(gameplay_walk.setRot, seat.fwd, vec3(0, 0, 1)) end
   walker('c.crouch(-1)')
   cx.note('sit')
   say(nil, 'creak')
+  return true
 end
+
+-- Whose chair you sit in (sharing.lua's word), or nil: your own, or none.
+function M.guestOf() return seat and seat.theirs end
+-- Your own you sit in, for the others to see: { key, pos (on the ground), fwd }, or nil.
+function M.seatThing() return seat and seat.rec and { key = seat.key, pos = seat.pos, fwd = seat.fwd } or nil end
 
 function M.stand()
   if not seat then return end
@@ -96,7 +111,7 @@ function M.stand()
     v:setPositionRotation(p.x, p.y, groundAt(vec3(p.x, p.y, s.pos.z)) + 0.65, 0, 0, 0, 1)
     walker('c.crouch(1)')
   end
-  cx.setDown(s.rec, s.pos + vec3(0, 0, 0.02), s.fwd * -1)      -- (facing as it did)
+  if s.theirs then cx.leftSeat(s.theirs) else cx.setDown(s.rec, s.pos + vec3(0, 0, 0.02), s.fwd * -1) end   -- (facing as it did)
   sfx.play('creak', 0.6, 1.15)
   cx.send()
 end
@@ -141,8 +156,13 @@ end
 
 local function eat(rec)
   local g = rec.grill
-  local s, what = hearth.eat(cx.P(), g)
   rec.grill = nil
+  M.eaten(g)
+end
+
+-- A fish off a grate (g: hearth.lua's; yours or somebody else's), eaten by you.
+function M.eaten(g)
+  local s, what = hearth.eat(cx.P(), g)
   cx.save()
   if what == 'raw' then return say('Still raw. Into the fire with it', 'fail') end
   sfx.play('munch')
@@ -261,7 +281,7 @@ function M.wake(h)
   return to, long
 end
 
-local function sleep()
+function M.sleep()
   if asleep then return end
   local to, long = M.wake(cx.hour())
   asleep = { t = 0, to = to, long = long }
@@ -289,7 +309,8 @@ local function updateSleep(dt)
     hearth.sleep(cx.P())
     cx.save()
     cx.note('sleep')
-    a.text = real and 'You slept a while (the clock here is the real one). Rested'
+    a.text = real == 'together' and 'You slept a while (the others were up: no time went by). Rested'
+      or real and 'You slept a while (the clock here is the real one). Rested'
       or (a.to == M.DAWN and 'Dawn. You slept well' or 'Evening. You slept the day away')
   end
   if a.t > M.SLEEP_S then
@@ -317,7 +338,7 @@ function M.use(id, carrying, under)
     return true
   end
   if it.kind == 'tent' then pitch(id, it) return true end
-  if it.kind == 'tentup' then sleep() return true end
+  if it.kind == 'tentup' then M.sleep() return true end
   if it.kind == 'fire' then
     local _, act = fireAct(it.data)
     if act then act() return true end
@@ -463,6 +484,9 @@ function M.update(dt, p)
       end
     end
   end
+  for _, f in ipairs(cx.fires and cx.fires() or {}) do   -- (another angler's warms you as well)
+    if p and (p.pos - f.pos):length() < hearth.WARM_M then byFire = true end
+  end
   if burning then                                        -- (the wood burnt so far, kept now and then)
     burnSaveAt = burnSaveAt + dt
     if burnSaveAt > 60 then burnSaveAt = 0 cx.save() end
@@ -494,6 +518,7 @@ local function lightOf(id, pos, flames)
     l = { id = o:getId(), at = -1 }
     lights[id] = l
   end
+  l.seen = frames
   if clock >= l.at then
     l.at = clock + 1 / M.LIGHT_HZ
     local t = clock
@@ -514,51 +539,64 @@ local function dark(id)
   lights[id] = nil
 end
 
+-- A fire bowl (id: its key; f: its frame): the logs, the flames, the light, the fish on the grate. r: { logs, lit, flames (0..1),
+-- hot, fish = { id, gold, len, u, turned } }. Yours, and another angler's (company.lua).
+function M.drawBowl(id, f, r, keep, still)
+  local up = vec3(0, 0, 1)
+  if r.logs or r.lit then
+    visuals.place('logs' .. id, 'fire_logs', f, 1)
+    keep['logs' .. id] = true
+  end
+  if r.lit then
+    local at = f.pos + f.up * M.FIRE_UP
+    visuals.place('embers' .. id, 'fire_embers', f, 1)
+    keep['embers' .. id] = true
+    -- (low while something lies on the grate: it's cooked over the embers, and you see it)
+    local high = r.flames > 0.4 and not r.fish
+    motes.steady('fire' .. id, high and 'flame' or 'flameLow', at, up)
+    if r.flames > 0.4 then motes.steady('fire2' .. id, 'flameLow', at + f.x * 0.08, up) end
+    motes.steady('smoke' .. id, 'smoke', at + up * 0.45, up)
+    motes.steady('sparks' .. id, 'embers', at + up * 0.05, up)
+    lightOf(id, at + up * 0.32, r.flames)
+    if not still then sfx.loop('fire' .. id, 'fire', { pos = at, volume = 0.55 + 0.45 * r.flames, pitch = 1, ref = 4, max = 60 }) end
+  end
+  local g = r.fish
+  if g then
+    -- the fish on the grate, on its side, turned over once; steam and spatter while it cooks
+    local len = math.min(0.75, g.len or 0.35)
+    local top = f.pos + f.up * (M.GRATE_UP + 0.045 * len + 0.004)
+    local shape = g.u > 0.45 and 'fish_grilled' or ('fish_' .. tostring(g.id) .. (g.gold and '_gold' or ''))
+    visuals.place('grill' .. id, shape, { pos = top + f.x * (len * 0.5), fwd = f.x, up = f.fwd * (g.turned and -1 or 1) }, len)
+    keep['grill' .. id] = true
+    if r.hot then
+      motes.steady('steam' .. id, 'steam', top, up)
+      if not still then sfx.loop('grill' .. id, 'sizzle', { pos = top, volume = 0.6 + 0.4 * math.min(1, g.u), pitch = 0.95 + 0.1 * math.min(1.5, g.u), ref = 2.5, max = 25 }) end
+    end
+  end
+end
+
 -- keep: the models drawn this frame (a set, filled in); still: paused (nothing sounds).
 function M.draw(keep, still)
-  if seat then
+  frames = frames + 1
+  if seat and not seat.theirs then
     visuals.place('seat', 'stow_chair', { pos = seat.pos, fwd = seat.fwd, up = vec3(0, 0, 1) }, 1)
     keep.seat = true
   end
   for id, it in pairs(items.all()) do
     if it.kind == 'fire' then
       local r, f = it.data, bowl(id)
-      if f and (r.fuel or r.lit) then
-        visuals.place('logs' .. id, 'fire_logs', f, 1)
-        keep['logs' .. id] = true
-      end
-      if f and r.lit then
-        local flames = hearth.flames(r)
-        local at = f.pos + f.up * M.FIRE_UP
-        visuals.place('embers' .. id, 'fire_embers', f, 1)
-        keep['embers' .. id] = true
-        local up = vec3(0, 0, 1)
-        -- (low while something lies on the grate: it's cooked over the embers, and you see it)
-        local high = flames > 0.4 and not r.grill
-        motes.steady('fire' .. id, high and 'flame' or 'flameLow', at, up)
-        if flames > 0.4 then motes.steady('fire2' .. id, 'flameLow', at + f.x * 0.08, up) end
-        motes.steady('smoke' .. id, 'smoke', at + up * 0.45, up)
-        motes.steady('sparks' .. id, 'embers', at + up * 0.05, up)
-        lightOf(id, at + up * 0.32, flames)
-        if not still then sfx.loop('fire' .. id, 'fire', { pos = at, volume = 0.55 + 0.45 * flames, pitch = 1, ref = 4, max = 60 }) end
-      else dark(id) end
-      if f and r.grill then
-        -- the fish on the grate, on its side, turned over once; steam and spatter while it cooks
-        local g = r.grill
-        local u = hearth.food(g)
-        local len = math.min(0.75, g.c.len or 0.35)
-        local top = f.pos + f.up * (M.GRATE_UP + 0.045 * len + 0.004)
-        local shape = u > 0.45 and 'fish_grilled' or ('fish_' .. tostring(g.c.id) .. (g.c.gold and '_gold' or ''))
-        visuals.place('grill' .. id, shape, { pos = top + f.x * (len * 0.5), fwd = f.x, up = f.fwd * (g.turned and -1 or 1) }, len)
-        keep['grill' .. id] = true
-        if hearth.hot(r) then
-          motes.steady('steam' .. id, 'steam', top, vec3(0, 0, 1))
-          if not still then sfx.loop('grill' .. id, 'sizzle', { pos = top, volume = 0.6 + 0.4 * math.min(1, u), pitch = 0.95 + 0.1 * math.min(1.5, u), ref = 2.5, max = 25 }) end
-        end
+      local g = r.grill
+      if f then
+        M.drawBowl(id, f, { logs = r.fuel ~= nil, lit = r.lit, flames = hearth.flames(r), hot = hearth.hot(r),
+          fish = g and { id = g.c.id, gold = g.c.gold, len = g.c.len, u = hearth.food(g), turned = g.turned } }, keep, still)
       end
     end
   end
-  for id in pairs(lights) do if not items.get(id) then dark(id) end end
+end
+
+-- (after all the fires were drawn, the others' too: the light of one that wasn't goes out)
+function M.drawn()
+  for id, l in pairs(lights) do if l.seen ~= frames then dark(id) end end
 end
 
 -- How light the fires make a place (0..1), for the fish at night (lights.lua).
@@ -570,6 +608,9 @@ function M.lightAt(pos)
       local d = f and (f.centre - pos):length() or math.huge
       best = math.max(best, hearth.flames(it.data) * math.max(0, math.min(1, (M.LIGHT_M - d) / (M.LIGHT_M - 4))))
     end
+  end
+  for _, f in ipairs(cx and cx.fires and cx.fires() or {}) do
+    best = math.max(best, f.flames * math.max(0, math.min(1, (M.LIGHT_M - (f.pos - pos):length()) / (M.LIGHT_M - 4))))
   end
   return best
 end

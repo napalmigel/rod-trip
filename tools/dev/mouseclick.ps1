@@ -2,9 +2,9 @@
 # call to the mod's own function skips the engine, which keeps some presses for itself. It waits until the keyboard and
 # the mouse have been idle, takes the game's window to the front, plays the presses, and brings the window that was in
 # front back.
-#   powershell -File mouseclick.ps1 -Seq "L+ 600 R+ 120 R- 500 L-" [-IdleS 8]
-# Seq: L or R, + (down) or - (up); a number: ms to wait.
-param([string]$Seq = "R+ 120 R-", [int]$IdleS = 8, [int]$WaitS = 90)
+#   powershell -File mouseclick.ps1 -Seq "L+ 600 R+ 120 R- 500 L-" [-IdleS 8] [-Of 'BeamNG_two\b']   (-Of: the game started so)
+# Seq: L or R, + (down) or - (up); K and a letter: that key tapped (KE); a number: ms to wait.
+param([string]$Seq = "R+ 120 R-", [int]$IdleS = 8, [int]$WaitS = 90, [string]$Of = '')
 
 Add-Type @"
 using System;
@@ -35,7 +35,8 @@ public static class BfClick {
 }
 "@
 
-$p = Get-Process | Where-Object { $_.MainWindowTitle -like 'BeamNG.drive*' } | Select-Object -First 1
+$ids = @(Get-CimInstance Win32_Process -Filter "Name='BeamNG.drive.x64.exe'" | Where-Object { $_.CommandLine -like "*$Of*" } | ForEach-Object { $_.ProcessId })
+$p = Get-Process | Where-Object { $_.MainWindowTitle -like 'BeamNG.drive*' -and $ids -contains $_.Id } | Select-Object -First 1
 if (-not $p) { "not running"; exit 1 }
 $left = $WaitS
 while ([BfClick]::Idle() -lt $IdleS) { Start-Sleep -Seconds 1; $left--; if ($left -le 0) { "in use: not tried"; exit 1 } }
@@ -47,8 +48,10 @@ function Set-Front($h) {
   [BfClick]::SetForegroundWindow($h) | Out-Null
 }
 if ([BfClick]::IsIconic($game)) { [BfClick]::ShowWindow($game, 9) | Out-Null }
-Set-Front $game
-Start-Sleep -Milliseconds 300
+for ($k = 0; $k -lt 12 -and [BfClick]::GetForegroundWindow() -ne $game; $k++) {   # (a busy game takes its time)
+  if ($k % 4 -eq 0) { Set-Front $game }
+  Start-Sleep -Milliseconds 250
+}
 if ([BfClick]::GetForegroundWindow() -ne $game) { "not focused"; exit 1 }
 $r = New-Object BfClick+RECT
 [BfClick]::GetWindowRect($game, [ref]$r) | Out-Null
@@ -58,7 +61,10 @@ $flags = @{ 'L+' = 0x0002; 'L-' = 0x0004; 'R+' = 0x0008; 'R-' = 0x0010 }
 $down = @{}
 try {
   foreach ($s in $Seq.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
-    if ($flags.ContainsKey($s)) { [BfClick]::Button($flags[$s]); $down[$s.Substring(0, 1)] = $s.EndsWith('+') }
+    if ($s -match '^K[A-Z]$') {
+      $vk = [byte][char]$s[1]
+      [BfClick]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 70; [BfClick]::keybd_event($vk, 0, 2, [UIntPtr]::Zero)
+    } elseif ($flags.ContainsKey($s)) { [BfClick]::Button($flags[$s]); $down[$s.Substring(0, 1)] = $s.EndsWith('+') }
     else { Start-Sleep -Milliseconds ([int]$s) }
   }
 } finally {

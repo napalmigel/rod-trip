@@ -2,6 +2,9 @@
 -- player's vehicle, the camera, the scene's water objects and our TSStatics, the ground's height, messages, the UI,
 -- the sounds, the pause and JSON files.
 os.clockhp = os.clockhp or os.clock                   -- (BeamNG's high-resolution clock)
+-- (core.lua seeds the dice with the time of day: here always the same, or one run in thirty hooks a carp the first rod can't hold)
+local seed = math.randomseed
+math.randomseed = function() seed(1) end
 local M = { messages = {}, ui = {}, files = {}, groundAt = function() return 0 end, waterObjects = {}, objects = {},
   sounds = {}, routes = {}, paused = false }
 

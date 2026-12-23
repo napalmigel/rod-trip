@@ -71,6 +71,10 @@ M.events = require('beamngFishing/happenings')         -- (the fishing events; n
 M.angler = require('beamngFishing/angler')           -- (your hands, the reel at work, the fish on the line)
 M.campsite = require('beamngFishing/campsite')       -- (the chair, the fire bowl and its grate, the tent)
 M.evening = require('beamngFishing/evening')         -- (the bank's sounds: waves, crickets, an owl)
+M.company = require('beamngFishing/company')         -- (the others on a server, drawn; you, told to them)
+M.sharing = require('beamngFishing/sharing')         -- (from hand to hand with them, their camp used)
+M.session = require('beamngFishing/session')         -- (BeamMP: whether you're on one, and what goes to it)
+M.swap = require('beamngFishing/swap')               -- (BeamMP: which copy of the mod runs, yours or the server's)
 
 M.ADDON_ID = 'beamng-fishing'        -- the add-on's id in BeamNG.Earth's list (its Options tab)
 M.SETTINGS_PATH = '/settings/beamngFishing/settings.json'
@@ -78,6 +82,7 @@ M.MENU_ROUTE = 'beamngFishingMenu'   -- ui/ui-vue/mods/beamngFishing/index.js re
 M.PHONE_ROUTE = 'beamngFishingPhone' -- (the same)
 M.HUD_APP = 'beamngFishingHud'
 M.HUD_PLACEMENT = { bottom = '6px', left = '50%', width = '800px', height = '300px' }   -- (% places by ratio: centred)
+M.HUD_OVER_CHAT = '66px'     -- (its bottom in BeamMP's layout: over the line you write in)
 M.SLOTS = profile.SLOTS     -- the hotbar's slots (keys 1..8), laid out by the player (profile.hotbar, the tackle box's bag)
 M.BANNER_S = 3              -- s a banner (a short message over the hotbar) stays
 M.UI_FAST_S = 0.033         -- the HUD's update while a meter moves fast (the swing, the bite, the fight)
@@ -127,9 +132,10 @@ M.DIFFICULTY = {
 }
 M.DIFFICULTY_ORDER = { 'relaxed', 'normal', 'hard' }
 
--- remoteShop: sell and buy in the tackle box anywhere, as before the markets (off: at a market's stall only)
+-- remoteShop: sell and buy in the tackle box anywhere, as before the markets (off: at a market's stall only); share: what others
+-- on a server may do with what you put down (gift.LEVELS)
 local cfg = { difficulty = 'normal', hints = true, sounds = true, mouseLook = true, hudAdded = {}, carries = 0,
-  remoteShop = false }
+  remoteShop = false, share = 'fish and camp' }
 M.LEARN_CARRIES = 5         -- the first carries also show a tip at the crosshair (the cooler), then not
 local st = { phase = 'off', t = 0 }
 local anim = { pitch = 0.55, pitchV = 0, heading = nil }
@@ -221,9 +227,12 @@ local function player()
   if not veh then return nil end
   local model, speed = veh:getJBeamFilename(), veh:getVelocity():length()
   if model == boat.MODEL then                          -- (in the boat: as if standing with the eyes at its seat)
-    return { veh = veh, walking = true, boat = true, pos = boat.eye(veh) - vec3(0, 0, 1.6), speed = speed }
+    local eye = boat.eye(veh)
+    return { veh = veh, walking = true, boat = true, pos = eye - vec3(0, 0, 1.6), eye = eye, speed = speed }
   end
-  return { veh = veh, walking = model == 'unicycle', pos = veh:getPosition(), speed = speed }
+  -- (the walker's origin is at its middle, 0.6 m up; its eyes 0.8 m over that: measured in 0.41)
+  local pos = veh:getPosition()
+  return { veh = veh, walking = model == 'unicycle', pos = pos, eye = pos + vec3(0, 0, 0.8), speed = speed }
 end
 
 -- The camera's frame, and the hand: in first person (walking: the camera at the eyes) from the camera, else beside
@@ -231,12 +240,11 @@ end
 local function viewFrame(p)
   local cam = rig.cameraFrame(core_camera.getPosition(), core_camera.getQuat())
   local hand = nil
-  local eye = p.pos + vec3(0, 0, 1.6)
-  if not p.walking or (cam.pos - eye):length() > 0.9 then
+  if not p.walking or (cam.pos - p.eye):length() > 0.9 then
     local f = vec3(cam.fwd.x, cam.fwd.y, 0)
     f = f:length() > 1e-3 and f:normalized() or vec3(0, 1, 0)
     local r = f:cross(vec3(0, 0, 1))
-    hand = p.pos + vec3(0, 0, p.walking and 1.25 or 1.5) + r * 0.25 + f * 0.2
+    hand = p.eye + r * M.company.HAND[1] + f * M.company.HAND[2] + vec3(0, 0, p.walking and M.company.HAND[3] or 0.6)
   end
   return cam, hand
 end
@@ -408,6 +416,7 @@ local function applyOptions(values)
   if type(values.sounds) == 'boolean' then cfg.sounds = values.sounds end
   if type(values.mouseLook) == 'boolean' then cfg.mouseLook = values.mouseLook end
   if type(values.remoteShop) == 'boolean' then cfg.remoteShop = values.remoteShop end
+  if type(values.share) == 'string' then cfg.share = M.sharing.level(values.share) end
   if type(values.hudAdded) == 'table' then cfg.hudAdded = values.hudAdded end
   if tonumber(values.carries) then cfg.carries = tonumber(values.carries) end
   sfx.enabled = cfg.sounds
@@ -442,6 +451,9 @@ function M.setOption(key, value)
     if key == 'mouseLook' and not cfg.mouseLook then setMouseLock(false) end
   elseif key == 'difficulty' then
     M.setDifficulty(value)
+  elseif key == 'share' then
+    cfg.share = M.sharing.level(value)
+    saveSettings()
   end
   if sendProfile then sendProfile() end
 end
@@ -456,7 +468,10 @@ local function ensureHud()
     if a.appName == M.HUD_APP then return end
   end
   if cfg.hudAdded[cur.filename] then return end
-  local ok2, added = pcall(la.addApp, cur.filename, M.HUD_APP, M.HUD_PLACEMENT)
+  local at = {}
+  for k, v in pairs(M.HUD_PLACEMENT) do at[k] = v end
+  if cur.type == 'beammp' then at.bottom = M.HUD_OVER_CHAT end
+  local ok2, added = pcall(la.addApp, cur.filename, M.HUD_APP, at)
   if ok2 and added then
     cfg.hudAdded[cur.filename] = true
     saveSettings()
@@ -954,6 +969,7 @@ local function onItemEvent(name, it, where)
     st.banner = (c.name or 'The fish') .. (it.released and ' swam off' or ' got back into the water')
     message(st.banner .. '.', 3)
   elseif name == 'stored' then
+    if it.promised then return false end               -- (on its way to somebody else)
     local box = where and items.get(where)
     local kind = box and box.kind or 'cooler'
     local bname = boxName(kind)
@@ -1201,6 +1217,7 @@ function M.pocket(n)
   local id = items.carried()
   local it = id and items.get(id)
   if not it then return false end
+  if it.promised then return false end                 -- (on its way to somebody else)
   local p, name = P(), M.itemLabel(id)
   local at, why
   if it.kind == 'fish' or containers.isBox(it.kind) then
@@ -1320,7 +1337,13 @@ local function putDown()
   local id = items.carried()
   if not id then return end
   local it, target = items.get(id), st.lookItem and items.get(st.lookItem)
-  if M.campsite.letGo(id, st.lookItem) then            -- (over the fire bowl: onto the grate, into the fire)
+  if M.sharing.letGo(id) then                          -- (over somebody else's: on its way there)
+    items.drop()
+    setMap('BeamNGFishingRotate', false)
+    sendHud()
+    return
+  end
+  if not (it and it.promised) and M.campsite.letGo(id, st.lookItem) then   -- (over the fire bowl: onto the grate, into the fire)
     setMap('BeamNGFishingRotate', false)
     sendHud()
     return
@@ -1359,6 +1382,7 @@ function M.grabDown()
   if menuOpen or paused() then return end
   if st.rest and st.lookItem == st.rest.id then takeRod(true) return end
   if items.carried() then return end                   -- (taken out by its number: this press lets it go, on release)
+  if M.sharing.grab() then return end                  -- (another angler's: asked for)
   if st.lookBoat then                                  -- (the boat: hauled after you while the button's down)
     if outing.haul(true) and sendHud then sendHud() end
     return
@@ -1511,6 +1535,7 @@ end
 -- opened (the tackle box); a fish taken out of the keepnet or the livewell; camp gear used (campUse).
 function M.take()
   if menuOpen or paused() then return end
+  if M.sharing.pressUse() then sendHud() return end    -- (to another angler, or with a thing of theirs)
   local held = items.carried()
   if (held or st.lookItem) and M.campsite.use(held or st.lookItem, held ~= nil, st.lookItem) then
     if sendHud then sendHud() end
@@ -1673,7 +1698,7 @@ end
 -- The bank looked at, ten times a second, while the hands are free (the rod away or in its rest, nothing carried, no
 -- item looked at): ground, and the left mouse's map for it while it can be dug.
 local function updateGround(p, camPos, camFwd)
-  local free = (st.phase == 'off' or st.rest ~= nil) and not items.carried() and not st.lookItem and not menuOpen
+  local free = (st.phase == 'off' or st.rest ~= nil) and not items.carried() and not st.lookItem and not st.lookTheirs and not menuOpen
     and not p.boat and not st.lookBoat and not st.lookCar
   local was = ground and (ground.ok and 1 or 0) or -1
   if not free then
@@ -2215,7 +2240,7 @@ local function profileView(err)
   local p = P()
   local out = { money = p.money, rod = p.rod, bait = p.bait, coolerLevel = p.coolerLevel,
     capacity = profile.capacity(p), totals = p.totals, error = err, difficulty = cfg.difficulty,
-    hints = cfg.hints, sounds = cfg.sounds, mouseLook = cfg.mouseLook, rods = {}, baits = {}, coolers = {}, cooler = {}, journal = {},
+    hints = cfg.hints, sounds = cfg.sounds, mouseLook = cfg.mouseLook, share = cfg.share, rods = {}, baits = {}, coolers = {}, cooler = {}, journal = {},
     coolerValue = 0, openTab = menuTab }
   local lying = {}                                     -- (gear set down in the world: yours, not in the bag)
   for _, rec in ipairs(p.dropped) do lying[rec.kind .. ':' .. rec.id] = true end
@@ -2792,6 +2817,7 @@ local function onUpdate(dtReal, dtSim)
     pcall(gameplay_walk.setWalkingMode, true, nil, nil, true)
   end
   sfx.update(dtReal or 0)
+  M.session.frame(dtReal or 0)                         -- (the others on a server)
   local walker = player()
   local walking = walker ~= nil and walker.walking     -- (seated in the boat too: player().boat)
   anim.boat = walker ~= nil and walker.boat == true
@@ -2817,18 +2843,19 @@ local function onUpdate(dtReal, dtSim)
       st.lookAt = 0.07
       local look = (not menuOpen) and items.lookAt(camPos, camFwd) or nil
       -- (no item there: a market's stall, its card as an item's; E there opens the tackle box at the market)
-      local stall = not look and not items.carried() and not menuOpen and stalls.lookAt(camPos, camFwd) or nil
+      local mate = M.sharing.look(walker, camPos, camFwd, look ~= nil or menuOpen)   -- (another angler, a thing of theirs)
+      local stall = not look and not st.lookTheirs and not items.carried() and not menuOpen and stalls.lookAt(camPos, camFwd) or nil
       -- (nor a stall: the boat, or a car to pack or unpack, with no rod in the hands)
       local other = outing.look(walker, camPos, camFwd, not look and not stall and not menuOpen
         and (st.phase == 'off' or st.rest ~= nil or items.carried() ~= nil), items.carried() ~= nil and not menuOpen)
-      if look ~= st.lookItem or stall ~= st.lookMarket or other then
+      if look ~= st.lookItem or stall ~= st.lookMarket or other or mate then
         st.lookItem, st.lookMarket, uiTimer = look, stall, 0
         if st.phase == 'off' then sendHud(walker) end       -- (the label at the crosshair at once)
       end
     end
     -- (not while a fish is on: the left mouse reels then, whatever's looked at; but kept for the press that took
     -- the rod from its rest, so it hears that press let go)
-    local grab = (st.lookItem ~= nil or st.lookMarket ~= nil or items.carried() ~= nil or st.lookBoat == true) and not menuOpen
+    local grab = (st.lookItem ~= nil or st.lookMarket ~= nil or st.lookTheirs ~= nil or items.carried() ~= nil or st.lookBoat == true) and not menuOpen
       and (st.phase ~= 'hooked' or st.takeHeld == true or items.carried() ~= nil)
     if grab ~= (maps.BeamNGFishingGrab or false) then
       if grab then setMap('BeamNGFishingGrab', false) end   -- (pushed again: on top of the rod's map)
@@ -2843,7 +2870,7 @@ local function onUpdate(dtReal, dtSim)
     if items.carried() then items.drop() end
     if maps.BeamNGFishingGrab then setMap('BeamNGFishingGrab', false) end
     setMap('BeamNGFishingThrow', false)
-    st.lookItem, st.lookMarket = nil, nil
+    st.lookItem, st.lookMarket, st.lookTheirs, st.lookMate = nil, nil, nil, nil
     outing.unlook()
     setMap(outing.CAR_MAP, false)
     if walking ~= true then
@@ -3095,6 +3122,12 @@ local function draw(dtReal, keep)
   st.tip = tip
 
   M.angler.drawRod(keep, rod.id, gt.reel.id, frames, tip, not hand, cam)
+  if M.company.connected() then                        -- (the others see it too)
+    M.company.show({ phase = ph, cam = st.rest and { pos = hand, fwd = cam.fwd } or hand and { pos = p.eye, fwd = cam.fwd } or cam,
+      rest = st.rest ~= nil, rod = rod.id, reel = gt.reel.id, pitch = anim.pitch, load = tipLoad, crank = crank, spool = spool,
+      pull = ph == 'hooked' and tension or 0.2, kind = fishPos and 'fish' or shape == 'bobber' and 'bobber' or term == 'lure' and 'lure' or 'sinker',
+      at = target, fish = fishPos and { id = st.fish.id, len = st.fish.len, gold = st.fish.gold, fwd = fishFwd, up = fishUp } or nil })
+  end
   if st.rest then                                      -- the bite bell clipped to the tip, swinging when it rings
     local swing = (ph == 'bite' and 0.6 * math.sin(st.t * 31)) or (ph == 'nibble' and 0.3 * math.sin(st.t * 31)) or 0
     local bup = rig.rotate(up, cam.right, swing)
@@ -3203,7 +3236,7 @@ end
 -- (and its light: lanterns.lua), a trap's float on the water over it and its cord down to it.
 local function drawCamp(dt, keep)
   local all = items.all()
-  lanterns.update(dt, all, items.frame, paused())
+  lanterns.update(dt, all, items.frame, paused(), M.company.lamps)
   M.campsite.draw(keep, dt <= 0)
   local me = player()
   if me and me.walking then M.evening.draw(keep) end   -- (the ducks)
@@ -3251,6 +3284,12 @@ local function onPreRender(dtReal)
   if not ok then drawFailed(err) end
   ok, err = pcall(outing.draw, keep)                   -- (what's packed in the cars)
   if not ok then drawFailed(err) end
+  M.company.begin()
+  ok, err = pcall(M.company.draw, math.min(0.1, dtReal or 0), keep, M.angler.drawRod, dt <= 0)
+  if not ok then drawFailed(err) end
+  ok, err = pcall(M.sharing.draw, keep)
+  if not ok then drawFailed(err) end
+  M.campsite.drawn()
   if st.phase == 'off' then                            -- (the camp gear's, and the dirt a dig throws up)
     visuals.updateEffects(dt, keep)
     visuals.hideAllBut(keep)
@@ -3381,7 +3420,7 @@ function M.itemInfo(id)
   local d = it.data or {}
   if it.kind == 'fish' then
     return { name = (d.gold and 'Golden ' or '') .. (d.name or 'Fish'),
-      detail = not d.junk and (weightText(d.kg or 0) .. (d.trophy and ' · trophy' or '')) or nil,
+      detail = not d.junk and (weightText(d.kg or 0) .. (d.trophy and ' · trophy' or '') .. (d.by and ' · ' .. d.by .. "'s catch" or '')) or nil,
       grade = freshness.grade(d) }
   end
   if containers.isBox(it.kind) then
@@ -3475,6 +3514,7 @@ local function hudState(p)
   outing.hud(s, p)                                     -- (a goal reached, the boat's dials, a car or the boat looked at)
   M.campsite.hud(s)                                    -- (sitting; warm, fed, rested)
   M.events.hud(s, st)                                  -- (a contest's standing, an event's stand looked at)
+  M.sharing.hud(s)                                     -- (another angler, a thing of theirs looked at)
   for _, it in ipairs(s.slots) do
     it.active = (it.kind == 'rod' and st.phase ~= 'off' and it.id == pr.rod) or (it.kind == 'bait' and it.id == bait.id)
     it.durable = it.kind == 'bait' and gear.bait(it.id).durable == true
@@ -3581,6 +3621,7 @@ local function resetLevel()
   setMap('BeamNGFishingDig', false)
   outing.forget()
   M.campsite.leave(true)
+  M.sharing.forget()
   M.evening.forget()
   M.events.forget()
   M.begun = false
@@ -3588,6 +3629,7 @@ local function resetLevel()
 end
 
 local function onExtensionLoaded()
+  M.swap.remember()
   math.randomseed(os.time())
   loadSettings()
   items.setHooks(function(x, y) return probe(x, y) end, onItemEvent)
@@ -3618,15 +3660,22 @@ local function onExtensionLoaded()
       hint(text, 7)
     end })
   M.setupPhone()
+  M.company.setup({ player = player, earth = function() return earthHas('transform') end, coolerLevel = function() return P().coolerLevel end })
+  M.sharing.setup({ P = P, save = save, st = function() return st end, send = function() if sendHud then sendHud() end end, player = player,
+    stow = stowRod, weigh = weighBox, level = function() return cfg.share end, setDown = setDown, weightText = weightText })
+  M.session.setup({ say = function(text) message(text, 6, true) end, hud = ensureHud })
   M.campsite.setup({ P = P, save = save, st = function() return st end, send = function() if sendHud then sendHud() end end,
     player = player, setDown = setDown, note = outing.note, hour = hourNow, rain = M.rainNow, passTime = M.passTime,
+    fires = function() return M.company.fires end, leftSeat = M.sharing.leftSeat,
     take = function(rec) profile.forget(P(), rec.key) end,
     setHour = function(h)
       local env = rawget(_G, 'core_environment')
       if env and env.setTimeOfDay then pcall(env.setTimeOfDay, { time = (h / 24 - 0.5) % 1 }) end
     end,
-    -- (BeamNG.Earth on the real clock: moving it would turn that setting off. Set to manual, or elsewhere: it's yours)
+    -- (BeamNG.Earth on the real clock: moving it would turn that setting off. Set to manual, or elsewhere: it's yours; not with
+    -- others about: they'd have another hour than you)
     clockIsReal = function()
+      if M.company.connected() then return 'together' end
       local e = rawget(_G, 'beamngEarth_settings')
       if not (e and e.get) or (getCurrentLevelIdentifier and getCurrentLevelIdentifier() ~= 'beamng_earth') then return false end
       local ok, mode = pcall(e.get, 'skyMode')
@@ -3649,6 +3698,8 @@ local function onExtensionLoaded()
 end
 
 local function onExtensionUnloaded()
+  M.session.close()
+  M.session.letIn()
   for id in pairs(items.all()) do items.remove(id) end
   outing.leave(player())
   M.campsite.leave()
@@ -3667,6 +3718,10 @@ local function onExtensionUnloaded()
   setBlocked(false)
   setCamerasBlocked(false)
   setMouseLock(false)
+  -- (gone for good: unloaded from within a hook, as swap.lua does, the game still calls the others' and ours of this frame)
+  for k, v in pairs(M) do
+    if type(v) == 'function' and tostring(k):match('^on%u') then M[k] = nil end
+  end
 end
 
 local function onBeamNGEarthRebased()
@@ -3698,6 +3753,7 @@ end
 
 local function onBeamNGEarthRebasedAll(info)
   onBeamNGEarthRebased(info)
+  M.company.rebased()
   pcall(stalls.rebased, player())                     -- (the stalls to their places in the new frame)
 end
 
@@ -3749,7 +3805,10 @@ M.onBeamNGEarthTeleported = function()
   mk.at, mk.site, mk.dist, mk.checkAt = nil, nil, nil, 0
   M.events.forget()
   M.evening.forget()
+  M.company.rebased()
 end
+M.onModActivated = function() M.swap.check() end
+M.onModDeactivated = function(mod) M.swap.turnedOff(mod) end
 M.onBeamNGEarthWorldReady = function() water.forget() scout.forget(scouting) end
 M.onBeamNGEarthRebased = onBeamNGEarthRebasedAll
 M.onBeamNGEarthAddonOptions = onBeamNGEarthAddonOptions

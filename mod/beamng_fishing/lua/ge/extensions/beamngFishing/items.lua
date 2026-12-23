@@ -306,6 +306,15 @@ local function nearestOnAxis(f, camPos, camFwd)
   return best
 end
 
+-- Do the eyes rest on a thing of this kind (d: from them to it): how far it is, or nil. (Another angler's too: company.lua.)
+function M.eyesOn(kind, junk, d, camFwd)
+  local t = d:dot(camFwd)
+  if t <= 0.2 or t >= (M.REACH_KIND[kind] or M.REACH) then return nil end
+  local r = M.RADIUS[junk and 'junk' or kind] or 0.25
+  return (d - camFwd * t):length() < r + 0.08 * t and t or nil
+end
+M.nearestOnAxis = nearestOnAxis
+
 -- The item the eyes rest on (nearest along the view within REACH and its size), and its distance; nil if none.
 -- (it.lookPos, when set: where it is looked at instead, a trap's float on the water over it)
 function M.lookAt(camPos, camFwd)
@@ -316,12 +325,8 @@ function M.lookAt(camPos, camFwd)
       if f then
         local d = it.lookPos and (it.lookPos - camPos) or (M.TALL[it.kind] and nearestOnAxis(f, camPos, camFwd))
           or (f.centre - camPos)
-        local t = d:dot(camFwd)
-        if t > 0.2 and t < (M.REACH_KIND[it.kind] or M.REACH) then
-          local off = (d - camFwd * t):length()
-          local r = M.RADIUS[it.data.junk and 'junk' or it.kind] or 0.25
-          if off < r + 0.08 * t and (not bestT or t < bestT) then best, bestT = id, t end
-        end
+        local t = M.eyesOn(it.kind, it.data.junk, d, camFwd)
+        if t and (not bestT or t < bestT) then best, bestT = id, t end
       end
     end
   end
@@ -346,7 +351,7 @@ function M.pickUp(id, camFwd, pose)
   carried = id
   list[id].hanging = nil
   list[id].tether, list[id].still, list[id].moor, list[id].refusedBy = nil, nil, nil, nil
-  list[id].standing, list[id].plant, list[id].lookPos = nil, nil, nil
+  list[id].standing, list[id].plant, list[id].lookPos, list[id].from = nil, nil, nil, nil
   hold.dist = M.HOLD_DIST + (M.HOLD_EXTRA[list[id].kind] or 0)
   hold.axes = pose
   camFwd = camFwd or (core_camera and core_camera.getForward())

@@ -203,6 +203,9 @@ functions. -->
                 <div v-for="o in OPTIONS" :key="o.id" class="ph-li tap" @click="option(o.id, !p[o.id])"><span class="ph-t">{{ o.name }}<small>{{ o.text }}</small></span><span class="ph-switch" :class="{ on: p[o.id] }"><i></i></span></div>
                 <div class="ph-li tap" @click="sub = 'controls'"><span class="ph-t">Controls</span><svg class="ph-go" viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div>
               </div>
+              <div class="ph-lab out">On a server, others may use</div>
+              <div class="ph-seg"><button v-for="d in SHARE" :key="d.id" :class="{ on: p.share === d.id }" @click="option('share', d.id)">{{ d.name }}</button></div>
+              <p class="ph-note">{{ (SHARE.find(d => d.id === p.share) || SHARE[1]).text }}</p>
             </template>
             <template v-else>
               <div class="ph-list"><div v-for="(k, i) in KEYS" :key="i" class="ph-li"><span class="ph-t key">{{ k.t }}</span><span class="ph-binds"><BngBinding v-for="a in k.a" :key="a" :action="a" show-unassigned /></span></div></div>
@@ -241,6 +244,11 @@ const OPTIONS = [
   { id: "mouseLook", name: "Look with the mouse alone", text: "Off: hold the right button to look round, as when driving" },
   { id: "remoteShop", name: "Sell and buy anywhere", text: "Off: at a market only, so the drive there counts" },
   { id: "sounds", name: "Sounds", text: "Splashes, the reel and the chimes" },
+]
+const SHARE = [
+  { id: "nothing", name: "Nothing", text: "Others only get what you hand them." },
+  { id: "fish and camp", name: "Fish & camp", text: "Others can pick up fish and firewood you put down, put fish in your cooler, and use your fire, lantern and chair." },
+  { id: "everything", name: "Everything", text: "Others can also pick up your rods, reels, bait and camp gear. Never your cooler." },
 ]
 const A = "beamngFishing_"
 const KEYS = [

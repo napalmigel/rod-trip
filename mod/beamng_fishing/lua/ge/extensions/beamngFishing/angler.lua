@@ -67,9 +67,11 @@ function M.fishAt() return fish end
 
 function M.shake() return fish and fish.shake * M.SHAKE_BEND or 0 end
 
--- The rod, the reel, the hands. rod, reel: their ids; f, tip: rig.pose's; first: in your own hands before your eyes (cam: the view).
-function M.drawRod(keep, rod, reel, f, tip, first, cam)
+-- The rod, the reel, the hands. rod, reel: their ids; f, tip: rig.pose's; first: in somebody's hands (cam: their eyes), not in a
+-- rest. who, on: another angler's (company.lua): their models' own keys, and how far their left hand is on the handle (0..1).
+function M.drawRod(keep, rod, reel, f, tip, first, cam, who, on)
   local function put(key, shape, frame)
+    if who then key = who .. key end
     visuals.place(key, shape, frame, 1)
     keep[key] = true
   end
@@ -82,7 +84,8 @@ function M.drawRod(keep, rod, reel, f, tip, first, cam)
   if f.rotor then put('reelRotor', q .. 'rotor', f.rotor) end
   put('reelSpool', q .. 'spool', f.spool)
   if first then
-    local h = rig.hands(cam, f, left * left * (3 - 2 * left))
+    on = on or left
+    local h = rig.hands(cam, f, on * on * (3 - 2 * on))
     put('handRight', 'hand_right', h.right)
     put('sleeveRight', 'hand_sleeve', h.sleeveRight)
     if h.left then

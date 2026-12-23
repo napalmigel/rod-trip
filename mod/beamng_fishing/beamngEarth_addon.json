@@ -6,5 +6,7 @@
   {"key": "mouseLook", "label": "Look around without the right mouse button", "type": "bool", "default": true,
    "help": "With the rod out the mouse turns the view. Off: hold the right button, as when driving."},
   {"key": "sounds", "label": "Sounds", "type": "bool", "default": true,
-   "help": "The splashes, the reel and the chimes."}
+   "help": "The splashes, the reel and the chimes."},
+  {"key": "share", "label": "On a server, others may use", "type": "choice", "choices": ["nothing", "fish and camp", "everything"],
+   "default": "fish and camp", "help": "Nothing: they only get what you hand them. Fish and camp: they can pick up fish and firewood, put fish in your cooler, use your fire, lantern and chair. Everything: your rods, reels, bait and camp gear too, never your cooler."}
 ]}

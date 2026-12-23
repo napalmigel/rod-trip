@@ -16,6 +16,7 @@ def main():
     for path in sorted((ROOT / 'tests').glob('test_*.lua')):
         lua = luajit21.LuaRuntime(unpack_returned_tuples=True)
         lua.execute(f"package.path = [[{EXT.as_posix()}/?.lua;{(ROOT / 'tests').as_posix()}/?.lua;]] .. package.path")
+        lua.globals().ROOT = ROOT.as_posix()
         tests = lua.execute(path.read_text(encoding='utf-8'))
         for name in sorted(tests.keys()):
             total += 1
