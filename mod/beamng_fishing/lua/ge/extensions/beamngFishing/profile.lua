@@ -1,5 +1,5 @@
--- The player's fishing life, kept in the user folder (PATH): money, the rods owned and the one in hand, baits, the
--- cooler and what is in it, the other containers (keepnet, livewell, freezer) and theirs, bags of ice, the journal
+-- The player's fishing life, kept in the user folder (PATH): money, the rods owned and the one in hand, the reel on each
+-- (p.mounted: another than it came with) and those in the bag (p.reels: how many), baits, the cooler and what is in it, the other containers (keepnet, livewell, freezer) and theirs, bags of ice, the journal
 -- (each species: how many, the heaviest, a golden one found, its trophies) and the totals.
 -- The cooler's catch is p.cooler; its ice and temperature p.boxes.cooler; the other containers p.boxes[kind] =
 -- { owned, items } (containers.lua has their rules). What's packed in the cars is p.cars (stow.lua), the goals reached
@@ -11,6 +11,7 @@ local freshness = require('beamngFishing/freshness')
 local containers = require('beamngFishing/containers')
 local stow = require('beamngFishing/stow')
 local goals = require('beamngFishing/goals')
+local hearth = require('beamngFishing/hearth')
 local pockets = require('beamngFishing/pockets')
 
 M.PATH = '/settings/beamngFishing/profile.json'
@@ -27,7 +28,7 @@ local function emptyHotbar()
 end
 
 local function gearExists(kind, id)
-  if kind == 'rod' then return gear.rod(id) ~= nil end
+  if kind == 'rod' then return gear.rod(id) ~= nil end          -- (a reel goes on a rod, not on the hotbar)
   if kind == 'bait' then return gear.bait(id) ~= nil end
   if kind == 'camp' then return require('beamngFishing/camp').gear(id) ~= nil end
   return kind == 'ice' or kind == 'packed'
@@ -45,6 +46,7 @@ function M.new()
   local baits = {}
   for id, n in pairs(gear.START_BAITS) do baits[id] = n end
   local p = { format = M.FORMAT, money = gear.START_MONEY, rods = { starter = true }, rod = 'starter', baits = baits,
+    reels = {}, mounted = {},
     hotbar = emptyHotbar(), had = {}, drag = {},
     bait = 'worm', coolerLevel = 1, cooler = {}, boxes = newBoxes(), ice = 0, journal = {}, recent = {}, dropped = {},
     dropSeq = 0, camp = {}, pack = {}, market = {}, cars = {}, goals = { done = {}, n = {} }, totals = { fish = 0, kg = 0, junk = 0, lost = 0, earned = 0, gold = 0, trophy = 0 } }
@@ -78,6 +80,13 @@ function M.normalize(p)
   if not next(p.rods) then p.rods.starter = true end
   if not (gear.rod(p.rod) and p.rods[p.rod]) then p.rod = 'starter' end
   if not gear.bait(p.bait) then p.bait = 'none' end
+  for id, n in pairs(p.reels) do                       -- (reels in the bag; the one on each rod: known ones)
+    n = math.floor(tonumber(n) or 0)
+    p.reels[id] = gear.reel(id) and n > 0 and n or nil
+  end
+  for rod, reel in pairs(p.mounted) do
+    if not (gear.rod(rod) and gear.reel(reel)) then p.mounted[rod] = nil end
+  end
   -- the chest freezer was the cooler's 4th level: the big cooler now, the difference paid back, the catch kept (as
   -- cold as it was, warming from there)
   if old < 3 and p.coolerLevel == 4 then
@@ -98,6 +107,7 @@ function M.normalize(p)
   pockets.normalize(p)
   require('beamngFishing/tray').normalize(p)
   goals.normalize(p)
+  hearth.normalize(p)
   require('beamngFishing/events').normalize(p)
   local hotbar = {}                                    -- (8 slots: an item that exists, or false)
   for i = 1, M.SLOTS do
@@ -110,6 +120,31 @@ function M.normalize(p)
     if not (gear.rod(id) and tonumber(v)) then p.drag[id] = nil else p.drag[id] = tonumber(v) end
   end
   return p
+end
+
+-- The reel on a rod (its id; nil: on the one in hand): the one put on it, else the one it came with.
+function M.reelOn(p, rodId)
+  local rod = gear.rod(rodId or p.rod)
+  return p.mounted[rod.id] or rod.comes
+end
+
+-- The tackle on a rod (nil: the one in hand): gear.setup of it and its reel.
+function M.setup(p, rodId)
+  return gear.setup(gear.rod(rodId or p.rod), gear.reel(M.reelOn(p, rodId)))
+end
+
+-- A reel from the bag onto a rod of yours (nil: the one in hand), the one that was on it into the bag: true and its id, or
+-- false and why.
+function M.mountReel(p, reelId, rodId)
+  rodId = rodId or p.rod
+  if not (gear.rod(rodId) and p.rods[rodId]) then return false, 'That rod is not in your bag' end
+  if not gear.reel(reelId) or (p.reels[reelId] or 0) <= 0 then return false, 'That reel is not in your bag' end
+  local was = M.reelOn(p, rodId)
+  if was == reelId then return false, 'It has one like it already' end
+  p.reels[reelId] = p.reels[reelId] > 1 and p.reels[reelId] - 1 or nil
+  p.reels[was] = (p.reels[was] or 0) + 1
+  p.mounted[rodId] = reelId
+  return true, was
 end
 
 -- The drag the player set on a rod's reel (fight.lua's units), or nil: never set.
@@ -186,11 +221,11 @@ function M.slotOf(p, kind, id)
 end
 
 -- Gear set down in the world (dropped from the bag, or bought on foot and not picked up yet): p.dropped, records
--- { key, kind 'rod' | 'bait' | 'ice', id, count }. Not in the bag until taken; what still lies about when the game
+-- { key, kind 'rod' | 'reel' | 'bait' | 'ice', id, count, reel (a rod's: the one on it) }. Not in the bag until taken; what still lies about when the game
 -- ends comes back to the bag on the next load (a bag of ice too: p.ice, the bags you have).
 local function record(p, kind, id, count)
   p.dropSeq = (tonumber(p.dropSeq) or 0) + 1
-  local rec = { key = p.dropSeq, kind = kind, id = id, count = count }
+  local rec = { key = p.dropSeq, kind = kind, id = id, count = count, reel = kind == 'rod' and M.reelOn(p, id) or nil }
   p.dropped[#p.dropped + 1] = rec
   return rec
 end
@@ -205,6 +240,8 @@ end
 local function apply(p, rec)
   if rec.kind == 'rod' and gear.rod(rec.id) then
     p.rods[rec.id] = true
+  elseif rec.kind == 'reel' and gear.reel(rec.id) then
+    p.reels[rec.id] = (tonumber(p.reels[rec.id]) or 0) + 1
   elseif rec.kind == 'bait' and gear.bait(rec.id) then
     p.baits[rec.id] = (p.baits[rec.id] or 0) + (tonumber(rec.count) or 0)
   elseif rec.kind == 'ice' then
@@ -214,6 +251,14 @@ local function apply(p, rec)
     p.camp[rec.id] = (tonumber(p.camp[rec.id]) or 0) + 1
     local n = math.floor(tonumber(rec.minnows) or 0)
     if n > 0 and gear.bait('minnow') then p.baits.minnow = (p.baits.minnow or 0) + n end
+    -- (a fire bowl: the wood still in it, whole bundles; the fish on its grate back in the cooler. A tent comes down)
+    if rec.id == 'fire' then
+      local wood = math.floor((tonumber(rec.fuel) or 0) / hearth.LOG_S + 0.3)
+      if wood > 0 then p.camp.wood = (tonumber(p.camp.wood) or 0) + wood end
+      local g = type(rec.grill) == 'table' and rec.grill.c
+      if type(g) == 'table' and type(g.id) == 'string' and type(p.cooler) == 'table' then p.cooler[#p.cooler + 1] = g end
+    end
+    rec.up, rec.fuel, rec.lit, rec.since, rec.grill = nil, nil, nil, nil, nil
   end
 end
 
@@ -230,6 +275,10 @@ function M.drop(p, kind, id, n)
     p.rods[id] = nil
     if p.rod == id then p.rod = other end
     return record(p, 'rod', id)
+  elseif kind == 'reel' then
+    if (p.reels[id] or 0) <= 0 then return nil, 'Not in your bag' end
+    p.reels[id] = p.reels[id] > 1 and p.reels[id] - 1 or nil
+    return record(p, 'reel', id)
   elseif kind == 'bait' then
     local all = p.baits[id] or 0
     if id == 'none' or all <= 0 then return nil, 'Nothing to drop' end
@@ -257,6 +306,13 @@ function M.take(p, key)
 end
 
 -- Everything lying about back in the bag (its things in the world are gone: a new session, the level left).
+-- A record gone for good (a log burnt): not back in the bag.
+function M.forget(p, key)
+  for i, rec in ipairs(p.dropped) do
+    if rec.key == key then return table.remove(p.dropped, i) end
+  end
+end
+
 function M.returnDropped(p)
   for _, rec in ipairs(p.dropped) do
     if type(rec) == 'table' then apply(p, rec) end
@@ -429,7 +485,7 @@ function M.sellAll(p, keepGold, kind)
   return total, n
 end
 
--- Buy: kind 'rod' | 'bait' | 'cooler' | 'box' | 'ice', id (a cooler: its level; a box: keepnet, livewell, freezer).
+-- Buy: kind 'rod' | 'reel' | 'bait' | 'cooler' | 'box' | 'ice', id (a cooler: its level; a box: keepnet, livewell, freezer).
 -- toWorld: a rod, a bait pack or a bag of ice is set down in the world (bought on foot: picked up with take) instead
 -- of going in the bag (a box is yours either way: core.lua sets it down). Returns true (and the record of what was set
 -- down), or false and why.
@@ -440,9 +496,17 @@ function M.buy(p, kind, id, toWorld)
     if not r then return false, 'No such rod' end
     if p.rods[id] or lying(p, 'rod', id) then return false, 'Already yours' end
     price, give = r.price, function()
+      p.mounted[id] = nil                              -- (with the reel it's sold with)
       if toWorld then return record(p, 'rod', id) end
       p.rods[id] = true
       p.rod = id
+    end
+  elseif kind == 'reel' then
+    local r = gear.reel(id)
+    if not r or r.price <= 0 then return false, 'Not for sale' end
+    price, give = r.price, function()
+      if toWorld then return record(p, 'reel', id) end
+      p.reels[id] = (p.reels[id] or 0) + 1
     end
   elseif kind == 'bait' then
     local b = gear.bait(id)

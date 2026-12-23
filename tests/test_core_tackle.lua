@@ -168,6 +168,9 @@ function T.e_theRodsAngleAgainstARun()
   core.actionUp()
   h.near(st.fight.drag, 0.35, 1e-9, 'the drag as left on this rod')
   local f = st.fight
+  -- (whatever took it: a perch for this, not a boot)
+  st.fish = { id = 'perch', name = 'Perch', kg = 0.6, len = 0.35, power = 1, value = 6, tier = 'common' }
+  f.fish = st.fish
   f.drag = 0.8
   f.running, f.runSide, f.phaseLeft, f.phaseT = true, -1, 30, 1   -- (a long run to the left, a fish that won't tire)
   f.stamina, f.staminaMax, f.side = 1000, 1000, 0

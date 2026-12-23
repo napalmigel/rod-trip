@@ -1,4 +1,4 @@
--- The tackle tray in your bucket or cooler: small things (bait packs, a lantern, a rod rest) in cells of their own over
+-- The tackle tray in your bucket or cooler: small things (bait packs, a reel, a lantern, a rod rest) in cells of their own over
 -- the fish, so one container that takes 2 x 2 cells in a car (grids.lua) carries what would fill twelve and more. The
 -- tray goes where the container goes, and you reach into it when you reach the container (bag.lua).
 -- The state is the profile's p.tray = { things = { stow.lua's gear things, each with its cells t.slot and its kg } }.
@@ -22,7 +22,7 @@ function M.things(p) return type(p.tray) == 'table' and p.tray.things or {} end
 -- Is it a thing for the tray?
 function M.takes(t)
   local r = t.kind == 'gear' and t.rec
-  if not (r and (r.kind == 'bait' or r.kind == 'camp')) then return false end
+  if not (r and (r.kind == 'bait' or r.kind == 'camp' or r.kind == 'reel')) then return false end
   local w, h = grids.cells(t)
   return w * h <= M.SMALL
 end
@@ -78,7 +78,7 @@ function M.normalize(p)
   local out = { things = {} }
   for _, t in ipairs(type(M.things(p)) == 'table' and M.things(p) or {}) do
     local r = type(t) == 'table' and t.kind == 'gear' and type(t.rec) == 'table' and t.rec
-    if r and ((r.kind == 'bait' and gear.bait(r.id)) or (r.kind == 'camp' and camp.gear(r.id))) and M.takes(t) then
+    if r and ((r.kind == 'bait' and gear.bait(r.id)) or (r.kind == 'reel' and gear.reel(r.id)) or (r.kind == 'camp' and camp.gear(r.id))) and M.takes(t) then
       out.things[#out.things + 1] = t
     end
   end

@@ -42,6 +42,12 @@ M.LIST = {
     event = 'lure' },
   { id = 'rest', pay = 30, title = 'Catch one from a bank stick', text = 'Set the rod in the stick (E), go and sit '
     .. 'down. The bell calls you.', event = 'rest' },
+  { id = 'sit', pay = 15, title = 'Take a seat', text = 'A folding chair by the water (E). They bite sooner '
+    .. 'when you sit still.', event = 'sit' },
+  { id = 'cook', pay = 30, title = 'Cook your catch', text = 'A fire bowl and firewood. Light it, lay a fish on the '
+    .. 'grate, turn it halfway.', event = 'cook' },
+  { id = 'sleep', pay = 30, title = 'Sleep by the water', text = 'Pitch a tent and sleep till dawn or dusk: the best '
+    .. 'hours to fish.', event = 'sleep' },
   { id = 'order', pay = 30, title = "Fill a market's order", text = 'Each market asks for some fish every day and pays '
     .. 'more for them.', event = 'order' },
   { id = 'five_kg', pay = 40, title = 'Land a 5 kg fish', text = 'Loosen the drag when it runs, pull the rod against '

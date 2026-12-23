@@ -4,7 +4,7 @@
 -- it there, and it can fly out.) A car has so much room, by its size.
 -- The state is the profile's p.cars = { [key] = { name, things = { thing... } } }, a car known by its model. A thing:
 -- { kind = <a container's: its contents are the profile's>, or 'fish' (c: the catch), or 'gear' (rec: the dropped
--- record of a rod, a bait pack, ice, camp gear) }. Pure (tests/test_stow.lua); trunk.lua is the game side.
+-- record of a rod, a reel, a bait pack, ice, camp gear) }. Pure (tests/test_stow.lua); trunk.lua is the game side.
 local M = {}
 local gear = require('beamngFishing/gear')
 local camp = require('beamngFishing/camp')
@@ -13,8 +13,8 @@ local freshness = require('beamngFishing/freshness')
 
 -- litres each thing takes up (a cooler: by its level; a fish: by its weight)
 M.COOLER_L = { 14, 35, 85 }
-M.SIZE_L = { keepnet = 25, livewell = 90, freezer = 260, rod = 12, pack = 2, ice = 5, rest = 3, lantern = 8, trap = 18,
-  boat = 110, tyre = 55, boot = 6 }
+M.SIZE_L = { keepnet = 25, livewell = 90, freezer = 260, rod = 12, reel = 2, pack = 2, ice = 5, rest = 3, lantern = 8, trap = 18,
+  boat = 110, tyre = 55, boot = 6, chair = 30, fire = 32, wood = 14, tent = 22 }
 M.FISH_L_PER_KG = 1.6       -- (a fish loose in the boot lies flat: more than its own volume)
 -- a car's room from its box (m3): what a boot is of it; a hatchback about 200 l, a saloon 450 l, a van over 1000 l
 M.ROOM_PER_M3, M.ROOM_LESS = 62, 330
@@ -56,8 +56,8 @@ function M.normalize(p)
           if ok then freshness.normalize(t.c) end
         elseif t.kind == 'gear' then
           local r = t.rec
-          ok = type(r) == 'table' and ((r.kind == 'rod' and gear.rod(r.id)) or (r.kind == 'bait' and gear.bait(r.id))
-            or r.kind == 'ice' or (r.kind == 'camp' and camp.gear(r.id))) and true or false
+          ok = type(r) == 'table' and ((r.kind == 'rod' and gear.rod(r.id)) or (r.kind == 'reel' and gear.reel(r.id))
+            or (r.kind == 'bait' and gear.bait(r.id)) or r.kind == 'ice' or (r.kind == 'camp' and camp.gear(r.id))) and true or false
         end
         if ok then things[#things + 1] = t end
       end
@@ -174,6 +174,7 @@ function M.name(p, thing)
   end
   local r = thing.rec or {}
   if r.kind == 'rod' then return gear.rod(r.id) and gear.rod(r.id).name or 'Rod' end
+  if r.kind == 'reel' then return gear.reel(r.id) and gear.reel(r.id).name or 'Reel' end
   if r.kind == 'bait' then
     return (gear.bait(r.id) and gear.bait(r.id).name or 'Bait') .. (r.count and (' x' .. r.count) or '')
   end
@@ -182,12 +183,17 @@ function M.name(p, thing)
   return g and g.name or 'Something'
 end
 
+-- A rod's icon, with the reel that's on it (nil: the one it comes with).
+function M.rodIcon(id, reel)
+  return 'rod_' .. id .. '_' .. (reel or (gear.rod(id) or gear.RODS[1]).comes)
+end
+
 -- its icon (the HUD's icons).
 function M.icon(t)
   if containers.isBox(t.kind) then return t.kind end
   if t.kind == 'fish' then return 'fish_' .. t.c.id .. (t.c.gold and '_gold' or '') end
   local r = t.rec
-  return r.kind == 'rod' and ('rod_' .. r.id) or r.kind == 'bait' and ('bait_' .. r.id) or r.kind == 'camp' and ('camp_' .. r.id)
+  return r.kind == 'rod' and M.rodIcon(r.id, r.reel) or r.kind == 'reel' and ('reel_' .. r.id) or r.kind == 'bait' and ('bait_' .. r.id) or r.kind == 'camp' and ('camp_' .. r.id)
     or 'ice'
 end
 

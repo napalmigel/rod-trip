@@ -16,6 +16,8 @@ mod's own files, and your changes to them, stay under the GPL.
 
 Not the mod's own:
 - The cooler's model is "Plastic Container" by PierreB3D, Poly Haven (CC0): https://polyhaven.com/a/plastic_container
+- What the inventory's panels and the camp furniture's cloth, bark and rust are made of: photographs from Poly Haven (CC0),
+  https://polyhaven.com/textures, recoloured (tools/assets/ui_textures.py and camp_textures.py name each)
 - The list of waters is made from GeoNames (CC BY 4.0), https://www.geonames.org/, sorted, shortened and joined with
   Natural Earth's ocean (public domain), https://www.naturalearthdata.com/
 

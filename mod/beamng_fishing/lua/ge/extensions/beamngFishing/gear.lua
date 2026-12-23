@@ -1,17 +1,42 @@
--- The tackle shop: rods, baits, coolers, the other containers and ice, what they cost and what they do. Pure data (and
--- three lookups).
+-- The tackle shop: rods, reels, baits, coolers, the other containers and ice, what they cost and what they do. Pure data
+-- (and a few lookups).
 local M = {}
+local fight = require('beamngFishing/fight')
 
--- cast: the longest cast (m); strength: the line's breaking strength (fight.lua's tension is pull / strength); reel:
--- how fast the reel brings line in (m/s); line: what the spool holds (m); id: its models,
+-- A rod always has a reel on it: the one it comes with, or another of yours (profile.mountReel). Any reel goes on any
+-- rod; what they do together is M.setup's.
+-- cast: the longest cast (m); strength: what it holds (fight.lua's tension is pull / strength; fight.holds: in kg of fish);
+-- give: s it forgives at breaking point (a soft one bends with it); comes: the reel it's sold with; id: its models,
 -- art/shapes/beamngFishing/rod_<id>_*.dae.
 M.RODS = {
-  { id = 'starter', name = 'Willow Starter', price = 0, cast = 24, strength = 1.0, reel = 2.2, line = 50,
-    desc = 'A bamboo rod in four pieces and a cheap reel. Fine for roach and perch; a big carp will test it.' },
-  { id = 'carbon', name = 'Carbon Pro', price = 260, cast = 34, strength = 1.45, reel = 2.7, line = 80,
-    desc = 'Telescopic: folds to 68 cm. Light, long-casting, quick to reel: pike and salmon stop being a gamble.' },
-  { id = 'deepsea', name = 'Deep Sea Master', price = 950, cast = 42, strength = 2.1, reel = 2.5, line = 150,
-    desc = 'A heavy one-piece boat rod with a brass reel. Made for catfish, conger and cod.' },
+  { id = 'starter', name = 'Willow Starter', price = 0, cast = 24, strength = 1.0, give = 0.7, comes = 'penny',
+    desc = 'A bamboo rod in four pieces: soft, so it forgives a slip. Fine for roach and perch; a big carp will test it.' },
+  { id = 'carbon', name = 'Carbon Pro', price = 260, cast = 34, strength = 1.45, give = 0.5, comes = 'swift',
+    desc = 'Telescopic: folds to 68 cm. Light, stiff and long-casting: pike and salmon stop being a gamble.' },
+  { id = 'cat', name = 'Cat Stick', price = 480, cast = 28, strength = 1.75, give = 0.8, comes = 'ox',
+    desc = 'Thick fibreglass in three pieces. It bends to the grip before it lets a big carp or a catfish go.' },
+  { id = 'deepsea', name = 'Deep Sea Master', price = 950, cast = 42, strength = 2.1, give = 0.5, comes = 'brass',
+    desc = 'A heavy one-piece boat rod. Made for catfish, conger and cod.' },
+  { id = 'titan', name = 'Titan Stand-Up', price = 2400, cast = 26, strength = 2.6, give = 0.5, comes = 'titan',
+    desc = 'Short, as thick as a thumb, with a gimbal butt. For the one fish everybody talks about.' },
+}
+
+-- kind: 'spin' (a spinning reel: hangs under the rod) or 'drum' (a drum reel: sits on top of it, the rod turned over);
+-- strength: what its gears and drag hold; speed: how fast it brings line in (m/s); line: what the spool holds (m); stick: how
+-- much over its drag a still spool holds (x: fight.DRAG_STICK; near 1: smooth, a lunge doesn't break the line); cast: x of
+-- the rod's; turn: m of line a turn of the handle brings in; tone: how high it purrs; id: its models, reel_<id>_*.dae
+-- (tools/assets/reels.py).
+M.REELS = {
+  { id = 'penny', kind = 'spin', name = 'Penny 2000', price = 0, strength = 1.0, speed = 2.2, line = 50, stick = 1.3, cast = 1.0,
+    turn = 0.70, tone = 1.0, desc = 'Tin and red paint. Little line, and a drag that sticks before it gives.' },
+  { id = 'swift', kind = 'spin', name = 'Swift 3000', price = 120, strength = 1.45, speed = 3.2, line = 90, stick = 1.12, cast = 1.1,
+    turn = 0.92, tone = 1.25, desc = 'High-geared and light: the fastest there is, for lures and for fish that turn back at you.' },
+  { id = 'ox', kind = 'spin', name = 'Ox 8000', price = 240, strength = 1.75, speed = 2.2, line = 220, stick = 1.15, cast = 1.05,
+    turn = 0.95, tone = 0.8, desc = 'A big spinning reel with a power knob and 220 m of line. Slow, and it does not mind.' },
+  { id = 'brass', kind = 'drum', name = "Captain's Brass", price = 420, strength = 2.1, speed = 2.5, line = 300, stick = 1.08, cast = 1.0,
+    turn = 0.75, tone = 0.7, desc = 'A brass drum reel with a star drag, older than you. Sits on top of the rod.' },
+  { id = 'titan', kind = 'drum', name = 'Titan Two-Speed', price = 1300, strength = 2.6, speed = 2.8, line = 500, stick = 1.03, cast = 0.85,
+    turn = 0.85, tone = 0.6, desc = 'Half a kilometre of line and a lever drag as smooth as oil. Two kilos of it.' },
 }
 
 -- pack: how many come in one purchase; rate: how keen the fish are on it (the bite wait is divided by it);
@@ -79,12 +104,29 @@ M.ICE = { name = 'Bag of ice', price = 5, kg = 2.5,
 M.START_MONEY = 40
 M.START_BAITS = { worm = 10 }
 
-local byId = { rod = {}, bait = {}, box = {} }
+local byId = { rod = {}, reel = {}, bait = {}, box = {} }
 for _, r in ipairs(M.RODS) do byId.rod[r.id] = r end
+for _, r in ipairs(M.REELS) do byId.reel[r.id] = r end
 for _, b in ipairs(M.BAITS) do byId.bait[b.id] = b end
 for _, b in ipairs(M.BOXES) do byId.box[b.id] = b end
 
 function M.rod(id) return byId.rod[id] end
+function M.reel(id) return byId.reel[id] end
+
+-- A rod and a reel together, as a fight and a cast have them: { strength, cast, give, speed, line, stick, turn, tone, weak }:
+-- as strong as the weaker of the two (weak: 'rod', 'reel', or nil: a match).
+function M.setup(rod, reel)
+  return { rod = rod, reel = reel, strength = math.min(rod.strength, reel.strength), cast = rod.cast * reel.cast, give = rod.give,
+    speed = reel.speed, line = reel.line, stick = reel.stick, turn = reel.turn, tone = reel.tone,
+    weak = rod.strength < reel.strength and 'rod' or reel.strength < rod.strength and 'reel' or nil }
+end
+
+-- The heaviest fish (kg, a round number) tackle this strong holds: an ordinary fight. Twice that takes patience and line.
+function M.holdsKg(strength)
+  local kg = fight.holds(strength)
+  local step = kg < 5 and 0.5 or kg < 20 and 1 or 5
+  return math.floor(kg / step + 0.5) * step
+end
 function M.bait(id) return byId.bait[id] end
 function M.box(id) return byId.box[id] end
 

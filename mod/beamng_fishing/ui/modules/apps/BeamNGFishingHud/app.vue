@@ -1,12 +1,14 @@
-<!-- The fishing HUD: the hotbar (rods, baits, the cooler) with the money and the keys, above it what the rod is doing:
-the swing's power, the float, the bite, the fight's tension and line, the catch just landed, a goal reached, the
-boat's sounder; and, at the screen's
-centre, the crosshair with the item looked at or carried and what the keys do with it. The game's own look, from its own
+<!-- The fishing HUD: the hotbar (rods, baits, the cooler) with the money and the keys; above it what to do now, the catch
+just landed, a goal reached, the boat's sounder; at its left end the angler's scale: the line's tension on its dial, the
+fish on its hook with the strength it has left; and, at the screen's centre, the crosshair with the item looked at or
+carried and what the keys do with it. The game's own look, from its own
 parts: the crosshair and its card are the vehicle triggers' (VehicleTriggerCrosshair.vue), the catch and the goals its
 toasts (ToastItem.vue), the keys its BngBinding (whatever they're bound to), the colours its --bng-* ones.
 Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
 <template>
   <div class="fh" v-if="s && s.walking && !s.menuOpen">
+    <!-- (asleep in the tent: dark, and light again) -->
+    <Teleport to="body"><Transition name="bf-night"><div v-if="s.asleep" class="bf-night"></div></Transition></Teleport>
     <!-- (the app's box is the bottom strip and clips what is outside it: the crosshair goes over the whole screen) -->
     <Teleport to="body">
       <div class="bf-aim" v-if="aimShown">
@@ -23,41 +25,62 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
           </div>
         </div>
       </div>
-      <!-- the fight's dial, bottom right (like a car's speedometer; Call of the Wild: The Angler and Fishing Planet put
-           their tension dial there): the line's tension on the outer arc and the needle, the fish's stamina on the inner
-           ring, the distance in the middle, the call in the gap at the bottom. The swing and the bite use it too. -->
-      <div class="bf-dial" v-if="dial">
-        <svg viewBox="0 0 200 200" class="dial-svg">
-          <circle cx="100" cy="100" r="97" class="d-plate" />
-          <path :d="arc(84, 0, 1)" class="d-track" />
+      <!-- the angler's scale, hung at the hotbar's left end (small and out of the way, as Fishing Planet's and The Angler's
+           gauges; but a thing from a tackle box): a brass dial with the line's tension, the metres of line out on its
+           counter, a mark where the drag gives; the fish on its hook is the fish on yours: as full as it is strong,
+           wriggling while it fights. The swing and the bite use it too. -->
+      <div class="bf-scale" v-if="dial" :class="dial.tone" :style="{ left: scaleLeft + 'px' }">
+        <svg viewBox="0 0 220 330" class="sc-svg">
+          <defs>
+            <linearGradient id="bfBrass" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f1dca0" /><stop offset=".28" stop-color="#b48c46" /><stop offset=".55" stop-color="#6d4f22" />
+              <stop offset=".78" stop-color="#c9a259" /><stop offset="1" stop-color="#7d5d2b" />
+            </linearGradient>
+            <linearGradient id="bfBrass2" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d9b76c" /><stop offset=".5" stop-color="#5b411b" /><stop offset="1" stop-color="#a98242" /></linearGradient>
+            <radialGradient id="bfFace" cx=".45" cy=".35" r=".8"><stop offset="0" stop-color="#f3ebd4" /><stop offset=".7" stop-color="#dccfae" /><stop offset="1" stop-color="#a8976f" /></radialGradient>
+            <linearGradient id="bfGlass" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55" /><stop offset=".5" stop-color="#fff" stop-opacity=".05" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
+            <linearGradient id="bfRoll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14110c" /><stop offset=".5" stop-color="#3a3428" /><stop offset="1" stop-color="#14110c" /></linearGradient>
+            <clipPath id="bfFish"><path :d="FISH" /></clipPath>
+          </defs>
+          <!-- the ring it hangs by, the body, the face -->
+          <path d="M110 22 V8" class="sc-stem" /><circle cx="110" cy="10" r="9" class="sc-ring" />
+          <circle cx="110" cy="112" r="98" fill="url(#bfBrass)" class="sc-body" />
+          <circle cx="110" cy="112" r="90" fill="url(#bfBrass2)" />
+          <circle cx="110" cy="112" r="85" fill="url(#bfFace)" />
+          <circle v-for="k in 4" :key="'v' + k" :cx="110 + 94 * Math.cos(Math.PI * (k / 2 - 0.25))" :cy="112 + 94 * Math.sin(Math.PI * (k / 2 - 0.25))" r="2.6" class="sc-screw" />
           <template v-if="dial.zones">
-            <path :d="arc(84, 0.7, 0.85)" class="d-zone warn" />
-            <path :d="arc(84, 0.85, 1)" class="d-zone hot" />
+            <path :d="arc(72, 0.7, 0.85)" class="sc-zone warn" /><path :d="arc(72, 0.85, 1)" class="sc-zone hot" />
           </template>
-          <line v-for="t in TICKS" :key="t" v-bind="tick(t)" class="d-tick" :class="{ major: t % 0.25 < 1e-6 }" />
-          <path v-if="dial.value > 0.002" :d="arc(84, 0, dial.value)" class="d-fill" :class="dial.tone" />
-          <!-- the drag: a mark across the tension arc (let go, the spool gives line past it), red when set so tight a
-               lunge can break the line, flashing while line runs off -->
-          <line v-if="dial.drag != null" v-bind="mark(dial.drag)" class="d-drag"
-            :class="{ tight: dial.dragTight, slip: dial.slip }" />
-          <template v-if="dial.inner !== null">
-            <path :d="arc(70, 0, 1)" class="d-track thin" />
-            <path v-if="dial.inner > 0.002" :d="arc(70, 0, dial.inner)" class="d-fill thin stamina" />
-          </template>
-          <g v-if="dial.needle" class="d-needle" :style="{ transform: 'rotate(' + (150 + 240 * dial.value - 270) + 'deg)' }">
-            <line x1="100" y1="38" x2="100" y2="10" />
+          <line v-for="t in TICKS" :key="t.v" v-bind="tick(t)" class="sc-tick" :class="{ major: t.major }" />
+          <text v-for="n in 6" :key="'n' + n" v-bind="numeral((n - 1) / 5)" class="sc-num" :class="{ hot: dial.zones && n === 6 }">{{ (n - 1) * 2 }}</text>
+          <text x="110" y="88" class="sc-cap">{{ dial.cap }}</text>
+          <!-- the metres out, on a line counter's wheels -->
+          <g v-if="dial.count != null">
+            <g v-for="(d, k) in digits" :key="'d' + k">
+              <rect :x="71 + k * 22" y="136" width="20" height="27" rx="2.5" fill="url(#bfRoll)" class="sc-wheel" />
+              <text :x="81 + k * 22" y="156.5" class="sc-digit">{{ d }}</text>
+            </g>
+            <text x="141" y="156" class="sc-unit">m</text>
+          </g>
+          <text v-else-if="dial.big" x="110" y="158" class="sc-big">{{ dial.big }}</text>
+          <!-- where the drag gives: a notch on the rim -->
+          <path v-if="dial.drag != null" :d="notch(dial.drag)" class="sc-drag" :class="{ tight: dial.dragTight, slip: dial.slip }" />
+          <g class="sc-needle" :style="{ transform: 'rotate(' + (150 + 240 * dial.value) + 'deg)' }">
+            <path d="M92 109.2 L176 111.1 L176 112.9 L92 114.8 Z" /><circle cx="94" cy="112" r="6" />
+          </g>
+          <circle cx="110" cy="112" r="9.5" fill="url(#bfBrass)" class="sc-hub" />
+          <path d="M35 82 A80 80 0 0 1 176 68 A130 130 0 0 1 35 82 Z" fill="url(#bfGlass)" />
+          <path v-if="dial.crack" d="M150 60 L139 84 L156 101 L143 124 M139 84 L118 76 M156 101 L181 104 M143 124 L158 141 M139 84 L146 62 L166 74" class="sc-crack" />
+          <!-- the hook, and the fish on it -->
+          <g v-if="dial.fish != null">
+            <path d="M110 210 V228 a9 9 0 1 0 9 9" class="sc-hook" />
+            <g class="sc-fish" :class="{ alive: dial.fish > 0.03, wild: dial.wild }">
+              <path :d="FISH" class="sc-fish-back" />
+              <rect clip-path="url(#bfFish)" x="78" :y="322 - 86 * dial.fish" width="64" :height="86 * dial.fish + 2" class="sc-fish-fill" :class="{ low: dial.fish < 0.25 }" />
+              <path :d="FISH" class="sc-fish-line" /><circle cx="105.5" cy="248" r="2" class="sc-eye" />
+            </g>
           </g>
         </svg>
-        <div class="dial-mid">
-          <div class="dial-big">{{ dial.big }}<small v-if="dial.unit">{{ dial.unit }}</small></div>
-          <div class="dial-small" :class="{ hot: dial.smallHot }">{{ dial.small }}</div>
-        </div>
-        <div class="dial-call" :class="dial.callTone"><BngBinding v-if="dial.mouse" action="beamngFishing_use" />{{ dial.call }}</div>
-        <!-- the rod's angle while the fish runs off to a side: which way to turn the rod (against its run), lit once
-             the rod is there (side strain: Call of the Wild: The Angler shows its rod direction this way) -->
-        <div v-if="dial.turn" class="dial-turn" :class="[dial.turn, { on: dial.lever }]">
-          <svg viewBox="0 0 12 20"><path :d="dial.turn === 'left' ? 'M10 2 L2 10 L10 18' : 'M2 2 L10 10 L2 18'" /></svg>
-        </div>
       </div>
     </Teleport>
 
@@ -67,7 +90,7 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
         <img :src="icon('fish_' + s.catch.id + (s.catch.gold ? '_gold' : ''))" />
         <div class="toast-body">
           <span class="tag">{{ tierName(s.catch) }}</span>
-          <div class="toast-name">{{ s.catch.junk ? 'Just a ' + s.catch.name.toLowerCase() : s.catch.name }}</div>
+          <div class="toast-name">{{ s.catch.junk ? (/^[aeiou]/i.test(s.catch.name) ? 'Just an ' : 'Just a ') + s.catch.name.toLowerCase() : s.catch.name }}</div>
           <div class="toast-sub">
             {{ s.catch.weight }}
             <span v-if="s.catch.new" class="good"> · new species</span>
@@ -76,6 +99,14 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
           </div>
         </div>
         <div class="toast-price">${{ s.catch.value }}</div>
+      </div>
+
+      <!-- a bite, a fight, a swing: what to do, big, with the mouse as it should be (its button lit: hold it) -->
+      <div v-else-if="call" class="call" :class="call.tone">
+        <i class="turn" v-if="dial && dial.turn === 'left'" :class="{ on: dial.lever }"><svg viewBox="0 0 26 20"><path d="M10 2 L2 10 L10 18 M20 2 L12 10 L20 18" /></svg></i>
+        <svg v-if="call.mouse" viewBox="0 0 20 28" class="mouse" :class="call.mouse"><rect x="1.5" y="1.5" width="17" height="25" rx="8.5" /><path d="M10 1.5 V12 H1.5 V10 A8.5 8.5 0 0 1 10 1.5 Z" class="btn" /></svg>
+        <b>{{ call.text }}</b><span v-if="call.sub" class="dim">{{ call.sub }}</span>
+        <i class="turn" v-if="dial && dial.turn === 'right'" :class="{ on: dial.lever }"><svg viewBox="0 0 26 20"><path d="M16 2 L24 10 L16 18 M6 2 L14 10 L6 18" /></svg></i>
       </div>
 
       <!-- the rest: a line of text -->
@@ -109,12 +140,12 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
       <template v-if="s.boat.anchor"><span class="sep" /><span class="amber">Anchor down</span></template>
     </div>
 
-    <div class="bar">
+    <div class="bar" ref="barEl">
       <div class="money">${{ s.money }}</div>
       <div class="slots">
         <div v-for="(it, k) in s.slots" :key="k" class="slot" :class="[slotClass(it), { open: s.carrying && it.empty }]">
           <template v-if="!it.empty">
-            <img v-if="it.id !== 'none'" :src="icon(it.icon || (it.kind === 'rod' ? 'rod_' : 'bait_') + it.id)" />
+            <img v-if="it.id !== 'none'" :src="icon(it.icon || 'bait_' + it.id)" />
             <span v-else class="bare">∅</span>
             <b v-if="it.kind !== 'rod' && it.count >= 0 && !it.durable">{{ it.count }}</b>
           </template>
@@ -124,6 +155,10 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
       <div class="cooler" :class="{ full: s.cooler >= s.capacity }">
         <img :src="icon('cooler')" /><span>{{ s.cooler }}<span class="dim">/{{ s.capacity }} kg</span></span>
       </div>
+      <!-- what the camp does for you: warm by the fire, fed, rested, and the minutes left of it -->
+      <div v-if="comfort.length" class="comfort">
+        <span v-for="c in comfort" :key="c.id" :class="c.id"><svg viewBox="0 0 24 24"><path :d="COMFORT[c.id]" /></svg>{{ c.min }}</span>
+      </div>
     </div>
     <div class="under">
       <template v-if="s.rest">
@@ -131,7 +166,7 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
         <span class="key"><BngBinding action="beamngFishing_grab" />take the rod<template v-if="s.rest.bell === 'ringing'"> - strike!</template></span>
       </template>
       <template v-else>
-        <span v-if="s.phase !== 'off' && !s.hanging" class="dim">{{ s.rodName }} · {{ s.baitName }}</span>
+        <span v-if="s.phase !== 'off' && !s.hanging" class="dim">{{ s.rodName }} · {{ s.reelName }} · {{ s.baitName }}</span>
         <span v-for="(k, i) in lineKeys" :key="i" class="key"><BngBinding :action="k.a" show-unassigned />{{ k.t }}</span>
       </template>
     </div>
@@ -175,11 +210,18 @@ const keys = computed(() => {
 // the actions behind the keys core.lua names (k.act: another one)
 const F = "beamngFishing_"
 const ACTIONS = { LMB: F + "grab", RMB: F + "throw", MW: F + "reach", E: F + "take", R: F + "rotate", F: "toggleWalkingMode" }
+// a flame, a fish on a plate, a moon
+const COMFORT = {
+  warm: "M12 2C13 6 18 8.5 18 14a6 6 0 0 1-12 0c0-2.4 1.1-4 2.3-5.3.2 1.6.9 2.5 1.8 2.9C9.800 8 10.500 4.500 12 2Z",
+  fed: "M3 12c3.200-4.600 9-5.200 13.500-1.300L21 7.500v9l-4.500-3.200C12 17.200 6.200 16.600 3 12Zm4.200-.6a1 1 0 1 0 0-.1Z",
+  rested: "M20 14.500A8.500 8.500 0 1 1 9.500 4 7 7 0 0 0 20 14.500Z",
+}
+const comfort = computed(() => list(s.value && s.value.comfort))
 // the key line under the hotbar
 const lineKeys = computed(() => {
   const v = s.value
   if (!v) return []
-  const menus = [{ a: F + "menu", t: "backpack" }, { a: F + "phone", t: "phone" }]
+  const menus = [...(v.seated ? [{ a: F + "stand", t: "stand up" }] : []), { a: F + "menu", t: "backpack" }, { a: F + "phone", t: "phone" }]
   if (v.phase === "off") {
     return v.boat ? [{ a: F + "toggleRod", t: "rod" }, { a: "parkingbrake_toggle", t: "anchor" }, { a: F + "boatOut", t: "step out" }, ...menus]
       : [{ a: F + "toggleRod", t: "rod" }, ...menus]
@@ -190,8 +232,9 @@ const lineKeys = computed(() => {
     if (v.drag != null) out.push({ a: F + "wheel", t: `drag ${Math.round(v.drag * 100)} %` })
     return out
   }
-  if (v.phase === "ready") return [...out, { a: F + "wheel", t: "bait" }, { a: F + "toggleRod", t: "put away" }]
-  return [...out, { a: F + "cancel", t: "reel in" }]
+  const up = v.seated ? [{ a: F + "stand", t: "stand up" }] : []
+  if (v.phase === "ready") return [...out, { a: F + "wheel", t: "bait" }, { a: F + "toggleRod", t: "put away" }, ...up]
+  return [...out, { a: F + "cancel", t: "reel in" }, ...up]
 })
 
 const statusText = computed(() => {
@@ -232,80 +275,77 @@ const lightText = computed(() => {
   const by = s.value && s.value.light && s.value.light.by
   return by === "lanterns" ? "your lantern" : by || "a light"
 })
-// the dial: a fraction (0 .. 1) along its 240-degree sweep (from the lower left, over the top, to the lower right) as
-// an arc of radius r; and its ticks
-const TICKS = [0, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1]
+// the scale's dial: a fraction (0 .. 1) along its 240-degree sweep (from the lower left, over the top, to the lower right)
+// at radius r round its middle
+const TICKS = Array.from({ length: 41 }, (_, k) => ({ v: k / 40, major: k % 8 === 0, mid: k % 4 === 0 }))
 const polar = (r, t) => {
   const a = ((150 + 240 * t) * Math.PI) / 180
-  return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]
+  return [110 + r * Math.cos(a), 112 + r * Math.sin(a)]
 }
 function arc(r, t0, t1) {
-  const [x0, y0] = polar(r, t0)
-  const [x1, y1] = polar(r, t1)
-  const large = (t1 - t0) * 240 > 180 ? 1 : 0
-  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`
+  const [x0, y0] = polar(r, t0), [x1, y1] = polar(r, t1)
+  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${(t1 - t0) * 240 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`
 }
 function tick(t) {
-  const major = t % 0.25 < 1e-6
-  const [x1, y1] = polar(major ? 92 : 93, t)
-  const [x2, y2] = polar(97, t)
+  const [x1, y1] = polar(78, t.v), [x2, y2] = polar(t.major ? 65 : t.mid ? 69 : 73, t.v)
   return { x1, y1, x2, y2 }
 }
-// (a mark straight across the tension arc at t)
-function mark(t) {
-  const [x1, y1] = polar(76, t)
-  const [x2, y2] = polar(92, t)
-  return { x1, y1, x2, y2 }
+function numeral(t) {
+  const [x, y] = polar(53, t)
+  return { x, y: y + 5.5 }
 }
+function notch(t) {
+  const [x0, y0] = polar(80, t), [x1, y1] = polar(97, t - 0.022), [x2, y2] = polar(97, t + 0.022)
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}Z`
+}
+// a fish hanging by its lip from the hook, its tail down (stamina fills it from the tail up)
+const FISH = "M109 236 C101 241 95 253 95 268 C95 284 101 295 106 303 C101 311 95 317 91 322 C99 321 105 318 110 313 C115 318 121 321 129 322 C125 317 119 311 114 303 C119 295 125 284 125 268 C125 253 118 241 109 236 Z M95 262 C89 265 86 270 85 276 C89 275 93 273 95.5 271 Z M125 262 C131 265 134 270 135 276 C131 275 127 273 124.5 271 Z"
+
 const dial = computed(() => {
   const v = s.value
   if (!v) return null
   if (v.phase === "hooked") {
     const t = Math.min(1, v.tension || 0)
-    const near = v.lineMax && v.dist > v.lineMax * 0.85                 // (the spool nearly empty)
-    // (a run off to one side: the rod turned the other way; runSide -1 left, 1 right)
-    const turn = !v.junk && v.runSide ? (v.runSide > 0 ? "left" : "right") : null
     return {
-      value: t, needle: true, zones: true, tone: t > 0.85 ? "hot" : t > 0.7 ? "warn" : "",
-      inner: v.junk ? null : Math.max(0, v.stamina || 0),
-      big: Math.round(v.dist || 0), unit: " m", small: `of ${v.lineMax} m` + (v.junk ? " · heavy" : ` · ${staminaText.value.toLowerCase()}`),
-      smallHot: near, call: callText.value, callTone: callClass.value,
+      value: t, zones: true, cap: "LINE", tone: t > 0.85 ? "hot" : t > 0.7 ? "warn" : "", crack: t > 0.93,
+      count: Math.round(v.dist || 0), fish: v.junk ? null : Math.max(0, Math.min(1, v.stamina || 0)), wild: !!v.running,
       drag: v.drag != null ? Math.min(1, v.drag) : null, dragTight: !!v.dragTight, slip: !!v.dragSlip,
-      turn, lever: !!v.against && (v.angle || 0) >= 0.8,
+      // (a run off to one side: the rod turned the other way; runSide -1 left, 1 right)
+      turn: !v.junk && v.runSide ? (v.runSide > 0 ? "left" : "right") : null, lever: !!v.against && (v.angle || 0) >= 0.8,
     }
   }
-  if (v.phase === "charging") {
-    return { value: v.power || 0, needle: true, zones: false, tone: "amber", inner: null,
-      big: Math.round((v.power || 0) * 100), unit: "%", small: "let go to cast", call: "Power", callTone: "" }
-  }
-  if (v.phase === "bite") {
-    return { value: v.window || 0, needle: false, zones: false, tone: "amber", inner: null,
-      big: "Bite", unit: "", small: v.rest ? "look at the rod" : "", call: "Strike", callTone: "run", mouse: true }
-  }
+  if (v.phase === "charging") return { value: v.power || 0, cap: "CAST", tone: "", big: Math.round((v.power || 0) * 100) + " %" }
+  if (v.phase === "bite") return { value: v.window || 0, cap: "BITE", tone: "warn", big: "" }
   return null
 })
+const digits = computed(() => String(dial.value && dial.value.count != null ? dial.value.count : 0).padStart(3, "0").slice(-3))
 
-const callText = computed(() => {
+// what to do now: { text, sub, tone, mouse: 'hold' | 'let' | 'click' }
+const call = computed(() => {
   const v = s.value
-  if (!v) return ""
-  if (v.tension > 0.85) return "Ease off"
-  if (v.running) return "Let it run"
-  return v.reeling ? "Reeling" : "Reel in"
-})
-const callClass = computed(() => {
-  const v = s.value
-  if (!v) return ""
-  if (v.tension > 0.85) return "hot"
-  return v.running ? "run" : ""
-})
-const staminaText = computed(() => {
-  const x = s.value ? s.value.stamina : 1
-  if (x > 0.66) return "Full of fight"
-  if (x > 0.25) return "Tiring"
-  return "Worn out"
+  if (!v) return null
+  if (v.phase === "bite") return { text: "Strike!", sub: v.rest ? "look at the rod" : "", tone: "run", mouse: "click" }
+  if (v.phase === "charging") return { text: "Swing", sub: "let go to cast", tone: "", mouse: "hold" }
+  if (v.phase !== "hooked") return null
+  if (v.tension > 0.85) return { text: "Ease off!", sub: v.reeling ? "let go of the reel" : "it's near breaking", tone: "hot", mouse: "let" }
+  if (v.running) return { text: "Let it run", sub: v.runSide ? (v.runSide > 0 ? "rod to the left" : "rod to the right") : "", tone: "run", mouse: "let" }
+  if (v.junk) return { text: "Wind it in", sub: "a dead weight", tone: "", mouse: "hold" }
+  const x = v.stamina || 0
+  return { text: x > 0.03 ? "Reel" : "Bring it in", sub: v.heavy && x > 0.03 ? "too strong for this tackle: take your time" : x > 0.66 ? "full of fight" : x > 0.25 ? "tiring" : x > 0.03 ? "nearly beaten" : "it's beaten", tone: "go", mouse: "hold" }
 })
 
-function onHud(data) { s.value = data }
+// the scale hangs at the hotbar's left end, wherever that is
+const barEl = ref(null)
+const scaleLeft = ref(0)
+function placeScale() {
+  const r = barEl.value && barEl.value.getBoundingClientRect()
+  if (r && r.width) scaleLeft.value = Math.round(r.left)
+}
+
+function onHud(data) {
+  s.value = data
+  if (data && data.phase !== "off") placeScale()
+}
 onMounted(() => {
   events.on("BeamNGFishingHud", onHud)
   lua("beamngFishing_core.hudMounted(true)")
@@ -334,6 +374,10 @@ $head: Overpass, var(--fnt-defs);
 .dim { color: $muted; }
 .stage { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.5rem; padding-bottom: 0.6rem; }
 
+.bf-night { position: fixed; inset: 0; background: #000; z-index: 5; pointer-events: none; }
+.bf-night-enter-active { transition: opacity 1.1s ease-in; } .bf-night-leave-active { transition: opacity 2.2s ease-out; }
+.bf-night-enter-from, .bf-night-leave-to { opacity: 0; }
+
 /* the crosshair and its card, as the vehicle triggers' (teleported to the page: over the whole screen) */
 .bf-aim { position: fixed; inset: 0; pointer-events: none; z-index: 1; font-family: var(--fnt-defs); color: $text; }
 .dot {
@@ -357,40 +401,44 @@ $head: Overpass, var(--fnt-defs);
   &.g-stale { background: $accent; } &.g-spoiled { background: $red; color: #fff; }
 }
 
-/* the fight's dial, bottom right (teleported: over the whole screen) */
-.bf-dial {
-  position: fixed; right: 2.5rem; bottom: 2.5rem; width: 15rem; height: 15rem; pointer-events: none; z-index: 1;
-  font-family: var(--fnt-defs); color: $text; animation: fade 0.15s ease-out;
+/* the angler's scale at the hotbar's left end (teleported: over the whole screen; left: the bar's edge, set in px) */
+.bf-scale {
+  position: fixed; bottom: 0.5rem; width: 12.5rem; margin-left: -13rem; pointer-events: none; z-index: 1; animation: fade 0.15s ease-out;
+  &.hot { animation: buzz 0.09s linear infinite; }
 }
-.dial-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.d-plate { fill: $panel; }
-.d-track { fill: none; stroke: rgba(var(--bng-off-white-rgb), 0.14); stroke-width: 10;
-  &.thin { stroke-width: 4; } }
-.d-zone { fill: none; stroke-width: 10; &.warn { stroke: rgba(var(--bng-orange-b400-rgb), 0.35); } &.hot { stroke: rgba(var(--bng-add-red-500-rgb), 0.55); } }
-.d-tick { stroke: rgba(var(--bng-off-white-rgb), 0.35); stroke-width: 1.2; &.major { stroke: rgba(var(--bng-off-white-rgb), 0.7); stroke-width: 2; } }
-.d-fill { fill: none; stroke: $text; stroke-width: 10;
-  &.warn, &.amber { stroke: $accent; } &.hot { stroke: $red; }
-  &.thin { stroke-width: 4; } &.stamina { stroke: var(--bng-add-blue-400); } }
-.d-needle { transform-origin: 100px 100px; transition: transform 0.08s linear;
-  line { stroke: #fff; stroke-width: 3.5; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8)); } }
-.dial-mid { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-10%); text-align: center; }
-.dial-big { font: 800 italic 2.6rem/1 $head; color: #fff;
-  small { font-size: 1rem; color: $muted; margin-left: 1px; } }
-.dial-small { font-size: 0.8rem; color: $muted; margin-top: 0.2rem; &.hot { color: $red; } }
-.dial-call {
-  position: absolute; left: 50%; bottom: 0.9rem; transform: translateX(-50%); white-space: nowrap; display: flex; gap: 0.35rem;
-  align-items: center; font: 800 italic 1.15rem/1 $head; color: #fff;
-  &.run { color: $accent; } &.hot { color: $red; }
-}
-.d-drag { stroke: $accent; stroke-width: 3; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
-  &.tight { stroke: $red; } &.slip { animation: blink 0.25s steps(2) infinite; } }
-/* the way to turn the rod: a chevron off the dial's side, dim until the rod is there */
-.dial-turn { position: absolute; top: 50%; width: 1.4rem; height: 2.25rem; margin-top: -1.1rem;
-  &.left { left: -1.9rem; } &.right { right: -1.9rem; }
-  svg { width: 100%; height: 100%; overflow: visible; }
-  path { fill: none; stroke: rgba(var(--bng-off-white-rgb), 0.75); stroke-width: 3; stroke-linecap: square;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); animation: blink 0.8s ease-in-out infinite alternate; }
-  &.on path { stroke: $accent; animation: none; } }
+.sc-svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0.35rem 0.5rem rgba(0, 0, 0, 0.6)); }
+.sc-stem { stroke: #8a6a34; stroke-width: 7; }
+.sc-ring { fill: none; stroke: #b48c46; stroke-width: 4.5; }
+.sc-screw { fill: #4a3617; }
+.sc-tick { stroke: #2b251a; stroke-width: 1.1; &.major { stroke-width: 2.6; } }
+.sc-zone { fill: none; stroke-width: 9; &.warn { stroke: rgba(208, 128, 24, 0.75); } &.hot { stroke: rgba(178, 34, 24, 0.9); } }
+.sc-num { font: 800 16px/1 $head; fill: #2b251a; text-anchor: middle; &.hot { fill: #a3231a; } }
+.sc-cap { font: 700 9.5px/1 var(--fnt-defs); letter-spacing: 1.6px; fill: #7b6c4c; text-anchor: middle; }
+.sc-wheel { stroke: #6d4f22; stroke-width: 1.2; }
+.sc-digit { font: 700 19px/1 "Consolas", monospace; fill: #f6efdc; text-anchor: middle; }
+.sc-unit { font: 700 13px/1 var(--fnt-defs); fill: #4a4130; }
+.sc-big { font: 800 italic 21px/1 $head; fill: #2b251a; text-anchor: middle; }
+.sc-drag { fill: #2f6fae; stroke: #0d1a26; stroke-width: 1; &.tight { fill: #b22218; } &.slip { animation: blink 0.2s steps(2) infinite; } }
+.sc-needle { transform-origin: 110px 112px; transition: transform 0.09s linear; path, circle { fill: #a3231a; filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.45)); } }
+.sc-hub { stroke: #4a3617; stroke-width: 1; }
+.sc-crack { fill: none; stroke: rgba(255, 255, 255, 0.9); stroke-width: 1.5; filter: drop-shadow(0 1px 0 rgba(60, 50, 30, 0.7)); }
+.sc-hook { fill: none; stroke: #c9ccd0; stroke-width: 3.4; stroke-linecap: round; }
+.sc-fish { transform-origin: 109px 236px; animation: sway 2.6s ease-in-out infinite;
+  &.alive { animation: wriggle 0.55s ease-in-out infinite; } &.wild { animation: thrash 0.2s linear infinite; } }
+.sc-fish-back { fill: rgba(24, 28, 32, 0.78); }
+.sc-fish-fill { fill: #4fa3d8; transition: y 0.2s linear, height 0.2s linear; &.low { fill: #8b98a0; } }
+.sc-fish-line { fill: none; stroke: #eef2f4; stroke-width: 2.2; stroke-linejoin: round; }
+.sc-eye { fill: #fff; }
+
+/* what to do now */
+.call { @extend %plate; display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 1.1rem 0.35rem 0.8rem;
+  b { font: 800 italic 1.7rem/1.1 $head; color: #fff; } .dim { font-size: 0.95rem; }
+  &.go b { color: $green; } &.run b { color: $accent; } &.hot { box-shadow: inset 0 0 0 0.12rem $red; b { color: #ff7a6a; } animation: buzz 0.09s linear infinite; } }
+.mouse { width: 1.25rem; height: 1.75rem; overflow: visible; rect { fill: rgba(0, 0, 0, 0.35); stroke: $text; stroke-width: 1.8; }
+  .btn { fill: transparent; stroke: $text; stroke-width: 1.4; }
+  &.hold .btn { fill: $accent; } &.click .btn { fill: $accent; animation: blink 0.18s steps(2) infinite; } }
+.turn { width: 1.5rem; height: 1.15rem; svg { width: 100%; height: 100%; overflow: visible; }
+  path { fill: none; stroke: $text; stroke-width: 3; animation: blink 0.5s ease-in-out infinite alternate; } &.on path { stroke: $accent; animation: none; } }
 
 .status { @extend %plate; padding: 0.35rem 0.9rem; &.warn { color: $accent; } }
 .helm { @extend %plate; display: flex; align-items: center; font-size: 0.95rem; padding: 0.3rem 0.9rem; margin-bottom: 0.4rem;
@@ -440,10 +488,17 @@ $head: Overpass, var(--fnt-defs);
   img { width: 1.8rem; height: 1.8rem; }
   &.full { color: $red; }
 }
+.comfort { display: flex; gap: 0.55rem; padding-left: 0.7rem; border-left: 1px solid rgba(var(--bng-off-white-rgb), 0.18); font-size: 0.9rem; font-weight: 600;
+  span { display: inline-flex; align-items: center; gap: 0.2rem; } svg { width: 1.15rem; height: 1.15rem; fill: $text; }
+  .warm svg { fill: $accent; } .fed svg { fill: $green; } .rested svg { fill: var(--bng-add-blue-400); } }
 .under { font-size: 0.9rem; margin-top: 0.3rem; display: flex; align-items: center; gap: 1rem; padding: 0.2rem 0.9rem;
   background: $panel; border-radius: var(--bng-corners-2); }
 .key { display: inline-flex; align-items: center; gap: 0.35rem; }
 
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes blink { from { opacity: 1; } to { opacity: 0.35; } }
+@keyframes buzz { 0% { transform: translate(0.08rem, -0.06rem); } 33% { transform: translate(-0.09rem, 0.05rem); } 66% { transform: translate(0.05rem, 0.09rem); } 100% { transform: translate(-0.06rem, -0.08rem); } }
+@keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes wriggle { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+@keyframes thrash { 0%, 100% { transform: rotate(-24deg) scaleX(0.92); } 50% { transform: rotate(24deg); } }
 </style>

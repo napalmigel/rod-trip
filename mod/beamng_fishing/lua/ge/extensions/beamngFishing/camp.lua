@@ -15,9 +15,18 @@ M.GEAR = {
     desc = 'Throw it in on its cord and small fish swim in. Pull it out and take them for live bait.' },
   { id = 'boat', name = 'Inflatable boat', price = 420, mass = 28,
     desc = 'A 3.2 m dinghy and its outboard in a bag. Carry it to the water, inflate it, and the whole lake is yours.' },
+  { id = 'chair', name = 'Folding chair', price = 35, mass = 2.6,
+    desc = 'Set it down by the water and sit. Someone sitting still scares fewer fish: they bite sooner.' },
+  { id = 'fire', name = 'Fire bowl', price = 60, mass = 7.0,
+    desc = 'A steel bowl with a grate. Put firewood in, light it, and lay a fish on. Warm fingers feel a bite sooner.' },
+  { id = 'wood', name = 'Firewood', price = 6, mass = 3.0,
+    desc = 'A bundle of split logs: seven minutes of fire. It burns faster in the rain.' },
+  { id = 'tent', name = 'Ridge tent', price = 140, mass = 4.5,
+    desc = 'Canvas, two poles and a sleeping bag. Pitch it, sleep till dawn or dusk. Rested, you tire a fish out sooner.' },
 }
 local byId = {}
 for _, g in ipairs(M.GEAR) do byId[g.id] = g end
+byId.tentup = { id = 'tentup', name = 'Tent', price = 0, mass = 4.6 }   -- (the tent pitched: not for sale, packed it's the tent)
 function M.gear(id) return byId[id] end
 
 -- the rod in its rest

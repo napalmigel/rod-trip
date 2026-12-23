@@ -8,11 +8,11 @@ local h = require('helpers')
 local T = {}
 
 function T.gearListed()
-  for _, id in ipairs({ 'rest', 'lantern', 'trap' }) do
+  for _, id in ipairs({ 'rest', 'lantern', 'trap', 'chair', 'fire', 'wood', 'tent' }) do
     local g = camp.gear(id)
     assert(g and g.price > 0 and g.name and g.desc, id .. ' is for sale')
   end
-  h.eq(camp.gear('tent'), nil, 'nothing else')
+  h.eq(camp.gear('sauna'), nil, 'nothing else')
 end
 
 function T.buyIntoTheBagOrAtYourFeet()
@@ -66,11 +66,11 @@ function T.levelEndBringsItBackWithItsMinnows()
   h.eq(camp.count(p, 'lantern'), 1, 'the lantern back')
   h.eq(p.baits.minnow, 4, 'its minnows with it')
   -- (an old save: a damaged camp table)
-  local q = profile.normalize({ money = 5, camp = { rest = 'x', lantern = -2, tent = 3 } })
+  local q = profile.normalize({ money = 5, camp = { rest = 'x', lantern = -2, sauna = 3 } })
   camp.normalize(q)
   h.eq(q.camp.rest, 0, 'junk is none')
   h.eq(q.camp.lantern, 0, 'never below none')
-  h.eq(q.camp.tent, nil, 'unknown gear dropped')
+  h.eq(q.camp.sauna, nil, 'unknown gear dropped')
 end
 
 function T.minnowIsABaitForPredators()

@@ -17,6 +17,9 @@
 --                      ground and a hit still knocks it about (the game side lays it over then: release)
 --   flop(strength, dx, dy) a fish on land: hops now and then, beating its tail, the hops leaning toward (dx, dy) (the
 --                       water); strength 0..1 (it tires), 0: lies still
+--   floor(z, gx, gy, x, y) the ground's top under it: z at x, y (world), rising gx, gy a metre: nothing sinks deeper than
+--                       that. The game's snow and sand are soft (a thing went 15 cm into fresh snow, a fish out of sight).
+--                       No arguments: none
 --   setMass(kg)         a container's weight with what's in it: every node and beam scaled from the part's own (as
 --                       career mode's cargo containers do), so it's heavier in the hands and in a car
 -- A fish is a soft body (build_props.py: four cross-sections along its spine, fs<0..3><t b l r>, head to tail): its
@@ -43,6 +46,10 @@ M.BEAT_ACC = 140         -- m/s^2: a full-strength tail beat on the tail's nodes
 M.BEAT_HZ = 5            -- tail beats a second while thrashing
 M.STAND_K = 120          -- 1/s^2: the spring standing camp gear up (and keeping it so)
 M.STAND_C = 6            -- 1/s: its sliding damped (a stick in the soil stays put)
+M.FLOOR_K = 900          -- 1/s^2: how firm the ground's top is (a centimetre in: its weight is carried)
+M.FLOOR_C = 36           -- 1/s: a fall onto it damped ...
+M.FLOOR_GRIP = 7         -- 1/s: ... and a slide over it
+M.FLOOR_SINK = -0.012    -- m it may stand in it (it settles about 2 cm deeper than that)
 
 local nodes, masses, rest, section, totalMass = {}, {}, {}, {}, 0
 local baseMasses, baseTotal = {}, 0                -- (the part's own node masses: setMass scales from them)
@@ -54,6 +61,7 @@ local mode, target, axisA, axisB, wriggle = 'free', nil, nil, nil, 0
 local energy, burst, burstLeft, beatPhase = 0, false, 0.3, 0
 local flopStrength, flopDir, flopTimer = 0, nil, 0.5
 local throwVel = nil
+local ground = nil         -- floor's: { z, gx, gy, x, y }
 local airborne = 0         -- s left of a hop or a throw (no grip meanwhile)
 
 local function centreOf(list)
@@ -164,6 +172,24 @@ end
 local function release(vx, vy, vz)
   mode, target, axisA, axisB = 'free', nil, nil, nil
   if vx and (vx ~= 0 or vy ~= 0 or vz ~= 0) then throwVel = vec3(vx, vy, vz) end
+end
+
+local function floor(z, gx, gy, x, y)
+  ground = z and { z = z - M.FLOOR_SINK, gx = gx or 0, gy = gy or 0, x = x or 0, y = y or 0 } or nil
+end
+
+-- (each node under the ground's top pushed back up to it, and gripped)
+local function updateFloor(dt)
+  local o = obj:getPosition()
+  for i, cid in ipairs(nodes) do
+    local p = obj:getNodePosition(cid)
+    local under = ground.z + ground.gx * (p.x + o.x - ground.x) + ground.gy * (p.y + o.y - ground.y) - (p.z + o.z)
+    if under > 0 and under < 0.6 then
+      local v = obj:getNodeVelocityVector(cid)
+      local up = math.max(0, math.min(160, M.FLOOR_K * under - M.FLOOR_C * v.z))
+      obj:applyForceVectorTime(cid, vec3(-v.x * M.FLOOR_GRIP, -v.y * M.FLOOR_GRIP, up) * masses[i], dt)
+    end
+  end
 end
 
 local function flop(strength, dx, dy)
@@ -344,6 +370,7 @@ local function updateGFX(dt)
     kick(throwVel, dt)
     throwVel, airborne = nil, 2.0
   end
+  if ground and (mode == 'free' or mode == 'stand') then updateFloor(dt) end
   if mode == 'hold' and target then return updateHold(dt) end
   if mode == 'tether' and target then
     updateTether(dt)
@@ -363,6 +390,7 @@ M.hang = hang
 M.tether = tether
 M.release = release
 M.stand = stand
+M.floor = floor
 M.flop = flop
 M.setMass = setMass
 

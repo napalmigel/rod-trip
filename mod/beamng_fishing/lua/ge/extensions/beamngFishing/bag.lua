@@ -1,9 +1,10 @@
 -- The inventory: your backpack beside what you stand at, as S.T.A.L.K.E.R., Tarkov or DayZ have it (I, or E on a
--- cooler or a stall; the screen is TackleBox.vue). It is made of what is really there: the backpack (rods, baits, camp
+-- cooler or a stall; the screen is TackleBox.vue). It is made of what is really there: the backpack (rods, reels, baits, camp
 -- gear, ice, and pockets.lua's fish and containers), the containers and cars within reach, what lies on the ground
 -- round you, and at a market the trader. Everything goes from one to another by one function, move(from, id, to), and
 -- what can't go stays where it was. A place is a string: 'bag', 'box:<a container's kind>', 'car:<its key>' (or cells of
--- them, grids.lua's: 'car:<its key>#<compartment>.<column>.<row>', 'box:cooler#tray.<column>.<row>'), 'ground', 'shop'. core.lua gives what it knows in setup's cx and calls gather, view, move and hold.
+-- them, grids.lua's: 'car:<its key>#<compartment>.<column>.<row>', 'box:cooler#tray.<column>.<row>'), 'ground', 'shop', or
+-- 'reel': onto the rod you use. core.lua gives what it knows in setup's cx and calls gather, view, move and hold.
 local M = {}
 local gear = require('beamngFishing/gear')
 local camp = require('beamngFishing/camp')
@@ -14,7 +15,6 @@ local stow = require('beamngFishing/stow')
 local grids = require('beamngFishing/grids')
 local tray = require('beamngFishing/tray')
 local freshness = require('beamngFishing/freshness')
-local fight = require('beamngFishing/fight')
 local items = require('beamngFishing/items')
 local outing = require('beamngFishing/outing')
 local trunk = require('beamngFishing/trunk')
@@ -33,14 +33,18 @@ local function kgOf(p, t)
     if t.kind == 'fish' and t.c.junk then return items.MASS['junk_' .. t.c.id] or 1 end
     return pockets.mass(p, t)
   end
-  local r = t.rec
-  return items.MASS[r.kind == 'camp' and r.id or r.kind == 'ice' and 'ice' or (r.kind == 'rod' and 'rod_' or 'pack_') .. r.id] or 0.2
+  return items.gearMass(t.rec)
 end
 
 -- The tackle you have on you: { { kind, id, n } ... } (n: how many; -1: one of a kind).
 local function tackle(p)
   local out = {}
-  for _, r in ipairs(gear.RODS) do if p.rods[r.id] then out[#out + 1] = { kind = 'rod', id = r.id, n = -1 } end end
+  for _, r in ipairs(gear.RODS) do
+    if p.rods[r.id] then out[#out + 1] = { kind = 'rod', id = r.id, n = -1, reel = profile.reelOn(p, r.id) } end
+  end
+  for _, r in ipairs(gear.REELS) do
+    if (p.reels[r.id] or 0) > 0 then out[#out + 1] = { kind = 'reel', id = r.id, n = p.reels[r.id] } end
+  end
   for _, b in ipairs(gear.BAITS) do
     local n = b.id ~= 'none' and tonumber(p.baits[b.id]) or 0
     if n > 0 then out[#out + 1] = { kind = 'bait', id = b.id, n = n } end
@@ -57,7 +61,7 @@ end
 function M.gearKg(p)
   local kg = 0
   for _, g in ipairs(tackle(p)) do
-    kg = kg + kgOf(p, { kind = 'gear', rec = g }) * ((g.kind == 'camp' or g.kind == 'ice') and g.n or 1)
+    kg = kg + kgOf(p, { kind = 'gear', rec = g }) * ((g.kind == 'camp' or g.kind == 'ice' or g.kind == 'reel') and g.n or 1)
   end
   return kg
 end
@@ -301,11 +305,27 @@ local function sell(from, id)
   return false, cx.shop() and 'Bring it to the stall' or 'Sell at a market'
 end
 
+-- A reel onto the rod you use, from wherever it is; the one that was on it into the backpack: true, or false and why.
+local function fit(from, id)
+  local p = cx.P()
+  local t = from ~= 'bag' and peek(from, id)
+  local reel = from == 'bag' and tostring(id):match('^reel:(.+)$') or t and t.kind == 'gear' and t.rec.kind == 'reel' and t.rec.id
+  if not reel then return false, 'Only a reel goes there' end
+  if cx.lineOut() or cx.st().rest then return false, 'Reel in first' end
+  if profile.reelOn(p) == reel then return false, 'It has one like it already' end
+  if from ~= 'bag' then
+    local ok, why = M.move(from, id, 'bag')
+    if not ok then return false, why end
+  end
+  return profile.mountReel(p, reel)
+end
+
 -- A thing (id, at the place from) moved to another place; n: how many of a pack of bait (nil: all), of the same camp
 -- gear or bags of ice (nil: one). True, or false and why.
 function M.move(from, id, to, n)
   if from == to then return true end
   if to == 'shop' then return sell(from, id) end
+  if to == 'reel' then return fit(from, id) end
   local where, key = tostring(to):match('^(%a+):(.+)$')
   local want
   key, want = cellsOf(key)
@@ -359,14 +379,29 @@ end
 
 local function r1(x) return math.floor((tonumber(x) or 0) * 10 + 0.5) / 10 end
 
+-- (a fish's weight that tackle holds, in words)
+local function upTo(strength) return (cx.weightText(gear.holdsKg(strength)):gsub('%.0+ ', ' ')) end
+-- (how a drag gives: of itself, or with a jerk that can cost you the line)
+local function dragWord(stick) return stick <= 1.05 and 'like oil' or stick <= 1.12 and 'smooth' or stick <= 1.2 and 'fair' or 'sticks' end
+
 local function facts(p, t)
   local out = {}
   local function add(k, v) out[#out + 1] = { k = k, v = v } end
   local r = t.rec
   if r and r.kind == 'rod' then
     local g = gear.rod(r.id)
-    add('Cast', g.cast .. ' m') add('Line', g.strength .. 'x') add('Reel', g.reel .. ' m/s') add('Spool', g.line .. ' m')
-    add('Drag', math.floor((profile.dragOf(p, r.id) or fight.DRAG) * 100 + 0.5) .. ' %')
+    local s = gear.setup(g, gear.reel(items.reelOf(r)))
+    add('Holds fish up to', upTo(g.strength)) add('Casts', math.floor(s.cast + 0.5) .. ' m')
+    add('Bends', g.give >= 0.7 and 'softly: forgives' or 'little: stiff')
+    add('Reel on it', s.reel.name)
+    if s.weak then add(s.weak == 'reel' and 'With that reel' or 'The reel alone', upTo(s.weak == 'reel' and s.strength or s.reel.strength)) end
+  elseif r and r.kind == 'reel' then
+    local g, rod = gear.reel(r.id), gear.rod(p.rod)
+    add('Holds fish up to', upTo(g.strength)) add('Line on it', g.line .. ' m') add('Winds in', g.speed .. ' m/s')
+    add('Drag', dragWord(g.stick))
+    if g.cast ~= 1 then add('Casts', string.format('%+d %%', math.floor((g.cast - 1) * 100 + 0.5))) end
+    add('Sits', g.kind == 'drum' and 'on top of the rod' or 'under the rod')
+    if not r.mounted and p.rods[rod.id] and rod.strength < g.strength then add('On your ' .. rod.name, upTo(rod.strength)) end
   elseif containers.isBox(t.kind) then
     local spec, n = profile.boxSpec(p, t.kind), #profile.contents(p, t.kind)
     add('Load', cx.loadText(profile.boxLoad(p, t.kind), spec.cap))
@@ -386,7 +421,7 @@ local function descOf(t)
     local b = t.kind == 'cooler' and gear.ICE and 'Keeps your catch fresh with a bag of ice in it.' or gear.box(t.kind) and gear.box(t.kind).desc
     return b
   end
-  local g = r.kind == 'rod' and gear.rod(r.id) or r.kind == 'bait' and gear.bait(r.id) or r.kind == 'camp' and camp.gear(r.id)
+  local g = r.kind == 'rod' and gear.rod(r.id) or r.kind == 'reel' and gear.reel(r.id) or r.kind == 'bait' and gear.bait(r.id) or r.kind == 'camp' and camp.gear(r.id)
     or gear.ICE
   return g and g.desc
 end
@@ -432,6 +467,9 @@ local function goods(p)
       add('rod', r.id, { kind = 'gear', rec = { kind = 'rod', id = r.id } }, r.price)
     end
   end
+  for _, r in ipairs(gear.REELS) do
+    if r.price > 0 then add('reel', r.id, { kind = 'gear', rec = { kind = 'reel', id = r.id } }, r.price) end
+  end
   for _, g in ipairs(camp.GEAR) do add('camp', g.id, { kind = 'gear', rec = { kind = 'camp', id = g.id } }, g.price) end
   for _, c in ipairs(gear.COOLERS) do
     if c.level == p.coolerLevel + 1 then
@@ -474,11 +512,13 @@ function M.view()
   out.weight = cx.loadText(out.kg, out.cap)
   for _, g in ipairs(tackle(p)) do
     local more = { refKind = g.kind, ref = g.id, slot = profile.slotOf(p, g.kind, g.id) }
-    if g.kind == 'camp' or g.kind == 'ice' then more.count = g.n > 1 and g.n or -1 end
+    if g.kind == 'camp' or g.kind == 'ice' or g.kind == 'reel' then more.count = g.n > 1 and g.n or -1 end
     local e = entry(p, 'bag', g.kind .. ':' .. g.id, { kind = 'gear', rec = g }, quotes, more)
     if g.kind == 'rod' and g.id == p.rod then
       e.inHand = st.phase ~= 'off'
       out.hand = e
+      out.reel = entry(p, 'rod', 'reel', { kind = 'gear', rec = { kind = 'reel', id = g.reel, mounted = true } }, quotes)
+      out.holds = upTo(profile.setup(p).strength)       -- (the two together)
     elseif g.kind == 'bait' and g.id == p.bait then out.hook = e
     else out.pack[#out.pack + 1] = e end
   end

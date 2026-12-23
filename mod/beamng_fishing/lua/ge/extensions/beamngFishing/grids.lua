@@ -15,6 +15,7 @@ M.TALL = 8                  -- rows: a place higher than this on the screen is d
 
 -- the cells each thing takes (wide, high), in a car as in the backpack
 M.CELLS = { rod = { 3, 2 }, worm = { 1, 2 }, spinner = { 1, 2 }, sinker = { 1, 2 }, ice = { 2, 1 }, rest = { 1, 2 }, lantern = { 1, 2 }, trap = { 2, 2 },
+  chair = { 2, 3 }, fire = { 2, 2 }, wood = { 2, 1 }, tent = { 3, 1 },
   boat = { 3, 2 }, cooler = { 2, 2 }, keepnet = { 2, 1 }, livewell = { 2, 2 }, freezer = { 3, 3 }, boot = { 1, 1 },
   tyre = { 2, 2 } }
 M.FISH_CELLS = { { 1.5, 2, 1 }, { 6, 3, 2 }, { math.huge, 4, 2 } }    -- (a fish: up to so many kg, wide, high)

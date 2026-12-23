@@ -15,18 +15,43 @@ Everything the mod does, in detail. The short version and the controls are in th
   shallows, at the end of your line or after 35 m.
 - **Night.** Light on the water (a car's headlights, high beams reaching farther, or a lantern) draws the night fish and
   brings bites sooner.
-- **The fight.** Fish alternate runs and rests and get tired. Big fish need a strong line and a long spool. Set the
+- **The fight.** Fish alternate runs and rests and get tired. What your rod and reel hold is written on them: up to that
+  weight it's an ordinary fight. A fish twice as heavy takes two to five times as long, and one much heavier than that
+  hardly tires, can't be turned, and takes all your line. Set the
   drag with the wheel: loose, the fish takes line and tires slowly; tight, it tires fast but a lunge can snap the line.
   Reeling through a run still snaps it. Fish swing left and right as they run: turn the rod the other way. Junk is just
-  dead weight.
+  dead weight. A beaten fish comes in on its side, beats the shallows white, and slides up the bank if you stand back from
+  the water.
 - **Stand still with the line out.** Walk off and a warning comes up; after 1.5 s the line comes in (or the fish is
   lost).
 
 ## Your gear
 
 - **Gear:**
-  - Rods: Willow Starter, Carbon Pro and Deep Sea Master, which differ in cast distance, line strength, reel speed and
-    spool size.
+  - Rods. Each comes with a reel, and any reel goes on any rod; the weaker of the two sets the weight:
+
+    | Rod | Price | Fish up to | Casts | | Comes with |
+    |---|---|---|---|---|---|
+    | Willow Starter | yours | 3 kg | 24 m | bamboo, soft: forgives a slip | Penny 2000 |
+    | Carbon Pro | $260 | 8 kg | 34 m | telescopic, light and stiff | Swift 3000 |
+    | Cat Stick | $480 | 15 kg | 28 m | thick fibreglass, the most forgiving | Ox 8000 |
+    | Deep Sea Master | $950 | 30 kg | 42 m | a one-piece boat rod | Captain's Brass |
+    | Titan Stand-Up | $2,400 | 80 kg | 26 m | short and thick, roller guides | Titan Two-Speed |
+
+  - Reels. The three spinning reels hang under the rod. The two drums sit on top of it, the rod turned over in your hands:
+
+    ![The five reels in the hands](pictures/reels.jpg)
+
+    | Reel | Price | Fish up to | Line | Winds in | Drag | Casts |
+    |---|---|---|---|---|---|---|
+    | Penny 2000 | with the starter rod | 3 kg | 50 m | 2.2 m/s | sticks before it gives | |
+    | Swift 3000 | $120 | 8 kg | 90 m | 3.2 m/s | smooth | +10 % |
+    | Ox 8000 | $240 | 15 kg | 220 m | 2.2 m/s | fair | +5 % |
+    | Captain's Brass (drum) | $420 | 30 kg | 300 m | 2.5 m/s | smooth | |
+    | Titan Two-Speed (drum) | $1,300 | 80 kg | 500 m | 2.8 m/s | like oil | −15 % |
+
+    A stronger reel doesn't make a weak rod stronger, but its line buys time with a fish that's too big. The weights are for a
+    fish that pulls as hard as a carp: a salmon or a trout fights like a heavier one.
   - Baits: worms, bread, shrimp and a bottom rig (a lead with no float, for cod, wels, conger and pollock in deep
     water; the bite shows on the rod tip), under a float or on the bottom; and a spinner you work in.
   - Your own bait: worms dug from the bank (more in the rain and at night; a dug spot gives out for 15 minutes), and
@@ -35,7 +60,8 @@ Everything the mod does, in detail. The short version and the controls are in th
     water), a livewell (they stay alive in it) and a chest freezer (nothing spoils). Each holds so many kg and fish up
     to a size, and is as heavy as what's in it: a full freezer is too heavy to lift. Bags of ice keep a cooler cold.
   - Camp gear: a bank stick with a bite bell (the rod rests in it, your hands are free; walk more than 30 m away and the
-    line comes in), a storm lantern (a real light) and the minnow trap. They stand up where you set them down.
+    line comes in), a storm lantern (a real light), the minnow trap, a folding chair, a fire bowl, firewood and a ridge
+    tent. They stand up where you set them down.
 - **Physical things.** Landed fish, the cooler, rods and bait packs are small BeamNG vehicles (node cages with the
   models on them): they fall, slide, ride in a car and can be carried, turned and thrown, and they keep their pose as
   you look round. A fish is a soft body (four cross-sections along its spine): it hangs and swings on the line, beats
@@ -51,6 +77,25 @@ Everything the mod does, in detail. The short version and the controls are in th
   Stale and Spoiled fetch 100, 85, 50 and 10 % of the price.
 - **Your containers stay where you left them.** The inventory tells you where one is. Over 150 m away, you can have it brought back for $25.
 
+## The camp
+
+Nothing here is needed to fish; each thing only helps a little, and its sign by the hotbar says how long.
+
+- **The chair** ($35). Sit down and fish from it: sitting still, the bites come 15 % sooner.
+- **The fire bowl** ($60). Firewood ($6 a bundle, or a bundle of sticks gathered under the trees for nothing) burns seven
+  minutes; the bowl takes three. It smokes, throws sparks and lights the camp, draws the night fish if it stands by the
+  water, burns faster in the rain and goes out if it falls over. Beside it you're *warm*: 20 % more time to strike.
+- **Cooking.** Lay a fish of up to 6 kg on the grate, turn it when it's time (the HUD says so), and take it off before it
+  burns. Eaten, it keeps your hands steady: the line holds 10 % more, for up to 25 minutes when it's done to a turn, for a
+  few when it's charcoal.
+- **The tent** ($140). Pitch it on level ground and sleep till dawn or dusk, whichever comes next. Rested, you tire a fish 20 %
+  faster for half an hour. What you caught ages meanwhile, the ice melts and the fire burns down. (With BeamNG.Earth's sky
+  on the real clock, the hour stays as it is.)
+- **The evening.** Small waves at the water's edge; crickets on mild nights, frogs in the reeds, an owl from the trees, a
+  loon across a lake; mist on the water round sunrise, fireflies when it's warm, your breath when it's cold.
+- **The ducks.** Three to six mallards on most lakes: they paddle about in company, look round, tip up to feed, sleep at night
+  with their heads tucked away, and hurry off from you or from a cast that comes down too near.
+
 ## The car, the backpack and the boat
 
 - **Pack the car.** Any car or truck you drive holds your things in its real places: the boot or the load bed, the back
@@ -61,8 +106,8 @@ Everything the mod does, in detail. The short version and the controls are in th
   you the things of a car that isn't on the map. Things
   laid in a pickup's bed by hand still ride there as real objects, and now come along when the car is reset. Traffic and
   parked cars aren't yours.
-- **The backpack** carries up to 60 kg: tackle, camp gear, fish and even a container. The two shorter rods fold to about
-  65 cm, so they fit a boot; the deep-sea rod lies between the seats.
+- **The backpack** carries up to 60 kg: tackle, camp gear, fish and even a container. Three of the rods fold to about
+  65 cm, so they fit a boot; the two boat rods lie between the seats. A reel takes one cell, in the tackle tray too.
 - **Containers save room.** The bucket and the coolers take 2 × 2 cells of a car, hold 10 to 60 kg of fish, and have a
   tackle tray of 12 to 16 cells over it for bait packs, lanterns and bank sticks.
 - **The boat.** A 3.2 m inflatable with an outboard ($420), in a 28 kg bag: carry it to the water, or drive it there.
@@ -97,7 +142,7 @@ Everything the mod does, in detail. The short version and the controls are in th
   - They last one to seven days of real time. On BeamNG.Earth the app shows the way (its GPS), and puts them among your
     places on the map, where a click also sets the GPS; a switch in the app takes them off. To a far one you travel in
     your own car: book it, then sit down in the car. On other maps a contest and a clean-up are held anywhere on the map.
-- **Goals.** 23 things to try, each paid once ($10–300): pack the car, sell far from home, fish from a bank stick, catch
+- **Goals.** 26 things to try, each paid once ($10–300): pack the car, sell far from home, fish from a bank stick, catch
   one trolling. The phone shows them. They bar nothing and can be met in any order; what an older save has
   done already is paid when it loads.
 - **The phone's spots:** where each recent catch was made, and spots you pin (here, or a catch's spot), each with
@@ -105,9 +150,13 @@ Everything the mod does, in detail. The short version and the controls are in th
 
 ## How it looks and sounds
 
-- **Animation.** The rod is held in first person and moves on springs: a wind-up and a whip when you cast, a sway as you
-  walk, and a shake under strain. Its three segments bend toward the line under tension, and the crank turns while you
-  reel. Fish swim and leap during the fight, and the catch dangles and flaps when you lift it out. There are splashes
-  and ripples.
-- **Sound.** Cast whoosh, plop, nibble blip, splash, reel clicks and line snap (synthesised by
+- **Animation.** The rod is held in gloved hands and moves on springs: a wind-up and a whip when you cast, a sway as you
+  walk, and a shake under strain. The blank bends in a curve toward the fish, the line runs through its guides, and your
+  left hand turns the reel: as fast as line really comes in, the rotor or the drum going round, the spool
+  running back when the drag gives. The hooked fish has weight: it weaves, dives on a run, shakes its head (seen in the
+  rod's tip), leaps, and leaves a wake and a swirl; real spray where it breaks the surface.
+- **The scale** by the hotbar is an angler's brass one: the needle is the load on your line, the blue mark the drag, the
+  counter the metres out, and the fish on its hook fills with the strength it has left. Over the hotbar: what to do now.
+- **The inventory** is made of what your things are kept in: canvas, carpet, leather, tread plate, planks, gravel.
+- **Sound.** Cast whoosh, plop, nibble blip, splash, the reel's purr, the drag's scream, the fire, the pan and the evening (synthesised by
   `tools/make_sounds.py`). The money and catch chimes use the game's own UI sounds.

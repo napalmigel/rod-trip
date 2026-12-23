@@ -14,7 +14,7 @@
   "order": 95.02,
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.throw() end",
-  "actionMap": "BeamNGFishingGrab",
+  "actionMap": "BeamNGFishingThrow",
   "title": "Fishing: throw the item",
   "desc": "Carrying a fishing item: throw it (right mouse)."
  },
@@ -54,6 +54,15 @@
   "actionMap": "BeamNGFishingBoat",
   "title": "Fishing: step out of the boat",
   "desc": "In the inflatable boat: steps out onto the bank or into the shallows, when they are near enough (F)."
+ },
+ "beamngFishing_stand": {
+  "cat": "gameplay",
+  "order": 95.034,
+  "ctx": "tlua",
+  "onDown": "if beamngFishing_core then beamngFishing_core.stand() end",
+  "actionMap": "BeamNGFishingSeat",
+  "title": "Fishing: stand up",
+  "desc": "Sitting in the folding chair: stands up (Space, or a step with W)."
  },
  "beamngFishing_dig": {
   "cat": "gameplay",

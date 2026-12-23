@@ -1,6 +1,6 @@
 """Paints the rods' textures (shapes.rod_materials): per rod its blank (fibreglass streaks, or a carbon twill weave),
-its grips (cork with pits and ring joins, or EVA foam, plain or ribbed), its thread wraps (silk threads with metallic
-trim), its reel's paint and its spool's line. u runs round a part, v along it (shapes.lathe's UVs). Written to
+its grips (cork with pits and ring joins, or EVA foam, plain or ribbed) and its thread wraps (silk threads with metallic
+trim); and the reels' (reels.materials): each one's paint and its spool of line. u runs round a part, v along it (shapes.lathe's UVs). Written to
 mod/beamng_fishing/art/shapes/beamngFishing/rod/ (shapes.ROD_TEX) as *.color.png.
 
 Needs numpy, so it runs in Blender (fish_textures.py's helpers save through it):
@@ -13,6 +13,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import reels  # noqa: E402
 import shapes  # noqa: E402
 from fish_textures import col, mix, noise, save, smooth  # noqa: E402
 
@@ -83,7 +84,8 @@ def reel(paint, seed):
     return np.clip(c, 0, 1)
 
 
-def spool(line, braid, seed):
+def spool(line, braid, seed, marks=False):
+    """marks: the line dyed every few metres (a drum's: you see it turn)."""
     u, v = grid()
     turns = 0.5 + 0.5 * np.cos(2 * np.pi * v * 64)                          # the line, wound round
     c = flat(line) * (0.72 + 0.32 * turns)[..., None]
@@ -91,6 +93,9 @@ def spool(line, braid, seed):
         cross = 0.5 + 0.5 * np.cos(2 * np.pi * (v * 64 + u * 8))
         c = c * (0.85 + 0.2 * cross)[..., None]
     c = c * (0.9 + 0.15 * noise(W, H, 30, seed))[..., None]
+    if marks:
+        band = 0.5 + 0.5 * np.cos(2 * np.pi * (u * 3 + v * 0.6))
+        c = mix(c, c * 0.45, smooth(0.80, 0.95, band))
     return np.clip(c, 0, 1)
 
 
@@ -99,13 +104,14 @@ def main():
     for i, (rid, r) in enumerate(shapes.RODS.items()):
         look = shapes.ROD_LOOK[rid]
         seed = 101 + i * 17
-        trim = col('#d6c27a') if rid != 'deepsea' else col('#e8e8ea')
         save(blank(look['blank'], col(r['blank']), seed), os.path.join(OUT, f'{rid}_blank.color.png'))
         save(grip(look['grip'], seed), os.path.join(OUT, f'{rid}_grip.color.png'))
-        save(wrap(col(r['wrap']), trim), os.path.join(OUT, f'{rid}_wrap.color.png'))
-        save(reel(col(r['reel']), seed), os.path.join(OUT, f'{rid}_reel.color.png'))
-        save(spool(col(r['spool']), rid == 'deepsea', seed), os.path.join(OUT, f'{rid}_spool.color.png'))
-    print(f'{len(shapes.RODS)} rods painted -> {OUT}')
+        save(wrap(col(r['wrap']), col(r['trim'])), os.path.join(OUT, f'{rid}_wrap.color.png'))
+    for i, (rid, r) in enumerate(reels.REELS.items()):
+        seed = 301 + i * 17
+        save(reel(col(r['paint']), seed), os.path.join(OUT, f'reel_{rid}_paint.color.png'))
+        save(spool(col(r['line']), r['kind'] == 'drum', seed, r['kind'] == 'drum'), os.path.join(OUT, f'reel_{rid}_line.color.png'))
+    print(f'{len(shapes.RODS)} rods, {len(reels.REELS)} reels painted -> {OUT}')
 
 
 if __name__ == '__main__':

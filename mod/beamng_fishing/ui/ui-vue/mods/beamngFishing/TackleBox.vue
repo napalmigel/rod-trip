@@ -1,14 +1,15 @@
 <!-- Rod Trip's inventory (I): your backpack on the right, what you stand at on the left (the trader, the cooler and
-  the other containers, the cars, the ground), the rod and the hook in the middle with the card of what's pointed at.
+  the other containers, the cars, the ground), the rod, its reel and the hook in the middle with the card of what's pointed at.
   Things are dragged from grid to grid; a double click sends one across, a right click lists what can be done with it.
-  bag.lua makes the data (p.inv) and does the moves. -->
+  Each place looks like what it is: a canvas backpack, a carpeted boot, a pickup's tread plate, leather seats, a plastic tub, a market's planks,
+  the ground (tools/assets/ui_textures.py makes the pictures). bag.lua makes the data (p.inv) and does the moves. -->
 <template>
   <div class="bfi" data-drop="ground" @contextmenu.prevent @pointerdown="menu = null">
     <div v-if="inv" class="bfi-table" :style="{ zoom }">
       <!-- what you stand at -->
       <div class="bfi-panel bfi-left" data-drop="none">
         <div class="bfi-scroll">
-          <div v-for="s in inv.sides" :key="s.id" class="bfi-side" :class="{ over: over === s.id }" :data-drop="s.id">
+          <div v-for="s in inv.sides" :key="s.id" class="bfi-side" :class="['m-' + s.kind, { over: over === s.id }]" :data-drop="s.id">
             <div class="bfi-head">
               <h2>{{ s.name }}</h2><span class="note">{{ s.kind === 'shop' ? mkt.label || '' : s.note }}</span>
               <span class="grow"></span>
@@ -28,7 +29,7 @@
             </div>
             <!-- a car: its boot and seats, each as big as it is; the cooler: its tackle tray -->
             <div v-if="s.comps" class="bfi-comps">
-              <div v-for="c in s.comps" :key="c.id" class="bfi-comp">
+              <div v-for="c in s.comps" :key="c.id" class="bfi-comp" :class="{ seat: /seat/i.test(c.name), bed: /bed/i.test(c.name) }">
                 <span class="lbl">{{ c.name }}</span>
                 <div class="bfi-grid real" :style="{ width: c.cols * CELL + 'px', height: c.rows * CELL + 'px',
                   gridTemplateColumns: `repeat(${c.cols}, ${CELL}px)`, gridTemplateRows: `repeat(${c.rows}, ${CELL}px)` }">
@@ -91,6 +92,10 @@
             <div v-if="inv.hand" class="fill" @pointerdown.stop="grab($event, inv.hand)" @pointerenter="hover = inv.hand"
               @pointerleave="hover === inv.hand && (hover = null)"><img :src="icon(inv.hand.icon)" /></div>
           </div>
+          <div class="bfi-equip reel" :class="{ over: over === 'reel' }" data-drop="reel">
+            <span class="lbl">Reel</span>
+            <div v-if="inv.reel" class="fill still" @pointerenter="hover = inv.reel" @pointerleave="hover === inv.reel && (hover = null)"><img :src="icon(inv.reel.icon)" /></div>
+          </div>
           <div class="bfi-equip hook" :class="{ over: over === 'hook' }" data-drop="hook">
             <span class="lbl">Hook</span>
             <div v-if="inv.hook" class="fill" @pointerdown.stop="grab($event, inv.hook, 'hook')" @pointerenter="hover = inv.hook"
@@ -98,6 +103,7 @@
             <span v-else class="bare">Bare</span>
           </div>
         </div>
+        <div v-if="inv.holds" class="bfi-holds">Together they hold fish up to <b>{{ inv.holds }}</b></div>
         <div class="bfi-card">
           <template v-if="card">
             <div class="pic"><img :src="icon(card.icon)" /></div>
@@ -197,23 +203,24 @@ const unplaced = s => (s.comps ? s.items.filter(i => !i.comp) : s.items)     // 
 const tileClass = it => ({ gold: it.gold, want: it.order, poor: it.poor, held: it.held, lifted: drag.value && drag.value.moved && same(drag.value.item, it) })
 const same = (a, b) => a && b && a.src === b.src && a.id === b.id
 const freshStyle = it => ({ width: 100 * Math.max(0.03, it.fresh) + "%", background: `hsl(${Math.round(115 * it.fresh)}, 55%, 48%)` })
-const slotIcon = s => s.icon || (s.kind === "rod" ? "rod_" : "bait_") + s.id
+const slotIcon = s => s.icon || "bait_" + s.id
 const slotItem = (s, n) => ({ src: "bag", id: "slot" + n, slotNo: n, refKind: s.kind, ref: s.id, kind: s.kind, name: s.name, icon: slotIcon(s), w: 2, h: 2 })
 
 /* the card: what's pointed at now (fresh data: a view arrives after each move) */
 const hover = ref(null)
-const all = computed(() => (inv.value ? [...inv.value.pack, ...inv.value.sides.flatMap(s => s.items), inv.value.hand, inv.value.hook].filter(Boolean) : []))
+const all = computed(() => (inv.value ? [...inv.value.pack, ...inv.value.sides.flatMap(s => s.items), inv.value.hand, inv.value.reel, inv.value.hook].filter(Boolean) : []))
 const card = computed(() => (hover.value && !(drag.value && drag.value.moved) ? all.value.find(i => same(i, hover.value)) || null : null))
 
 /* what can be done with a thing */
 const move = (it, to, n) => call(`uiMove(${q(it.src)}, ${q(it.id)}, ${q(to)}${n ? ", " + n : ""})`)
 // how many there are of it to choose from (a pack of bait, bags of ice, the same camp gear)
-const stack = it => (it.src !== "shop" && (it.kind === "bait" || it.kind === "ice" || it.kind === "camp") && it.count > 1 ? it.count : 1)
+const stack = it => (it.src !== "shop" && (it.kind === "bait" || it.kind === "ice" || it.kind === "camp" || it.kind === "reel") && it.count > 1 ? it.count : 1)
 const buy = (it, into) => call(`uiBuy(${q(it.buyKind)}, ${it.buyKind === "cooler" ? it.buyId : q(it.buyId)}${into ? ", 'bag'" : ""})`)
 const hold = it => call(`uiHold(${q(it.src)}, ${q(it.id)})`)
 const equip = it => call(`uiEquipRod(${q(it.ref)})`)
 const bait = it => call(`uiSelectBait(${q(it.ref)})`)
-const toSlot = (it, n) => call(`uiSetSlot(${n}, ${q(it.refKind)}, ${q(it.ref)})`)
+const mount = it => move(it, "reel")
+const toSlot = (it, n) => it.kind === "reel" ? say("A reel goes on a rod, not on a number") : call(`uiSetSlot(${n}, ${q(it.refKind)}, ${q(it.ref)})`)
 const side = kind => inv.value.sides.find(s => s.kind === kind)
 const takes = (s, it) => s.kind === "car" ? !(s.note || "").startsWith("not on") : s.kind === "box" && (it.kind === "fish" || (s.id === "box:cooler" && (it.kind === "ice" || it.small)))
 
@@ -221,6 +228,7 @@ function across(it) {                                  // (a double click)
   if (it.src === "shop") return buy(it, true)
   if (it.src !== "bag") return move(it, "bag")
   if (it.kind === "rod") return equip(it)
+  if (it.kind === "reel") return mount(it)
   if (it.kind === "bait") return bait(it)
   if (it.sell && side("shop")) return move(it, "shop")
   const to = inv.value.sides.find(s => takes(s, it) && !(s.id === "box:" + it.kind))
@@ -246,6 +254,7 @@ function actions(it, from) {
   if (from === "hook") add("Bare hook", () => call("uiSelectBait('none')"))
   else if (it.src === "bag" && it.kind === "rod" && !same(it, inv.value.hand)) add("Use this rod", () => equip(it))
   else if (it.src === "bag" && it.kind === "bait") add("On the hook", () => bait(it))
+  else if (it.kind === "reel" && inv.value.hand) add("On the " + inv.value.hand.name, () => mount(it))
   if (it.src !== "bag") add("Into the backpack", n => move(it, "bag", n))
   if (!it.held && (it.src !== "bag" || (it.kind !== "rod" && it.kind !== "bait"))) add("Into your hands", () => hold(it))
   for (const s of inv.value.sides) if (s.id !== it.src && takes(s, it) && s.id !== "box:" + it.kind) add("Into the " + s.name, n => move(it, s.id, n))
@@ -354,6 +363,7 @@ function drop(it, from, u) {
   if (from === "slot") { if (u.to !== "none") call(`uiSetSlot(${it.slotNo})`); return }
   if (u.to === "none" || u.to === it.src) { if (from === "hook" && u.to === "bag") call("uiSelectBait('none')"); return }
   if (u.to === "hand") { if (it.kind === "rod" && it.src === "bag") equip(it); return }
+  if (u.to === "reel") { if (it.kind === "reel" && it.src !== "shop") mount(it); return }
   if (u.to === "hook") { if (it.kind === "bait" && it.src === "bag") bait(it); return }
   if (it.src === "shop") { if (u.to === "bag" || u.to === "ground") buy(it, u.to === "bag"); return }
   move(it, u.to)
@@ -387,7 +397,7 @@ events.on("BeamNGFishingProfile", data => {
       v.sides = list(v.sides)
       v.far = list(v.far)
       for (const s of v.sides) s.items = list(s.items)
-      for (const i of [...v.pack, ...v.sides.flatMap(s => s.items), v.hand, v.hook]) if (i) i.facts = list(i.facts)
+      for (const i of [...v.pack, ...v.sides.flatMap(s => s.items), v.hand, v.reel, v.hook]) if (i) i.facts = list(i.facts)
     }
   }
   p.value = data
@@ -421,7 +431,24 @@ $muted: rgba(var(--bng-off-white-rgb), 0.55);
 $line: rgba(255, 255, 255, 0.055);
 $accent: var(--bng-orange-b400);
 $head: Overpass, var(--fnt-defs);
-$plate: linear-gradient(180deg, rgba(27, 30, 32, 0.97), rgba(17, 19, 21, 0.97));
+/* what things are made of (768 px pictures shown at 576: sharp at 1440p, where the table is a third bigger) */
+$canvas: url("/ui/modules/apps/BeamNGFishingHud/textures/canvas.webp");
+$lining: url("/ui/modules/apps/BeamNGFishingHud/textures/lining.webp");
+$carpet: url("/ui/modules/apps/BeamNGFishingHud/textures/carpet.webp");
+$tread: url("/ui/modules/apps/BeamNGFishingHud/textures/tread.webp");
+$leather: url("/ui/modules/apps/BeamNGFishingHud/textures/leather.webp");
+$planks: url("/ui/modules/apps/BeamNGFishingHud/textures/planks.webp");
+$ground: url("/ui/modules/apps/BeamNGFishingHud/textures/ground.webp");
+$tub: url("/ui/modules/apps/BeamNGFishingHud/textures/tub.webp");
+$steel: url("/ui/modules/apps/BeamNGFishingHud/textures/steel.webp");
+$plate: url("/ui/modules/apps/BeamNGFishingHud/textures/plate.webp");
+$paper: url("/ui/modules/apps/BeamNGFishingHud/textures/paper.webp");
+$worn: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0.38));      /* lit from above */
+$thread: rgba(190, 182, 156, 0.22);
+/* a cell's edges: a groove, dark with a light lip */
+$groove-x: linear-gradient(90deg, rgba(0, 0, 0, 0.42) 1px, rgba(255, 255, 255, 0.035) 1px, rgba(255, 255, 255, 0.035) 2px, transparent 2px);
+$groove-y: linear-gradient(180deg, rgba(0, 0, 0, 0.42) 1px, rgba(255, 255, 255, 0.035) 1px, rgba(255, 255, 255, 0.035) 2px, transparent 2px);
+$sunk: inset 0 0 0 1px rgba(0, 0, 0, 0.65), inset 0 3px 12px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.07);
 
 .bfi {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; user-select: none;
@@ -429,23 +456,28 @@ $plate: linear-gradient(180deg, rgba(27, 30, 32, 0.97), rgba(17, 19, 21, 0.97));
 }
 .bfi-table { position: relative; display: flex; gap: 14px; height: 940px; }
 .grow { flex: 1; }
-.lbl { font-size: 12px; color: $muted; }
+.lbl { font-size: 12px; color: rgba(var(--bng-off-white-rgb), 0.7); text-shadow: 0 1px 2px #000; }
 .bfi-panel {
-  width: 13 * $cell + 38px; box-sizing: border-box; display: flex; flex-direction: column; padding: 14px 12px 12px 18px;
-  background: $plate; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 18px 50px rgba(0, 0, 0, 0.55);
+  position: relative; width: 13 * $cell + 38px; box-sizing: border-box; display: flex; flex-direction: column; padding: 14px 12px 12px 18px;
+  background-color: #1a1d1e; background-image: $worn, $plate; background-size: 100% 100%, 576px 576px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 2px 0 rgba(255, 255, 255, 0.07), inset 0 0 60px rgba(0, 0, 0, 0.45);
   clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
 }
+/* the backpack: canvas, its edge sewn round */
+.bfi-right { background-image: $worn, $canvas;
+  &::before { content: ""; position: absolute; left: 6px; top: 6px; right: 6px; bottom: 6px; border: 2px dashed $thread; pointer-events: none;
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); } }
 .bfi-scroll { flex: 1; min-height: 0; overflow-y: scroll; margin-right: -6px;
   &::-webkit-scrollbar { width: 6px; } &::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); } }
 
 /* a heading: the name, a note, how full */
 .bfi-head { display: flex; align-items: center; gap: 10px; min-height: 32px; padding-right: 4px;
-  h2 { margin: 0; font: 800 italic 20px/1.1 $head; white-space: nowrap; }
-  .note { font-size: 13px; color: $muted; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  h2 { margin: 0; font: 800 italic 20px/1.1 $head; white-space: nowrap; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.8); }
+  .note { font-size: 13px; color: rgba(var(--bng-off-white-rgb), 0.7); text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .load { font-size: 14px; font-weight: 600; white-space: nowrap; }
   .cash { font: 800 italic 20px/1 $head; color: var(--bng-add-green-400); margin-left: 12px; }
 }
-.bfi-bar { height: 3px; margin: 2px 6px 8px 0; background: rgba(255, 255, 255, 0.08);
+.bfi-bar { height: 4px; margin: 2px 6px 8px 0; background: rgba(0, 0, 0, 0.5); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
   i { display: block; height: 100%; background: rgba(var(--bng-off-white-rgb), 0.55); &.hot { background: $accent; } }
   &.big { height: 5px; margin: 8px 0 10px; } }
 .bfi-side { padding: 0 0 14px; &.over .bfi-grid { box-shadow: inset 0 0 0 2px $accent; } }
@@ -459,22 +491,29 @@ $plate: linear-gradient(180deg, rgba(27, 30, 32, 0.97), rgba(17, 19, 21, 0.97));
 /* the cells */
 .bfi-grid {
   display: grid; grid-template-columns: repeat(13, $cell); grid-auto-rows: $cell; grid-auto-flow: row dense; width: 13 * $cell; min-height: 2 * $cell;
-  background-color: rgba(0, 0, 0, 0.35);
-  background-image: linear-gradient(90deg, $line 1px, transparent 1px), linear-gradient(180deg, $line 1px, transparent 1px);
-  background-size: $cell $cell;
+  background-color: #141616; background-image: $groove-x, $groove-y, $lining; background-size: $cell $cell, $cell $cell, 384px 384px; box-shadow: $sunk;
   &.tall { min-height: 14 * $cell; }
   &.low { min-height: 2 * $cell; }
-  &.real { min-height: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+  &.real { min-height: 0; }
   .aim { z-index: 2; pointer-events: none; background: rgba(120, 210, 120, 0.25); box-shadow: inset 0 0 0 2px rgba(140, 225, 140, 0.8);
     &.no { background: rgba(230, 90, 80, 0.25); box-shadow: inset 0 0 0 2px rgba(240, 110, 95, 0.8); } }
 }
+/* (what the place is made of) */
+.m-shop .bfi-grid { background-image: $groove-x, $groove-y, $planks; background-size: $cell $cell, $cell $cell, 576px 576px; }
+.m-box .bfi-grid { background-image: $groove-x, $groove-y, $tub; background-size: $cell $cell, $cell $cell, 576px 576px; }
+.m-ground .bfi-grid { background-image: $groove-x, $groove-y, $ground; background-size: $cell $cell, $cell $cell, 576px 576px; }
+.m-car .bfi-grid { background-image: $groove-x, $groove-y, $carpet; background-size: $cell $cell, $cell $cell, 256px 256px; }
+.m-car .seat .bfi-grid { background-image: $groove-x, $groove-y, $leather; background-size: $cell $cell, $cell $cell, 576px 576px; }
+.m-car .bed .bfi-grid { background-image: $groove-x, $groove-y, $tread; background-size: $cell $cell, $cell $cell, 384px 384px; }
+/* a thing: a tray of its own lying on it */
 .bfi-item {
-  position: relative; min-width: 0; min-height: 0; margin: 1px; cursor: grab;
-  background: linear-gradient(160deg, rgba(150, 160, 165, 0.17), rgba(120, 130, 135, 0.07)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  position: relative; min-width: 0; min-height: 0; margin: 2px; cursor: grab; border-radius: 2px;
+  background: linear-gradient(160deg, rgba(112, 119, 121, 0.5), rgba(58, 63, 65, 0.52));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 2px 5px rgba(0, 0, 0, 0.6);
   img { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: contain; pointer-events: none;
     filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.6)); }
-  &:hover { background: linear-gradient(160deg, rgba(200, 208, 212, 0.3), rgba(150, 160, 165, 0.14)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
-  &.gold { background: linear-gradient(160deg, rgba(255, 201, 60, 0.32), rgba(255, 201, 60, 0.08)); }
+  &:hover { background: linear-gradient(160deg, rgba(184, 192, 194, 0.6), rgba(104, 112, 114, 0.55)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45), 0 3px 8px rgba(0, 0, 0, 0.7); }
+  &.gold { background: linear-gradient(160deg, rgba(196, 154, 58, 0.5), rgba(104, 78, 26, 0.5)); }
   &.want { box-shadow: inset 0 0 0 1px $accent; }
   &.poor img { opacity: 0.45; }
   &.held { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
@@ -489,16 +528,24 @@ $plate: linear-gradient(180deg, rgba(27, 30, 32, 0.97), rgba(17, 19, 21, 0.97));
 /* the middle: what you fish with, and the card */
 .bfi-mid { width: 290px; display: flex; flex-direction: column; gap: 14px; }
 .bfi-gear { display: flex; gap: 8px; }
+.bfi-holds { margin: -8px 2px -6px; font-size: 13px; color: rgba(var(--bng-off-white-rgb), 0.8); text-shadow: 0 1px 2px #000; b { color: $text; } }
 .bfi-equip {
-  position: relative; height: 130px; background: $plate; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  &.rod { flex: 1; } &.hook { width: 92px; }
+  position: relative; height: 130px; background-color: #252a29; background-image: $worn, $steel; background-size: 100% 100%, 576px 576px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 2px 0 rgba(255, 255, 255, 0.08), inset 0 0 26px rgba(0, 0, 0, 0.55);
+  &.rod { flex: 1; } &.reel { width: 84px; } &.hook { width: 70px; }
   .lbl { position: absolute; left: 8px; top: 6px; }
   .fill { position: absolute; inset: 14px 6px 4px; cursor: grab; img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.6)); } }
+  .fill.still { cursor: default; }
   .bare { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: $muted; font-size: 13px; }
   &.over { box-shadow: inset 0 0 0 2px $accent; }
 }
+/* a painted steel lid, a rivet in each corner that isn't cut */
+$rivet: #a7afb0 0 18%, #59605f 40%, #171a1a 82%, transparent 100%;
 .bfi-card {
-  flex: 1; display: flex; flex-direction: column; background: $plate; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); padding: 16px;
+  flex: 1; display: flex; flex-direction: column; padding: 24px 18px 20px; background-color: #252a29;
+  background-image: radial-gradient(circle 5px at 12px 12px, $rivet), radial-gradient(circle 5px at 278px 12px, $rivet), $worn, $steel;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 576px 576px; background-position: 0 0, 0 0, 0 0, -140px -60px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 2px 0 rgba(255, 255, 255, 0.08), inset 0 0 50px rgba(0, 0, 0, 0.5);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
   .pic { height: 170px; margin-bottom: 12px; img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.6)); } }
   h3 { margin: 0; font: 800 italic 22px/1.15 $head; &.gold { color: var(--bng-ter-yellow-300); } }
@@ -508,13 +555,20 @@ $plate: linear-gradient(180deg, rgba(27, 30, 32, 0.97), rgba(17, 19, 21, 0.97));
   dt { color: $muted; } dd { margin: 0; font-weight: 600; text-align: right; }
   .price { margin-top: auto; font: 800 italic 26px/1 $head; color: var(--bng-add-green-400); &.poor { color: var(--bng-add-red-400, #ff6b5e); }
     em { font: 400 14px/1 var(--fnt-defs); color: $muted; margin-left: 6px; } }
-  .idle { margin: auto 0; display: grid; gap: 16px; color: $muted; font-size: 14px; }
-  kbd { font: 600 13px/1 var(--fnt-defs); color: $text; background: rgba(255, 255, 255, 0.1); padding: 3px 7px; }
+  /* the help: a sheet taped inside the lid */
+  .idle { position: relative; margin: auto 0; display: grid; gap: 14px; padding: 26px 16px 18px; color: #1b1912; font-size: 14px; font-weight: 500;
+    background: $paper; background-size: 384px 384px; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(70, 56, 30, 0.4); transform: rotate(-0.8deg);
+    &::before { content: ""; position: absolute; left: 50%; top: -11px; width: 92px; height: 24px; margin-left: -46px; background: rgba(186, 176, 140, 0.55);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); transform: rotate(1.6deg); } }
+  kbd { font: 600 13px/1 var(--fnt-defs); color: #f3ecd6; background: #37332a; border-radius: 3px; padding: 3px 7px; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5); }
 }
 
 /* the numbers */
-.bfi-slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 12px 6px 0 0; }
-.slot { position: relative; height: 72px; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); cursor: grab;
+/* (pockets sewn on a strap) */
+.bfi-slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 12px 6px 6px 0; padding: 9px 8px; background: $lining; background-size: 384px 384px;
+  border-top: 2px dashed $thread; border-bottom: 2px dashed $thread; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55); }
+.slot { position: relative; height: 66px; border-radius: 3px; background-color: rgba(0, 0, 0, 0.3); background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.05));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 4px 9px rgba(0, 0, 0, 0.65); cursor: grab;
   img { position: absolute; inset: 7px; width: calc(100% - 14px); height: calc(100% - 14px); object-fit: contain; pointer-events: none; }
   .bare { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: $muted; }
   &.none { cursor: default; .s { color: $muted; } }
@@ -533,7 +587,7 @@ $plate: linear-gradient(180deg, rgba(27, 30, 32, 0.97), rgba(17, 19, 21, 0.97));
 .bfi-x { border: 0; width: 30px; height: 30px; margin-left: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: $text;
   background: rgba(255, 255, 255, 0.09); cursor: pointer; &:hover { background: var(--bng-orange-500); } }
 
-.bfi-menu { position: fixed; z-index: 20; min-width: 210px; background: rgba(20, 22, 24, 0.98); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 12px 30px rgba(0, 0, 0, 0.6);
+.bfi-menu { position: fixed; z-index: 20; min-width: 210px; background: #1b1e1f $plate; background-size: 576px 576px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 12px 30px rgba(0, 0, 0, 0.6);
   .ttl { padding: 9px 14px 7px; font-size: 13px; color: $muted; }
   .act { display: block; width: 100%; border: 0; background: none; color: $text; text-align: left; padding: 11px 14px; font: 400 15px/1.1 var(--fnt-defs); cursor: pointer;
     &:hover { background: var(--bng-orange-500); } }

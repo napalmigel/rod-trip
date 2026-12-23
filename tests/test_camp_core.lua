@@ -17,7 +17,8 @@ local now = 100
 os.clockhp = function() return now end
 
 -- the stand-in vehicles: spawned items, sized by their part
-local SIZES = { bfish_rest = vec3(0.1, 0.06, 0.9), bfish_lantern = vec3(0.16, 0.16, 0.32),
+local SIZES = { bfish_fire = vec3(0.6, 0.6, 0.355), bfish_chair = vec3(0.64, 0.67, 0.9), bfish_tentup = vec3(1.78, 2.9, 1.33),
+  bfish_rest = vec3(0.1, 0.06, 0.9), bfish_lantern = vec3(0.16, 0.16, 0.32),
   bfish_trap = vec3(0.24, 0.42, 0.24) }
 local vehicles, nextVid = {}, 5000
 local function vlist()
@@ -348,6 +349,46 @@ function T.h_digForWorms()
   h.eq(stubs.maps.BeamNGFishingDig, nil, 'the left mouse the game\'s')
 end
 
+function T.h2_sticksUnderTheTrees()
+  local function tree(x, y, tall)
+    return { x = x, y = y, getWorldBox = function() return { minExtents = vec3(x, y, 0), maxExtents = vec3(x, y, tall) } end }
+  end
+  local trees = { tree(3, -4, 9), tree(30, -4, 0.4) }  -- (a pine, and grass far off)
+  local forest = { getData = function() return { getItemsCircle = function(_, pos, m)
+    local out = {}
+    for _, t in ipairs(trees) do
+      if (vec3(t.x, t.y, 0) - vec3(pos.x, pos.y, 0)):length() < m then out[#out + 1] = t end
+    end
+    return out
+  end } end }
+  local findObject = scenetree.findObject
+  scenetree.findClassObjects = function(c) return c == 'Forest' and { 'woods' } or {} end
+  scenetree.findObject = function(n) if n == 'woods' then return forest end return findObject(n) end
+  run(6)                                                -- (the forests looked for again)
+  stubs.player.pos = vec3(30, -6, 0)
+  look(vec3(30, -5, 0.2))
+  h.eq(select(2, core._dig()), nil, 'no sticks in the grass')
+  stubs.player.pos = vec3(3, -3, 0)
+  look(vec3(3, -2, 0.2))
+  local dig, ground = core._dig()
+  assert(ground and ground.ok and ground.kind == 'sticks', 'sticks under the pine')
+  h.eq(hud().itemKeys[1].text, 'Hold: gather sticks', 'the prompt')
+  local worms, before = prof().baits.worm or 0, select(2, itemOf('wood'))
+  h.eq(before, nil, 'no wood lying about')
+  core.digDown()
+  run(forage.STICKS_S + 0.3)
+  h.eq(core._dig().active, false, 'done')
+  local id, it = itemOf('wood')
+  assert(id and it, 'a bundle on the ground')
+  h.eq(it.data.id, 'wood', 'firewood, as the shop\'s')
+  h.eq(prof().baits.worm or 0, worms, 'no worms with it')
+  core._items.remove(id)
+  look(vec3(3, -2, 0.2))
+  ground = select(2, core._dig())
+  h.eq(ground and ground.ok, false, 'cleared for now')
+  scenetree.findClassObjects, scenetree.findObject = nil, findObject
+end
+
 function T.i_minnowTrap()
   local saved = forage.TRAP_MEAN_S
   forage.TRAP_MEAN_S = 2                               -- (quick, for the test)
@@ -388,6 +429,223 @@ function T.i_minnowTrap()
   h.eq(seen.minnow, true, 'live minnows on the hook among the baits')
   forage.TRAP_MEAN_S = saved
   core.grabUp()
+end
+
+-- the camp: buy it, set the bowl down, feed it, light it, cook on it
+local hearth = require('beamngFishing/hearth')
+local function key(k) core.requestHud() for _, e in ipairs(hud().itemKeys or {}) do if e.key == k then return e.text end end end
+local bowl
+
+function T.i1_theFire()
+  stubs.player.pos = vec3(0, 4, 0)
+  local p = prof()
+  p.money = 1000
+  core.uiBuy('camp', 'fire')
+  local id, it = itemOf('fire')
+  assert(id, 'the bowl at your feet')
+  bowl = id
+  vehicles[id].pos = vec3(0, 5.4, 0.38)
+  look(vec3(0, 5.4, 0.38))
+  h.eq(st().lookItem, id, 'looked at')
+  h.eq(key('E'), 'Take', 'no wood, nothing to light')
+  p.camp.wood = 2
+  h.eq(key('E'), 'Put wood in (2)')
+  core.take()
+  h.eq(p.camp.wood, 1, 'a bundle out of the bag')
+  h.eq(key('E'), 'Light it')
+  core.take()
+  h.eq(it.data.lit, true, 'burning')
+  h.eq(key('LMB'), nil, 'no lifting it now')
+  core.grabDown()
+  h.eq(I().carried(), nil, 'too hot to carry')
+  run(hearth.FULL_S)
+  h.eq(hearth.hot(it.data), true)
+  assert(stubs.visible('fire_logs') == 1 and stubs.visible('fire_embers') == 1, 'logs and embers in it')
+  assert(p.comfort.warm, 'warm beside it')
+  core.requestHud()
+  h.eq(hud().comfort[1].id, 'warm', 'the HUD says so')
+  noDrawErrors()
+end
+
+function T.i2_aFishOnTheGrate()
+  local p, it = prof(), I().get(bowl)
+  local fish = I().spawn('fish', { id = 'perch', name = 'Perch', kg = 0.5, len = 0.33, value = 5, tier = 'common', alive = 0,
+    fresh = 1, time = 0 }, vec3(0.2, 5.0, 0.6), vec3(1, 0, 0))
+  look(I().frame(fish).centre)
+  core.grabDown()
+  h.eq(I().carried(), fish, 'in your hands')
+  look(vec3(0, 5.4, 0.38))
+  h.eq(st().lookItem, bowl)
+  h.eq(key('LMB'), 'Let go: onto the grate')
+  core.grabUp()
+  assert(it.data.grill, 'on the grate')
+  h.eq(itemOf('fish'), nil, 'out of your hands')
+  h.eq(key('E'), 'Turn it')
+  local all = hearth.cookTime(0.5)
+  run(all * 0.5)
+  core.take()
+  assert(it.data.grill.turned > 0.4 and it.data.grill.turned < 0.6, 'turned halfway')
+  h.eq(key('E'), nil, 'only wait')
+  run(all * 0.5)
+  h.eq(key('E'), 'Eat it')
+  core.take()
+  h.eq(it.data.grill, nil, 'eaten')
+  assert(p.comfort.fed and p.comfort.fed > 600, 'it keeps you going')
+  h.eq(core.campsite.helps().line, hearth.FED_LINE)
+  noDrawErrors()
+end
+
+function T.i2b_theFireDiesUnderAFish()
+  local p, it = prof(), I().get(bowl)
+  local wood = p.camp.wood
+  it.data.grill = { c = { id = 'perch', name = 'Perch', kg = 0.5, len = 0.33, value = 5, tier = 'common' }, t = 25, turned = 0.5 }
+  it.data.fuel = 0.5
+  run(1)
+  h.eq(it.data.lit, nil, 'out')
+  look(vec3(0, 5.4, 0.38))
+  p.camp.wood = 0
+  h.eq(key('E'), nil, 'no wood, nothing to do')
+  core.take()
+  assert(st().banner:find('needs wood', 1, true), 'and it says why: ' .. tostring(st().banner))
+  assert(it.data.grill, 'the fish still there')
+  p.camp.wood = 1
+  h.eq(key('E'), 'Put wood in (1)')
+  core.take()
+  h.eq(key('E'), 'Light it')
+  core.take()
+  h.eq(it.data.lit, true, 'burning again')
+  run(60)
+  h.eq(key('E'), 'Eat it', 'and it gets done')
+  it.data.grill = nil
+  p.camp.wood = wood
+end
+
+-- (a thing taken out by its number is let go by a press and a release: the press does nothing to what you look at)
+function T.i2c_aPressWithSomethingInHand()
+  local it = I().get(bowl)
+  hearth.putOut(it.data)
+  it.data.fuel = nil
+  prof().camp.wood = prof().camp.wood + 1
+  core.uiSetDownCamp('wood')
+  local id = itemOf('wood')
+  I().pickUp(id)
+  h.eq(I().carried(), id, 'wood in your hands')
+  look(vec3(0, 5.4, 0.38))
+  h.eq(st().lookItem, bowl)
+  core.grabDown()
+  h.eq(I().carried(), id, 'still the wood, not the bowl')
+  core.grabUp()
+  h.eq(I().carried(), nil, 'let go')
+  h.near(it.data.fuel, hearth.LOG_S, 1, 'into the bowl')
+  h.eq(itemOf('wood'), nil)
+  hearth.light(it.data)
+end
+
+function T.i3_itBurnsDownAndGoesIntoTheBag()
+  local p, it = prof(), I().get(bowl)
+  local wood = p.camp.wood
+  it.data.fuel = 1
+  run(2)
+  h.eq(it.data.lit, nil, 'burnt down')
+  h.eq(p.camp.wood, wood, 'the rest still in the bag')
+  p.camp.wood = 0
+  look(vec3(0, 5.4, 0.38))
+  core.take()
+  h.eq(itemOf('fire'), nil, 'packed') h.eq(camp.count(p, 'fire'), 1)
+end
+
+function T.i4_sittingDown()
+  local p = prof()
+  p.camp.chair = 1
+  core.uiSetDownCamp('chair')
+  local id = itemOf('chair')
+  vehicles[id].pos = vec3(0, 5.2, 0.65)
+  look(vec3(0, 5.2, 0.5))
+  h.eq(key('E'), 'Sit down')
+  core.take()
+  h.eq(core.campsite.seated(), true, 'sitting')
+  h.eq(itemOf('chair'), nil, 'no loose chair to sit inside of')
+  run(1)
+  h.eq(stubs.visible('stow_chair'), 1, 'but there it is, under you')
+  h.eq(stubs.maps.BeamNGFishingSeat, true, 'a step stands you up')
+  h.eq(core.campsite.helps().wait, hearth.SEAT_WAIT, 'the fish come nearer')
+  core.stand()
+  h.eq(core.campsite.seated(), false)
+  assert(itemOf('chair'), 'the chair behind you')
+  run(0.2)
+  h.eq(stubs.maps.BeamNGFishingSeat, nil)
+  noDrawErrors()
+end
+
+function T.i4b_whichChair()
+  local p = prof()
+  p.camp.chair = p.camp.chair + 1
+  core.uiSetDownCamp('chair')
+  local ids = {}
+  for id, it in pairs(I().all()) do if it.kind == 'chair' then ids[#ids + 1] = id end end
+  h.eq(#ids, 2, 'two of them')
+  vehicles[ids[1]].pos, vehicles[ids[2]].pos = vec3(0, 5.2, 0.65), vec3(1.2, 5.2, 0.65)
+  look(vec3(0, 5.2, 0.5))
+  core.take()
+  h.eq(core.campsite.seated(), true)
+  st().lookItem = itemOf('chair')
+  core.take()                                          -- (from the one into the other)
+  h.eq(core.campsite.seated(), true, 'sitting in the other')
+  assert(itemOf('chair'), 'the first one still stands there')
+  core.stand()
+  ids = {}
+  for id, it in pairs(I().all()) do if it.kind == 'chair' then ids[#ids + 1] = id end end
+  h.eq(#ids, 2, 'none lost')
+  local id = ids[1]
+  look(I().frame(id).centre)
+  st().lookItem = id
+  I().get(id).tether = { car = 1 }                     -- (in a pickup's bed)
+  h.eq(key('E'), 'Take', 'no sitting down in a car')
+  for _, i in ipairs(ids) do I().remove(i) end
+end
+
+function T.i5_theTent()
+  local p = prof()
+  p.camp.tent = 1
+  core.uiSetDownCamp('tent')
+  local id = itemOf('tent')
+  vehicles[id].pos = vec3(0, 5.2, 0.35)
+  look(vec3(0, 5.2, 0.35))
+  fwd = vec3(0, -0.9, -0.45):normalized()
+  st().lookItem = id
+  core.take()
+  h.eq(itemOf('tent'), nil, 'out of its bag')
+  local up = itemOf('tentup')
+  assert(up, 'pitched')
+  look(I().frame(up).centre)
+  assert(key('E'):find('Sleep till', 1, true), 'a bed: ' .. tostring(key('E')))
+  core.take()
+  run(4)
+  assert(p.comfort.rested, 'rested')
+  look(I().frame(up).centre)
+  core.grabDown()
+  h.eq(itemOf('tentup'), nil, 'packed up again') assert(itemOf('tent'), 'in its bag')
+  noDrawErrors()
+end
+
+function T.i5b_oneSaveANight()
+  local write, n = jsonWriteFile, 0
+  jsonWriteFile = function(...) n = n + 1 return write and write(...) end
+  prof().boxes.cooler.ice = 5
+  core.passTime(9)
+  jsonWriteFile = write
+  h.eq(n, 1, 'saves in a night')
+  prof().boxes.cooler.ice = 0
+end
+
+function T.i6_whenYouWake()
+  local W = core.campsite
+  local to, long = W.wake(22)
+  h.eq(to, W.DAWN) h.near(long, 8, 1e-9)
+  to, long = W.wake(2)
+  h.eq(to, W.DAWN) h.near(long, 4, 1e-9)
+  to, long = W.wake(10)
+  h.eq(to, W.DUSK) h.near(long, 9.5, 1e-9, 'the day slept away')
 end
 
 function T.j_setDownFromTheBagAndBackAtLevelEnd()

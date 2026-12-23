@@ -68,6 +68,14 @@
   {
    "control": "f",
    "action": "beamngFishing_boatOut"
+  },
+  {
+   "control": "space",
+   "action": "beamngFishing_stand"
+  },
+  {
+   "control": "w",
+   "action": "beamngFishing_stand"
   }
  ]
 }

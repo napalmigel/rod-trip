@@ -44,6 +44,17 @@ function T.aDugSpotGivesOutForAWhile()
   h.eq(#spots, 1, 'the old one forgotten')
 end
 
+function T.sticksAndWormsApart()
+  local spots = {}
+  forage.addSpot(spots, 0, 0, 100, 'sticks')
+  h.eq(forage.spotFree(spots, 0, 0, 160), true, 'worms still there')
+  local ok, wait = forage.spotFree(spots, 1, 1, 160, 'sticks')
+  h.eq(ok, false, 'cleared of sticks')
+  h.near(wait, forage.STICKS_COOLDOWN_S - 60, 1e-9, 'how long')
+  forage.addSpot(spots, 9, 0, 100 + forage.DIG_COOLDOWN_S + 1)
+  h.eq(#spots, 2, 'kept as long as its kind takes')
+end
+
 function T.trapFills()
   local trap = {}
   local half = function() return 0.5 end

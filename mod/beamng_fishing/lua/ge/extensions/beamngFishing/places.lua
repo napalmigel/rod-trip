@@ -6,6 +6,7 @@
 -- Everything is in the car's own frame, the jbeam's: x to its left, y to its rear, z up (m). The packing is pure
 -- (tests/test_places.lua); zones(o) and frame(o) read the car.
 local M = {}
+local gear = require('beamngFishing/gear')
 local props = require('beamngFishing/props')
 
 M.CELL = 0.05               -- m: the grid a floor is packed on
@@ -27,14 +28,15 @@ M.BED_UP = 0.24             -- (radians) ... so steep
 M.LONG_UP, M.LONG_BACK, M.LONG_STEP = 0.36, 0.50, 0.07 -- ... this much over the back seat, its butt this far behind it,
                             -- the next one beside it
 M.LONG_MAX = 5              -- as many
-M.ON_SIDE = { rod_starter = true, rod_carbon = true } -- (folded rods, their reels flat)
+M.ON_SIDE = { rod_starter = true, rod_carbon = true, rod_cat = true } -- (folded rods, their reels flat)
 M.FOLD = { keepnet = 0.2 }  -- of its length: how short a thing folds up
 
 ------------------------------------------------------------------------------------------
 -- the things' models
 
 -- What a thing (stow.lua's) looks like packed: { shape, scale, fold (its length's), box = its model's (props.lua),
--- pose = 'up' (as it stands), 'side' (on its side: a fish, a tyre, a folded rod) or 'lay' (a bank stick) }, or nil: it has no model.
+-- pose = 'up' (as it stands), 'side' (on its side: a fish, a tyre, a folded rod) or 'lay' (a bank stick), also = a second
+-- model in the same place (a rod's reel) }, or nil: it has no model.
 function M.look(t)
   local r = t.rec or {}
   if t.kind == 'fish' then
@@ -48,10 +50,16 @@ function M.look(t)
   end
   local id = t.kind
   if t.kind == 'gear' then
-    id = r.kind == 'rod' and ('rod_' .. tostring(r.id)) or r.kind == 'bait' and ('pack_' .. tostring(r.id))
+    id = (r.kind == 'rod' or r.kind == 'reel') and (r.kind .. '_' .. tostring(r.id)) or r.kind == 'bait' and ('pack_' .. tostring(r.id))
       or r.kind == 'camp' and r.id or r.kind
   end
   if not props[id] then return nil end
+  local reel = r.kind == 'rod' and t.kind == 'gear' and gear.rod(r.id) and 'reel_' .. (r.reel or gear.rod(r.id).comes)
+  if reel and props[reel] then                          -- (as big as the two of them)
+    local a, b, box = props[id], props[reel], {}
+    for k = 1, 3 do box[k], box[k + 3] = math.min(a[k], b[k]), math.max(a[k + 3], b[k + 3]) end
+    return { shape = 'stow_' .. id, also = 'stow_' .. reel, scale = 1, box = box, pose = M.ON_SIDE[id] and 'side' or 'up' }
+  end
   return { shape = id == 'cooler' and '/vehicles/bfish_item/cooler.dae' or ('stow_' .. id), scale = 1, fold = M.FOLD[id],
     box = props[id], pose = id == 'rest' and 'lay' or M.ON_SIDE[id] and 'side' or 'up' }
 end

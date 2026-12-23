@@ -68,6 +68,9 @@ local pockets = require('beamngFishing/pockets')
 local stow = require('beamngFishing/stow')
 local bag = require('beamngFishing/bag')
 M.events = require('beamngFishing/happenings')         -- (the fishing events; not a local: Lua allows 200)
+M.angler = require('beamngFishing/angler')           -- (your hands, the reel at work, the fish on the line)
+M.campsite = require('beamngFishing/campsite')       -- (the chair, the fire bowl and its grate, the tent)
+M.evening = require('beamngFishing/evening')         -- (the bank's sounds: waves, crickets, an owl)
 
 M.ADDON_ID = 'beamng-fishing'        -- the add-on's id in BeamNG.Earth's list (its Options tab)
 M.SETTINGS_PATH = '/settings/beamngFishing/settings.json'
@@ -111,6 +114,8 @@ M.LURE_DEPTH = 0.12         -- m under the surface a lure runs while wound in ..
 M.LURE_SINK = 0.35          -- ... m/s it flutters down when you stop ...
 M.LURE_SINK_MAX = 0.6       -- ... to this deep at most
 M.WAKE_S = 0.45             -- s between the small rings a lure being wound in leaves where the line enters the water
+M.FLOAT_UP_M = 0.55         -- m up the line from a hooked fish the float rides
+M.AGROUND_M = 0.05          -- m over the ground a fish drawn up on the bank slides
 M.BANK_CHECK_S = 0.25       -- s between checks that a fish swinging off to the side is still over water
 M.TACKLE_EYE = { bobber = 0.09, lure = 0.035, sinker = 0.028 }   -- m from a model's origin up to where the line ties on
 
@@ -127,7 +132,7 @@ local cfg = { difficulty = 'normal', hints = true, sounds = true, mouseLook = tr
   remoteShop = false }
 M.LEARN_CARRIES = 5         -- the first carries also show a tip at the crosshair (the cooler), then not
 local st = { phase = 'off', t = 0 }
-local anim = { pitch = 0.55, pitchV = 0, crank = 0, yaw = 0.1, clickT = 0, heading = nil }
+local anim = { pitch = 0.55, pitchV = 0, heading = nil }
 local prof                     -- the profile (profile.lua), loaded on first use
 local uiTimer, clock = 0, 0
 local menuOpen, hudMounted = false, false
@@ -166,7 +171,7 @@ end
 local function diff() return M.DIFFICULTY[cfg.difficulty] or M.DIFFICULTY.normal end
 
 -- The time to strike a bite (s): longer with the rod in a rest (the time to get to it).
-local function strikeWindow() return camp.strikeWindow(diff().window, st.rest ~= nil) end
+local function strikeWindow() return camp.strikeWindow(diff().window, st.rest ~= nil) * M.campsite.helps().window end
 
 local function P()
   if not prof then prof = profile.load() end
@@ -197,6 +202,7 @@ local function weightText(kg)
   return kg < 1 and string.format('%d g', math.floor(kg * 1000 + 0.5)) or string.format('%.2f kg', kg)
 end
 M.weightText = weightText
+function M.weightRound(kg) return (weightText(kg):gsub('%.0+ ', ' ')) end    -- ('3 kg', not '3.00 kg')
 
 -- The hour of day (0..24) on the level's clock (BeamNG's 0 is noon), or nil without a TimeOfDay.
 local function hourNow()
@@ -278,13 +284,15 @@ end
 
 -- Push (on) or pop one of our action maps (core/input/actions/beamngFishing.json "actionMap"): above the game's normal
 -- map (not above its First map: Esc stays the menu), and the keys it binds stop there (trapHandledEvents), so 1..9
--- don't also change the camera nor the mouse grab a node.
-local function setMap(name, on)
+-- don't also change the camera nor the mouse grab a node. top: above the 3D view too, which otherwise keeps the right
+-- mouse button for its own look and never lets the keys have it.
+local function setMap(name, on, top)
   on = on == true
   if (maps[name] or false) == on then return end
   maps[name] = on or nil
   if on then
-    if pushActionMap then pcall(pushActionMap, name) end
+    local push = top and rawget(_G, 'pushActionMapHighestPriority') or pushActionMap
+    if push then pcall(push, name) end
     local am = scenetree.findObject and scenetree.findObject(name .. 'ActionMap')
     if am then pcall(function() am.trapHandledEvents = true end) end
   elseif popActionMap then
@@ -718,7 +726,7 @@ end
 
 local function scheduleBite()
   local ctx = biteCtx()
-  st.wait = species.biteWait(ctx, diff().meanWait, rand)
+  st.wait = species.biteWait(ctx, diff().meanWait, rand) * M.campsite.helps().wait
   st.waitAct = species.activity(ctx)                  -- (the wait shortens or stretches as that changes)
   st.nibbles = math.floor(rand() * 3)                 -- 0..2 twitches before the real thing
   if profile.bait(P()).lure then st.nibbles = 0 end   -- (a predator doesn't nibble a lure: it strikes)
@@ -739,6 +747,7 @@ local function clearLine()
   st.term, st.pauseT, st.pullT, st.rodOff = nil, nil, nil, nil
   st.lineLen, st.towV, st.trolling, st.towCheck, st.towOk = nil, nil, nil, nil, nil
   anim.heading, anim.lureDepth = nil, nil
+  M.angler.unhooked()
 end
 
 -- How good the water is at x, y (scout.quality: its depth and what lies round it), and the probe there; nil on land.
@@ -808,6 +817,7 @@ local function land()
   st.catch = { id = fish.id, name = fish.name, weight = weightText(fish.kg), value = freshness.price(c),
     gold = fish.gold, trophy = fish.trophy == true, junk = fish.junk, tier = fish.tier, new = r.new, best = r.best,
     stored = true, len = fish.len }
+  local dry = st.fight and st.fight.aground             -- (drawn up on the bank: no splash as it's lifted)
   st.fight, st.reeling, st.jump = nil, false, nil
   setPhase('landing')
   -- on the line under the tip as the physical fish (a soft body: it hangs, swings, bends and thrashes); nil if the
@@ -817,10 +827,10 @@ local function land()
   local fwd = core_camera.getForward()
   st.hangItem = items.spawn('fish', c, hook, vec3(fwd.x, fwd.y, 0))
   if st.hangItem then items.get(st.hangItem).hanging = true end
-  sfx.play('splash', 0.8)
+  if not dry then sfx.play('splash', 0.8) end
   sfx.play((fish.gold or fish.trophy) and 'gold' or 'catch')
   local note = fish.trophy and ' - a trophy!' or (r.best and ' - personal best!' or (r.new and ' - new species!' or ''))
-  local text = fish.junk and string.format('You reeled in... a %s.', fish.name:lower())
+  local text = fish.junk and string.format('You reeled in... %s %s.', fish.name:find('^[AEIOU]') and 'an' or 'a', fish.name:lower())
     or string.format('%s%s: %s, $%d%s', fish.gold and 'Golden ' or '', fish.name, weightText(fish.kg), st.catch.value,
       note)
   message(text, 5)
@@ -989,10 +999,12 @@ local function strike()
     rest = st.fromRest == true, night = species.dayPart(hourNow()) == 'night' }
   profile.useBait(pr)
   if not st.fish then reelIn('Nothing lives here.') return end
-  local rod = profile.rod(pr)
-  st.fight = fight.new(st.fish, math.max(fight.LAND_M + 1, d), rand, { strength = rod.strength, reelSpeed = rod.reel,
-    lineMax = rod.line, drag = profile.dragOf(pr, rod.id) or fight.DRAG })   -- (the drag as last set on this rod)
+  local gt = profile.setup(pr)                         -- (the rod and the reel on it)
+  st.fight = fight.new(st.fish, math.max(fight.LAND_M + 1, d), rand, { strength = gt.strength * M.campsite.helps().line,
+    tire = M.campsite.helps().tire, reelSpeed = gt.speed, stick = gt.stick, give = gt.give,
+    lineMax = gt.line, drag = profile.dragOf(pr, gt.rod.id) or fight.DRAG })   -- (the drag as last set on this rod)
   st.fishPos = vec3(spot.x, spot.y, spot.z - 0.35)
+  M.angler.hooked(spot)
   st.lastDist, st.jump = nil, nil
   anim.pitchV = anim.pitchV + 9                       -- the hook set: a yank up
   setPhase('hooked')
@@ -1004,7 +1016,7 @@ end
 local function cast(power)
   local p = player()
   if not p then reelIn() return end
-  local rod = profile.rod(P())
+  local rod = profile.setup(P())
   local cam, hand = viewFrame(p)
   local from = hand or cam.pos
   local f = vec3(cam.fwd.x, cam.fwd.y, 0)
@@ -1164,7 +1176,7 @@ function M.hotbar()
     if not it then
       out[i] = { empty = true }
     elseif it.kind == 'rod' then
-      out[i] = { kind = 'rod', id = it.id, name = gear.rod(it.id).name }
+      out[i] = { kind = 'rod', id = it.id, name = gear.rod(it.id).name, icon = stow.rodIcon(it.id, profile.reelOn(p, it.id)) }
     elseif it.kind == 'camp' then
       out[i] = { kind = 'camp', id = it.id, name = camp.gear(it.id).name, icon = 'camp_' .. it.id, count = camp.count(p, it.id) }
     elseif it.kind == 'ice' then
@@ -1199,7 +1211,7 @@ function M.pocket(n)
       p.baits.minnow = (p.baits.minnow or 0) + forage.empty(it.data)
     end
     local rec = it.data
-    local kind = (rec.kind == 'camp' or rec.kind == 'rod' or rec.kind == 'ice') and rec.kind or 'bait'
+    local kind = (rec.kind == 'camp' or rec.kind == 'rod' or rec.kind == 'reel' or rec.kind == 'ice') and rec.kind or 'bait'
     rec.lit = nil                                      -- (a lantern in the bag is out)
     profile.take(p, rec.key)
     profile.syncHotbar(p)
@@ -1308,6 +1320,11 @@ local function putDown()
   local id = items.carried()
   if not id then return end
   local it, target = items.get(id), st.lookItem and items.get(st.lookItem)
+  if M.campsite.letGo(id, st.lookItem) then            -- (over the fire bowl: onto the grate, into the fire)
+    setMap('BeamNGFishingRotate', false)
+    sendHud()
+    return
+  end
   if it and (it.kind == 'fish' or it.kind == 'ice') and target and containers.isBox(target.kind)
     and onItemEvent('stored', it, st.lookItem) ~= false then
     items.remove(id)
@@ -1341,7 +1358,8 @@ end
 function M.grabDown()
   if menuOpen or paused() then return end
   if st.rest and st.lookItem == st.rest.id then takeRod(true) return end
-  if st.lookBoat and not items.carried() then          -- (the boat: hauled after you while the button's down)
+  if items.carried() then return end                   -- (taken out by its number: this press lets it go, on release)
+  if st.lookBoat then                                  -- (the boat: hauled after you while the button's down)
     if outing.haul(true) and sendHud then sendHud() end
     return
   end
@@ -1352,6 +1370,7 @@ function M.grabDown()
     if sendHud then sendHud() end
     return
   end
+  if st.lookItem and M.campsite.grab(st.lookItem) then return end   -- (a burning bowl, a pitched tent: not lifted)
   if st.lookItem and items.pickUp(st.lookItem) then
     carried()
     sfx.play('tick', 0.5)
@@ -1400,7 +1419,8 @@ local function setDown(rec, at, dir)
   f = f:length() > 1e-3 and f:normalized() or vec3(0, 1, 0)
   if dir then f = dir end
   at = at or (cam.pos + f * 0.9 + vec3(0, 0, -0.5))
-  local kind = (rec.kind == 'rod' or rec.kind == 'ice') and rec.kind or (rec.kind == 'camp' and rec.id) or 'pack'
+  local kind = items.kindOf(rec)
+  if kind == 'chair' and not dir then f = f * -1 end     -- (it faces where you look: the water)
   local id = items.spawn(kind, rec, at, (kind == 'pack' or kind == 'ice') and f:cross(vec3(0, 0, 1)) or f)
   if not id then profile.take(P(), rec.key) save() end
   return id
@@ -1491,6 +1511,12 @@ end
 -- opened (the tackle box); a fish taken out of the keepnet or the livewell; camp gear used (campUse).
 function M.take()
   if menuOpen or paused() then return end
+  local held = items.carried()
+  if (held or st.lookItem) and M.campsite.use(held or st.lookItem, held ~= nil, st.lookItem) then
+    if sendHud then sendHud() end
+    return
+  end
+  if held and st.lookItem and outing.fitReel(held, st.lookItem) then return end   -- (a reel onto a rod lying there)
   if outing.carUse() then return end                   -- (at a car: what's in your hands into it)
   local id = items.carried() or st.lookItem
   local it = id and items.get(id)
@@ -1506,7 +1532,7 @@ function M.take()
     return
   end
   if campUse(id, it) then return end
-  if it.kind ~= 'rod' and it.kind ~= 'pack' and it.kind ~= 'ice' then return end
+  if it.kind ~= 'rod' and it.kind ~= 'reel' and it.kind ~= 'pack' and it.kind ~= 'ice' then return end
   local name = M.itemLabel(id)
   local rec = profile.take(P(), it.data.key)   -- (nil: it was back in the bag already, a copy left lying)
   items.remove(id)
@@ -1550,6 +1576,8 @@ function M.carUse() if not menuOpen and not paused() then outing.carUse() end en
 function M.carPick(v) if not menuOpen and not paused() then outing.carPick(v) end end
 -- F in the boat (BeamNGFishingBoat): out onto the bank.
 function M.boatOut() if not menuOpen and not paused() then outing.stepOut() end end
+-- A step (W) or a jump (Space) while you sit in the chair (BeamNGFishingSeat): up.
+function M.stand() if not menuOpen and not paused() then M.campsite.stand() end end
 -- (the boat's controller: the anchor went down or came up)
 function M.onBoatAnchor(on)
   boat.onAnchor(on)
@@ -1659,10 +1687,12 @@ local function updateGround(p, camPos, camFwd)
     else
       if not (bank and (at - bank.pos):length() < 0.4) then     -- (the water round it asked about again only here)
         bank = { pos = at, yes = forage.isBank(at.x, at.y, at.z, probe) }
+        bank.trees = not bank.yes and M.campsite.treeNear(at, forage.STICKS_TREE_M, forage.STICKS_TALL_M)
       end
-      if bank.yes then
-        local ok, wait = forage.spotFree(dig.spots, at.x, at.y, gameT)
-        ground = { pos = at, ok = ok, wait = wait }
+      if (bank.yes or bank.trees) and not outing.carAhead(camPos, camFwd) then   -- (not through a car)
+        local kind = not bank.yes and 'sticks' or nil
+        local ok, wait = forage.spotFree(dig.spots, at.x, at.y, gameT, kind)
+        ground = { pos = at, ok = ok, wait = wait, kind = kind }
       else
         ground = nil
       end
@@ -1679,6 +1709,13 @@ end
 local function finishDig()
   local at = dig.at
   dig.active = false
+  if dig.kind == 'sticks' then
+    local s = forage.addSpot(dig.spots, at.x, at.y, gameT, 'sticks')
+    s.z = at.z
+    rememberGeo(s)
+    M.campsite.gathered(at)
+    return
+  end
   local pr = P()
   local wapi = earthHas('weather')
   local w = wapi and wapi.weather()
@@ -1700,28 +1737,34 @@ end
 local function updateDig(dt, p)
   if not dig.active then return end
   if p.speed > 1.0 or not ground or (ground.pos - dig.at):length() > 0.6 then
-    stopDig('You stopped digging')
+    stopDig(dig.kind == 'sticks' and 'You stopped gathering' or 'You stopped digging')
     return
   end
   dig.t = dig.t + dt
   dig.stepAt = dig.stepAt - dt
   if dig.stepAt <= 0 then
     dig.stepAt = forage.DIG_STEP_S
-    sfx.play('dig', 0.8, 0.9 + 0.2 * (math.floor(dig.t / forage.DIG_STEP_S) % 3) / 2)
-    visuals.effect('dirt', dig.at, 0.3)
+    if dig.kind == 'sticks' then
+      dig.stepAt = 0.5 + 0.4 * rand()
+      sfx.play('snap', 0.35, 0.5 + 0.25 * rand())        -- (a stick broken to length)
+    else
+      sfx.play('dig', 0.8, 0.9 + 0.2 * (math.floor(dig.t / forage.DIG_STEP_S) % 3) / 2)
+      visuals.effect('dirt', dig.at, 0.3)
+    end
   end
-  if dig.t >= forage.DIG_S then finishDig() return end
+  if dig.t >= dig.secs then finishDig() return end
   if clock - dig.hudAt >= M.UI_FAST_S then dig.hudAt = clock sendHud(p) end
 end
 
 -- The left mouse on a bank (BeamNGFishingDig): held, digging; let go before it's done, it stops.
 function M.digDown()
   if menuOpen or paused() or not (ground and ground.ok) then return end
-  dig.active, dig.t, dig.at, dig.stepAt = true, 0, ground.pos, 0
+  dig.active, dig.t, dig.at, dig.stepAt, dig.kind = true, 0, ground.pos, 0, ground.kind
+  dig.secs = dig.kind == 'sticks' and forage.STICKS_S or forage.DIG_S
 end
 
 function M.digUp()
-  if dig.active then stopDig(dig.t > 0.3 and 'Hold the button to dig' or nil) end
+  if dig.active then stopDig(dig.t > 0.3 and (dig.kind == 'sticks' and 'Hold the button to gather' or 'Hold the button to dig') or nil) end
 end
 
 ------------------------------------------------------------------------------------------
@@ -1867,7 +1910,7 @@ function M.uiBuy(kind, id, into)
   local p = P()
   local held = p.rod
   local walker = player()
-  local toWorld = (kind == 'rod' or kind == 'bait' or kind == 'ice' or kind == 'camp') and walker ~= nil
+  local toWorld = (kind == 'rod' or kind == 'reel' or kind == 'bait' or kind == 'ice' or kind == 'camp') and walker ~= nil
     and walker.walking == true and items.canSpawn()
   if into == 'bag' and pockets.load(p) + bag.gearKg(p) + (kind == 'camp' and items.MASS[id] or 1) <= pockets.CARRY_KG then
     toWorld = false
@@ -1969,7 +2012,7 @@ function M.adjustDrag(dir)
   if math.abs(now - before) < 1e-6 then sfx.play('tick', 0.4) return end   -- (at the end of its travel)
   profile.setDrag(P(), profile.rod(P()).id, now)
   sfx.play('click', 0.6, now > before and 1.25 or 0.8)
-  st.banner = string.format('Drag %d %%%s', math.floor(now * 100 + 0.5), fight.dragTight(now) and ' - tight' or '')
+  st.banner = string.format('Drag %d %%%s', math.floor(now * 100 + 0.5), fight.dragTight(now, f.stick) and ' - tight' or '')
   sendHud()
 end
 
@@ -2177,8 +2220,9 @@ local function profileView(err)
   local lying = {}                                     -- (gear set down in the world: yours, not in the bag)
   for _, rec in ipairs(p.dropped) do lying[rec.kind .. ':' .. rec.id] = true end
   for _, r in ipairs(gear.RODS) do
-    out.rods[#out.rods + 1] = { id = r.id, name = r.name, price = r.price, desc = r.desc, cast = r.cast,
-      strength = r.strength, reel = r.reel, line = r.line, owned = p.rods[r.id] == true, equipped = p.rod == r.id,
+    local gt = profile.setup(p, r.id)
+    out.rods[#out.rods + 1] = { id = r.id, name = r.name, price = r.price, desc = r.desc, cast = gt.cast,
+      holds = gear.holdsKg(gt.strength), reel = gt.reel.id, line = gt.line, owned = p.rods[r.id] == true, equipped = p.rod == r.id,
       lying = lying['rod:' .. r.id] == true, drag = profile.dragOf(p, r.id) or fight.DRAG }
   end
   local walker = player()
@@ -2382,8 +2426,6 @@ local function retrieve(dt, p)
   end
   s.x, s.y = x, y
   rememberGeo(s)
-  anim.clickT = anim.clickT + step
-  if anim.clickT > 0.35 then anim.clickT = 0 sfx.play('click', 0.4) end
 end
 
 -- On a river the current carries the float downstream (drift.lua), until shallows or the bank, the line's end or
@@ -2397,7 +2439,7 @@ local function driftFloat(dt, p)
     st.drift = d
   end
   local flow = water.flowAt(s, s.name)
-  local reach = profile.rod(P()).cast + drift.LINE_SLACK_M
+  local reach = profile.setup(P()).cast + drift.LINE_SLACK_M
   local dx, dy, wake = drift.step(d, dt, flow, { x = s.x - p.pos.x, y = s.y - p.pos.y }, reach)
   if not dx then return end
   local x, y = s.x + dx, s.y + dy
@@ -2455,7 +2497,7 @@ local function scoutWater(p)
     local f = vec3(core_camera.getForward().x, core_camera.getForward().y, 0)
     if f:length() > 1e-3 then
       f = f:normalized()
-      local x, y = scout.candidate(rand, p.pos.x, p.pos.y, f.x, f.y, scout.MIN_R, profile.rod(P()).cast)
+      local x, y = scout.candidate(rand, p.pos.x, p.pos.y, f.x, f.y, scout.MIN_R, profile.setup(P()).cast)
       local q, at = readWater(x, y)
       if q then scout.offer(scouting, x, y, at.z, q, clock) end
     end
@@ -2626,19 +2668,17 @@ local function updateFight(dt, p)
     if not probe(at.x, at.y) then fight.turnBack(f) end
   end
   for _, e in ipairs(fight.takeEvents(f)) do
-    if e == 'jump' and not st.jump then st.jump = { t = 0, life = 0.8 } end
+    if e == 'jump' and not st.jump then st.jump = { t = 0 } end
   end
-  -- the reel's ratchet: a click for every so much line in, a higher one for line going out
   local moved = (st.lastDist or f.dist) - f.dist
   st.lastDist = f.dist
-  anim.clickT = anim.clickT + math.abs(moved)
-  if anim.clickT > 0.35 then
-    anim.clickT = 0
-    sfx.play('click', 0.5, moved > 0 and 1.0 or 1.5)
-  end
+  st.lineIn = dt > 0 and math.max(0, moved / dt) or 0  -- (m/s of line wound in: the handle goes round with it)
   if r == 'landed' then land()
   elseif r == 'snapped' then sfx.play('snap') lose('Snap! The line broke - let go of the reel when it runs.', true)
-  elseif r == 'spooled' then sfx.play('snap') lose('It took all your line. Gone.', true)
+  elseif r == 'spooled' then                           -- (much too big for the tackle: said, with what it holds)
+    sfx.play('snap')
+    lose('It took all your line. ' .. (f.held < 0.6 and string.format('%s was too much for tackle that holds %s.', M.weightRound(f.fish.kg),
+      M.weightRound(gear.holdsKg(profile.setup(P(), st.rest and st.rest.rod).strength))) or 'Gone.'), true)
   elseif r == 'escaped' then lose('The line went slack and it threw the hook.') end
 end
 
@@ -2651,6 +2691,18 @@ airTemp = function()
   local k = env and env.getTemperatureK and env.getTemperatureK()
   if tonumber(k) and k > 150 then return k - 273.15 end
   return freshness.AIR_C
+end
+
+-- The rain now (0..1): BeamNG.Earth's weather, looked at now and then (elsewhere: none).
+local rainAt, rainIs = -99, 0
+function M.rainNow()
+  if clock - rainAt > 5 or clock < rainAt then
+    rainAt = clock
+    local wapi = earthHas('weather')
+    local w = wapi and wapi.weather()
+    rainIs = w and tonumber(w.rain) or 0
+  end
+  return rainIs
 end
 
 -- Time passing for the catch (a second at a time): the cooler's on ice, the fish lying about or in your hands in the
@@ -2673,7 +2725,7 @@ local function ageCatch(dt)
   packed = pockets.age(pr, dt, air) or packed
   if st.catchRecord and not st.hangItem then freshness.age(st.catchRecord, dt, air) end
   ageSaveAt = ageSaveAt + dt
-  if ageSaveAt > 60 then
+  if ageSaveAt > 60 and not M.passing then
     ageSaveAt = 0
     weighBox('cooler')                                 -- (lighter as its ice melts)
     local any = packed or pr.boxes.cooler.ice > 0
@@ -2706,6 +2758,28 @@ local function tickCamp(dt)
       end
     end
   end
+end
+
+-- (what evening.lua asks of the bank)
+M.bankNow = { up = vec3(0, 0, 1), surfaceAt = water.surfaceAt, ground = groundZ,
+  wet = function(x, y) return probe(x, y) ~= nil end,
+  waterZ = function(x, y) local w = probe(x, y) return w and w.z end }
+
+-- The chair, the fire, the tent (campsite.lua) and the bank's sounds (evening.lua). (Not in onUpdate itself: Lua allows a
+-- function 60 names from outside.)
+function M.tickCampsite(dt, walker, camPos, camFwd)
+  if dt > 0 then
+    M.campsite.update(dt, walker)
+    if walker and walker.walking then
+      local o = M.bankNow
+      o.pos, o.fwd, o.clock = camPos, camFwd, clock
+      if clock - (o.at or -9) >= 1 or clock < o.at then  -- (the hour and the weather: once a second)
+        o.at, o.hour, o.tempC, o.rain = clock, hourNow(), airTemp(), M.rainNow()
+      end
+      M.evening.update(dt, o)
+    end
+  end
+  setMap('BeamNGFishingSeat', M.campsite.seated() and not menuOpen)
 end
 
 local function onUpdate(dtReal, dtSim)
@@ -2760,12 +2834,15 @@ local function onUpdate(dtReal, dtSim)
       if grab then setMap('BeamNGFishingGrab', false) end   -- (pushed again: on top of the rod's map)
       setMap('BeamNGFishingGrab', grab)
     end
+    -- (the throw: only with something in your hands. Over the view's own look, unless that's how you look round)
+    setMap('BeamNGFishingThrow', items.carried() ~= nil and not menuOpen and not menuActionActive, cfg.mouseLook)
     setMap(outing.CAR_MAP, st.lookCar ~= nil and items.carried() == nil and not menuOpen)
     updateGround(walker, camPos, camFwd)
     if (dtSim or 0) > 0 then updateDig(dtSim, walker) end
   else
     if items.carried() then items.drop() end
     if maps.BeamNGFishingGrab then setMap('BeamNGFishingGrab', false) end
+    setMap('BeamNGFishingThrow', false)
     st.lookItem, st.lookMarket = nil, nil
     outing.unlook()
     setMap(outing.CAR_MAP, false)
@@ -2782,6 +2859,7 @@ local function onUpdate(dtReal, dtSim)
     tickCamp(dtSim)
   end
   outing.update(dtReal, dtSim or 0, walker)            -- (the boat, the car, a goal's toast)
+  M.tickCampsite(dtSim or 0, walker, camPos, camFwd)
   M.events.update(dtReal, dtSim or 0)
   if M.phoneUp and menuOpen then phone.update(dtReal) end
   if M.mapT then openMap(dtReal) end
@@ -2840,6 +2918,7 @@ local function onUpdate(dtReal, dtSim)
         setPhase('waiting')
         scheduleBite()
         sfx.play('plop')
+        M.evening.splashAt(st.spot)
         visuals.effect('ripple', vec3(st.spot.x, st.spot.y, st.spot.z), 0.6)
         visuals.effect('splash', vec3(st.spot.x, st.spot.y, st.spot.z), 0.3)
       else
@@ -2899,53 +2978,26 @@ local function pitchTarget()
   if ph == 'flying' then return st.t < 0.25 and 0.05 or 0.4 end
   if ph == 'waiting' or ph == 'nibble' then return 0.42 end
   if ph == 'bite' then return 0.55 end
-  if ph == 'hooked' then return 0.7 + 0.35 * math.min(1.2, st.fight and st.fight.tension or 0) end
+  if ph == 'hooked' then return 0.66 + 0.16 * math.min(1.2, st.fight and st.fight.tension or 0) end
   if ph == 'landing' then return 0.55 end                -- (as when ready: the tip, and the fish under it, in view)
   return 0.55
 end
 
--- The fish while it fights: where it is (toward the spot from the player, swung off to the side by its runs, at the
--- line's length), its heading (away on a run, across on a swing, mouth to the rod when reeled), a leap now and then,
--- up at the surface when close.
+-- The fish while it fights: where the fight has it (toward the spot from the player, swung off to the side by its runs, at
+-- the line's length), swimming there (angler.lua): its position, forward and up.
 local function fishPose(p, dt)
-  local f, spot = st.fight, st.spot
-  local away = fishDir(p)
-  local side = vec3(-away.y, away.x, 0)
-  local wob = math.sin(clock * (f.running and 2.3 or 1.1)) * (f.running and 1.2 or 0.6)
-  local at = vec3(p.pos.x, p.pos.y, 0) + away * f.dist + side * wob
-  local depth = (f.dist < 5 or f.fish.junk) and 0.08 or 0.35
-  local target = vec3(at.x, at.y, spot.z - depth)
-  st.fishPos = st.fishPos and (st.fishPos + (target - st.fishPos) * math.min(1, dt * 4)) or target
-  local want = f.running and away or -away
-  if f.running and f.runSide ~= 0 then want = (away - side * (f.runSide * 0.8)):normalized() end   -- (swinging across)
-  anim.heading = anim.heading and (anim.heading + (want - anim.heading) * math.min(1, dt * 3)) or want
-  if anim.heading:length() < 1e-3 then anim.heading = want end
-  anim.heading = anim.heading:normalized()
-  local yaw = f.fish.junk and 0 or math.sin(clock * (f.running and 14 or 6)) * (f.running and 0.35 or 0.15)
-  local fwd = rig.rotate(anim.heading, vec3(0, 0, 1), yaw)
-  local pos = st.fishPos
-  if st.jump then
-    local j = st.jump
-    if not j.started then
-      j.started = true
-      sfx.play('splash', 0.9, 1.1)
-      visuals.effect('splash', vec3(pos.x, pos.y, spot.z), 0.5 + (st.fish.len or 0.4) * 0.5)
-    end
-    j.t = j.t + dt
-    local u = j.t / j.life
-    if u >= 1 then
-      sfx.play('splash', 0.8)
-      visuals.effect('splash', vec3(pos.x, pos.y, spot.z), 0.5 + (st.fish.len or 0.4) * 0.5)
-      visuals.effect('ripple', vec3(pos.x, pos.y, spot.z), 1.2)
-      st.jump = nil
-    else
-      local h = (0.6 + (st.fish.len or 0.4)) * 4 * u * (1 - u)
-      pos = vec3(pos.x, pos.y, spot.z + h - 0.1)
-      local axis = fwd:cross(vec3(0, 0, 1))
-      if axis:length() > 1e-3 then fwd = rig.rotate(fwd, axis:normalized(), (0.5 - u) * 2.2) end   -- nose up, then down
-    end
-  end
-  return pos, fwd
+  local f, away = st.fight, fishDir(p)
+  local at = vec3(p.pos.x, p.pos.y, 0) + away * f.dist
+  -- how deep it is where the fish is; no water there: it's drawn up on the bank, over the ground
+  local z, now = st.spot.z, M.angler.fishAt() or at
+  local g = be and be.getSurfaceHeightBelow and be:getSurfaceHeightBelow(vec3(now.x, now.y, z + 2))
+  local depth = g and g > -1e5 and z - g or st.spot.depth
+  local aground = depth < 0.03 and not p.boat
+  f.aground = aground
+  local pos, fwd, back = M.angler.moveFish(dt, f, at.x, at.y, away, aground and g + M.AGROUND_M or z, depth, st.jump, aground)
+  if st.jump and st.jump.done then st.jump = nil end
+  st.fishPos, anim.heading = pos, vec3(fwd.x, fwd.y, 0)
+  return pos, fwd, back
 end
 
 -- keep: the models drawn this frame (a set, filled in: the camp gear's are in it already)
@@ -2962,7 +3014,8 @@ local function draw(dtReal, keep)
     cam, hand = viewFrame(p)
   end
   local dt = paused() and 0 or math.min(0.05, dtReal or 0)   -- (paused: everything holds still)
-  local rod = st.rest and gear.rod(st.rest.rod) or profile.rod(P())
+  local gt = profile.setup(P(), st.rest and st.rest.rod)
+  local rod = gt.rod
   keep = keep or {}
   local ph = st.phase
   local up = vec3(0, 0, 1)
@@ -2977,8 +3030,12 @@ local function draw(dtReal, keep)
     local shake = 0.004 * tension * tension
     offset = offset + vec3((rand() - 0.5) * shake, (rand() - 0.5) * shake, (rand() - 0.5) * shake)
   end
-  if st.reeling then anim.crank = anim.crank + dt * 14 end
+  if ph == 'charging' and not st.rest then             -- (the arms swung up and back with the rod)
+    offset = offset + cam.up * (0.10 * (st.power or 0)) - cam.fwd * (0.12 * (st.power or 0))
+  end
   local working = st.reeling or st.trolling == true    -- (a lure on the move: wound in, or towed behind the boat)
+  local crank, spool = M.angler.reel(dt, { phase = st.rest and 'off' or ph, working = st.reeling, inward = st.lineIn, turn = gt.turn, tone = gt.tone,
+    outward = ph == 'hooked' and st.fight and st.fight.lineOut or 0 })
 
   -- what is on the line (as cast, while it is out) and its model: the float, a lure or a lead (the float's model
   -- until theirs are built)
@@ -2989,7 +3046,7 @@ local function draw(dtReal, keep)
   local inWater = (ph == 'waiting' or ph == 'nibble' or ph == 'bite') and st.spot
 
   -- where the line goes: the float (a lure just under the surface; a lead's line into the water), or the fish
-  local floatPos, fishPos, fishFwd
+  local floatPos, fishPos, fishFwd, fishUp
   if ph == 'flying' and st.flight then
     local fl = st.flight
     local u = math.min(1, st.t / fl.time)
@@ -3012,15 +3069,13 @@ local function draw(dtReal, keep)
     if ph == 'bite' then z = s.z - 0.09 - 0.02 * math.sin(st.t * 20) end
     floatPos = vec3(s.x, s.y, z)
   elseif ph == 'hooked' and st.fight and st.spot then
-    fishPos, fishFwd = fishPose(p, dt)
-    local toRod = st.tip and flatDir(fishPos, st.tip) or vec3(0, 0, 0)   -- on the line, a little toward the rod
-    floatPos = vec3(fishPos.x, fishPos.y, st.spot.z + 0.01) + toRod * 0.5
+    fishPos, fishFwd, fishUp = fishPose(p, dt)
   end
 
   -- the load on the rod's tip: with no float, a bite shows there (a lead's line: it knocks on a nibble, pulls round
   -- on the bite; a lure pulls it a little while it is wound); in its rest a bite pulls the tip down, jerking, and a
   -- nibble twitches it
-  local tipLoad = ph == 'hooked' and tension or (ph == 'bite' and 0.25 or 0.05)
+  local tipLoad = ph == 'hooked' and math.max(0.05, tension + M.angler.shake()) or (ph == 'bite' and 0.25 or 0.05)
   if inWater and term == 'sinker' then
     tipLoad = ph == 'bite' and (0.7 + 0.1 * math.sin(st.t * 20))
       or (ph == 'nibble' and (0.3 + 0.25 * math.abs(math.sin(st.t * 28))) or 0.2)
@@ -3031,18 +3086,15 @@ local function draw(dtReal, keep)
     if ph == 'bite' then tipLoad = 0.45 + 0.3 * math.sin(st.t * 22)
     elseif ph == 'nibble' then tipLoad = 0.05 + 0.3 * math.abs(math.sin(st.t * 28)) end
   end
-  local pose = { pitch = anim.pitch, yaw = st.rest and 0 or anim.yaw, offset = offset, hand = hand, model = rod.id,
-    crank = anim.crank, tension = tipLoad }
+  local pose = { pitch = anim.pitch, yaw = st.rest and 0 or rig.YAW, roll = not hand and rig.ROLL or 0, offset = offset,
+    hand = hand, model = rod.id, reel = gt.reel.id, crank = crank, spool = spool, tension = tipLoad }
   local _, tip0 = rig.pose(cam, pose)
   local target = fishPos or floatPos
   if target then pose.line = (target - tip0):normalized() end
   local frames, tip = rig.pose(cam, pose)
   st.tip = tip
 
-  visuals.place('rodBase', 'rod_' .. rod.id .. '_base', frames.base, 1)
-  for i = 1, 3 do visuals.place('rodSeg' .. i, 'rod_' .. rod.id .. '_seg' .. i, frames.seg[i], 1) end
-  visuals.place('rodCrank', 'rod_' .. rod.id .. '_crank', frames.crank, 1)
-  keep.rodBase, keep.rodSeg1, keep.rodSeg2, keep.rodSeg3, keep.rodCrank = true, true, true, true, true
+  M.angler.drawRod(keep, rod.id, gt.reel.id, frames, tip, not hand, cam)
   if st.rest then                                      -- the bite bell clipped to the tip, swinging when it rings
     local swing = (ph == 'bite' and 0.6 * math.sin(st.t * 31)) or (ph == 'nibble' and 0.3 * math.sin(st.t * 31)) or 0
     local bup = rig.rotate(up, cam.right, swing)
@@ -3089,14 +3141,17 @@ local function draw(dtReal, keep)
     st.hangPos = mouth - nose * (len * 0.5)              -- (where it falls from, off the hook)
   elseif fishPos then
     visuals.place('fish', 'fish_' .. st.fish.id .. (st.fish.gold and '_gold' or ''),
-      { pos = fishPos, fwd = fishFwd, up = rig.upFor(fishFwd, up) }, st.fish.len or 0.4)
+      { pos = fishPos, fwd = fishFwd, up = fishUp }, st.fish.len or 0.4)
     keep.fish = true
     if term == 'float' then                            -- (a lure or a lead: no float on the line)
-      local ffwd = rig.upFor(up, anim.heading or vec3(0, 1, 0))
-      visuals.place('float', 'bobber', { pos = floatPos, fwd = ffwd, up = up }, 1)
+      -- it rides on the line, pulled out straight, a little up it from the fish
+      local along = (tip - fishPos):normalized()
+      visuals.place('float', 'bobber', { pos = fishPos + along * math.min(M.FLOAT_UP_M, (tip - fishPos):length() * 0.5),
+        fwd = rig.upFor(along, anim.heading or vec3(0, 1, 0)), up = along }, 1)
       keep.float = true
     end
     visuals.drawLine(tip, fishPos, tension, tension > 0.85)
+    M.angler.wake(dt, keep, tip, st.spot.z)
   elseif floatPos and inWater and term == 'lure' then
     -- the lure: its eye toward the rod, its blade spinning while it moves
     local toRod = flatDir(floatPos, tip) or vec3(0, 1, 0)
@@ -3126,7 +3181,7 @@ local function draw(dtReal, keep)
     if f:length() > 1e-3 then
       f = f:normalized()
       local from = hand or cam.pos
-      local d = rod.cast * (0.2 + 0.8 * (st.power or 0))
+      local d = gt.cast * (0.2 + 0.8 * (st.power or 0))
       if clock - (st.ringAt or -1) > 0.1 then          -- (a probe is a raycast: ten times a second is plenty)
         st.ringAt, st.ringSpot = clock, probe(from.x + f.x * d, from.y + f.y * d)
       end
@@ -3149,6 +3204,9 @@ end
 local function drawCamp(dt, keep)
   local all = items.all()
   lanterns.update(dt, all, items.frame, paused())
+  M.campsite.draw(keep, dt <= 0)
+  local me = player()
+  if me and me.walking then M.evening.draw(keep) end   -- (the ducks)
   for id, it in pairs(all) do
     if it.kind == 'lantern' and it.data and it.data.lit then
       local f = items.frame(id)
@@ -3169,6 +3227,15 @@ local function drawCamp(dt, keep)
   end
 end
 
+-- Hours slept through: what you caught ages by them, the ice melts.
+function M.passTime(hours)
+  M.passing = true
+  for _ = 1, math.min(24 * 60, math.floor(hours * 60)) do ageCatch(60) end
+  M.passing = nil
+  weighBox('cooler')
+  save()                                               -- (once, not a minute at a time)
+end
+
 local function drawFailed(err)
   st.drawErrors = (st.drawErrors or 0) + 1
   if st.drawErrors < 5 and log then log('E', 'beamngFishing', 'draw: ' .. tostring(err)) end
@@ -3179,6 +3246,7 @@ local function onPreRender(dtReal)
   if probe and probe.tick then pcall(probe.tick, dtReal) end
   local keep = {}
   local dt = paused() and 0 or math.min(0.05, dtReal or 0)
+  visuals.motes.update(dt)                             -- (the spray, the smoke: what the last frame asked for)
   local ok, err = pcall(drawCamp, dt, keep)
   if not ok then drawFailed(err) end
   ok, err = pcall(outing.draw, keep)                   -- (what's packed in the cars)
@@ -3220,6 +3288,7 @@ function M.itemLabel(id)
   end
   if it.kind == 'ice' then return gear.ICE.name end
   if it.kind == 'rod' then local r = gear.rod(d.id) return r and r.name or 'Rod' end
+  if it.kind == 'reel' then local r = gear.reel(d.id) return r and r.name or 'Reel' end
   if it.kind == 'pack' then
     local b = gear.bait(d.id)
     return (b and b.name or 'Bait') .. (d.count and (' x' .. d.count) or '')
@@ -3268,6 +3337,8 @@ end
 function M.itemKeys(id, carrying)
   local it = items.get(id)
   if not it then return nil end
+  local own = M.campsite.keys(id, carrying, st.lookItem)
+  if own then return own end
   if camp.gear(it.kind) and not carrying then return campKeys(id, it) end
   local keys = {}
   local learning = cfg.carries <= M.LEARN_CARRIES
@@ -3275,7 +3346,7 @@ function M.itemKeys(id, carrying)
     local under = st.lookItem and items.get(st.lookItem)
     local into = (it.kind == 'fish' or it.kind == 'ice') and under and containers.isBox(under.kind)
     keys[#keys + 1] = { key = 'LMB', text = into and ('Let go: into the ' .. boxName(under.kind)) or 'Let go' }
-    keys[#keys + 1] = { key = 'RMB', text = 'Throw' }
+    if cfg.mouseLook then keys[#keys + 1] = { key = 'RMB', text = 'Throw' } end   -- (else that button looks round)
     keys[#keys + 1] = { key = '1', act = 'beamngFishing_slot1', text = '... 8: into that slot' }
     keys[#keys + 1] = { key = 'R', text = '+ mouse: turn', extra = true }
     keys[#keys + 1] = { key = 'MW', text = 'nearer / farther', extra = true }
@@ -3284,7 +3355,9 @@ function M.itemKeys(id, carrying)
   else
     keys[#keys + 1] = { key = 'LMB', text = 'Hold: carry' }
   end
-  if it.kind == 'rod' or it.kind == 'pack' or it.kind == 'ice' then keys[#keys + 1] = { key = 'E', text = 'Take' }
+  if carrying and it.kind == 'reel' and st.lookItem and (items.get(st.lookItem) or {}).kind == 'rod' then
+    keys[#keys + 1] = { key = 'E', text = 'Put it on the ' .. M.itemLabel(st.lookItem) }
+  elseif it.kind == 'rod' or it.kind == 'reel' or it.kind == 'pack' or it.kind == 'ice' then keys[#keys + 1] = { key = 'E', text = 'Take' }
   elseif camp.gear(it.kind) then                       -- (carried camp gear)
     keys[#keys + 1] = { key = 'E', text = it.kind == 'trap' and (tonumber(it.data.minnows) or 0) > 0
       and 'Take the minnows' or (it.kind == 'boat' and outing.canInflate(player()) and 'Pump it up') or 'Into your backpack' }
@@ -3327,6 +3400,12 @@ function M.itemInfo(id)
     return { name = spec.name, detail = table.concat(parts, ' · ') }
   end
   if it.kind == 'ice' then return { name = gear.ICE.name, detail = weightText(gear.ICE.kg) } end
+  if (it.kind == 'rod' and gear.rod(d.id)) or (it.kind == 'reel' and gear.reel(d.id)) then
+    local rl = gear.reel(it.kind == 'rod' and items.reelOf(d) or d.id)
+    local gt = it.kind == 'rod' and gear.setup(gear.rod(d.id), rl)
+    local holds = 'fish up to ' .. M.weightRound(gear.holdsKg((gt or rl).strength))
+    return { name = M.itemLabel(id), detail = (gt and rl.name .. ' · ' or '') .. holds }
+  end
   if it.kind == 'pack' then
     local b = gear.bait(d.id)
     return { name = b and b.name or 'Bait', detail = d.count and (d.count .. ' in the pack') or nil }
@@ -3347,15 +3426,15 @@ function M.itemInfo(id)
       detail = n > 0 and string.format('%d minnow%s in it', n, n == 1 and '' or 's')
         or (it.wet and 'Fishing' or 'Empty')
     end
-    return { name = g.name, detail = detail }
+    return { name = g.name, detail = M.campsite.detail(id) or detail }
   end
   return { name = M.itemLabel(id) }
 end
 
 local function hudState(p)
   local pr = P()
-  local rod, bait = profile.rod(pr), profile.bait(pr)
-  local s = { phase = st.phase, money = pr.money, rod = rod.id, rodName = rod.name, bait = bait.id,
+  local rod, bait = profile.setup(pr), profile.bait(pr)
+  local s = { phase = st.phase, money = pr.money, rod = rod.rod.id, rodName = rod.rod.name, reelName = rod.reel.name, bait = bait.id,
     baitName = bait.name, baitCount = bait.id == 'none' and -1 or (pr.baits[bait.id] or 0),
     cooler = math.floor(profile.boxLoad(pr, 'cooler') * 10 + 0.5) / 10, capacity = profile.capacity(pr),
     coolerCount = #pr.cooler, coolerName = profile.boxSpec(pr, 'cooler').name, difficulty = cfg.difficulty,
@@ -3376,6 +3455,13 @@ local function hudState(p)
     s.target = { name = site.name, detail = (site.label or 'Market') .. (open > 0
       and string.format(' · %d order%s today', open, open == 1 and '' or 's') or '') }
     s.itemKeys = { { key = 'E', text = 'Sell & buy' } }
+  elseif ground and ground.kind == 'sticks' then       -- sticks under the trees
+    s.look = 'Fallen sticks'
+    local detail = ground.ok and 'Wood for a fire'
+      or string.format('Cleared - more in %d min', math.max(1, math.ceil((ground.wait or 0) / 60)))
+    if dig.active then detail = string.format('Gathering... %d %%', math.floor(100 * dig.t / dig.secs)) end
+    s.target = { name = s.look, detail = detail }
+    s.itemKeys = ground.ok and { { key = 'LMB', act = 'beamngFishing_dig', text = dig.active and 'Keep holding' or 'Hold: gather sticks' } } or {}
   elseif ground then                                   -- a bank to dig for worms in (the same card as an item's)
     s.look = 'Soft bank'
     local detail = ground.ok and 'Worms in it'
@@ -3385,8 +3471,9 @@ local function hudState(p)
     s.itemKeys = ground.ok and { { key = 'LMB', act = 'beamngFishing_dig', text = dig.active and 'Keep holding' or 'Hold: dig for worms' } } or {}
   end
   -- digging: how far along (0..1)
-  if dig.active then s.dig = math.min(1, dig.t / forage.DIG_S) end
+  if dig.active then s.dig = math.min(1, dig.t / dig.secs) end
   outing.hud(s, p)                                     -- (a goal reached, the boat's dials, a car or the boat looked at)
+  M.campsite.hud(s)                                    -- (sitting; warm, fed, rested)
   M.events.hud(s, st)                                  -- (a contest's standing, an event's stand looked at)
   for _, it in ipairs(s.slots) do
     it.active = (it.kind == 'rod' and st.phase ~= 'off' and it.id == pr.rod) or (it.kind == 'bait' and it.id == bait.id)
@@ -3429,7 +3516,8 @@ local function hudState(p)
     -- the drag (in tension's units: a mark on its scale; dragSetting: 0 loosest .. 1 tightest), the line running off
     -- it (m/s), set so tight a lunge can break the line; the rod's angle: its leverage (0..1), against or with the
     -- run, where the fish is from the view (deg, + right) and the way it swings (-1 left, 1 right, 0 none)
-    s.drag, s.dragSetting, s.dragTight = f.drag, fight.dragSetting(f.drag), fight.dragTight(f.drag)
+    s.drag, s.dragSetting, s.dragTight = f.drag, fight.dragSetting(f.drag), fight.dragTight(f.drag, f.stick)
+    s.heavy = f.held < 0.7                             -- (much stronger than the tackle holds)
     s.dragSlip, s.lineOut = f.slipping == true, f.lineOut or 0
     local off = st.rodOff or 0
     s.angle, s.against, s.following = f.lever or 0, fight.against(f, off), fight.following(f, off)
@@ -3492,6 +3580,8 @@ local function resetLevel()
   dig.spots, dig.active, ground, bank = {}, false, nil, nil
   setMap('BeamNGFishingDig', false)
   outing.forget()
+  M.campsite.leave(true)
+  M.evening.forget()
   M.events.forget()
   M.begun = false
   st = { phase = (st.phase == 'off' or st.rest) and 'off' or 'ready', t = 0 }   -- (a rod in its rest: in the bag)
@@ -3528,6 +3618,28 @@ local function onExtensionLoaded()
       hint(text, 7)
     end })
   M.setupPhone()
+  M.campsite.setup({ P = P, save = save, st = function() return st end, send = function() if sendHud then sendHud() end end,
+    player = player, setDown = setDown, note = outing.note, hour = hourNow, rain = M.rainNow, passTime = M.passTime,
+    take = function(rec) profile.forget(P(), rec.key) end,
+    setHour = function(h)
+      local env = rawget(_G, 'core_environment')
+      if env and env.setTimeOfDay then pcall(env.setTimeOfDay, { time = (h / 24 - 0.5) % 1 }) end
+    end,
+    -- (BeamNG.Earth on the real clock: moving it would turn that setting off. Set to manual, or elsewhere: it's yours)
+    clockIsReal = function()
+      local e = rawget(_G, 'beamngEarth_settings')
+      if not (e and e.get) or (getCurrentLevelIdentifier and getCurrentLevelIdentifier() ~= 'beamng_earth') then return false end
+      local ok, mode = pcall(e.get, 'skyMode')
+      return ok and mode ~= 'manual'
+    end,
+    wet = function(x, y, z)
+      local w = water.surfaceAt({ x = x, y = y })
+      if not w then return false end
+      if z then return w.z > z + 0.02 end
+      local ground = be and be.getSurfaceHeightBelow and be:getSurfaceHeightBelow(vec3(x, y, w.z + 2))
+      return not ground or ground < w.z
+    end })
+  lights.register('campfire', M.campsite.lightAt)
   local api = earthHas('options')
   if api then applyOptions(api.addonOptions(M.ADDON_ID)) end
   -- (loaded with the game's menu up, after a reload: the mouse stays the menu's; onMenuActionMapEnabled says only
@@ -3539,6 +3651,7 @@ end
 local function onExtensionUnloaded()
   for id in pairs(items.all()) do items.remove(id) end
   outing.leave(player())
+  M.campsite.leave()
   visuals.clear()
   lanterns.clear()
   stalls.clear()
@@ -3546,6 +3659,8 @@ local function onExtensionUnloaded()
   setMap('BeamNGFishingRod', false)
   setMap('BeamNGFishingWalk', false)
   setMap('BeamNGFishingGrab', false)
+  setMap('BeamNGFishingThrow', false)
+  setMap('BeamNGFishingSeat', false)
   setMap('BeamNGFishingDig', false)
   setMap(outing.CAR_MAP, false)
   setMap(outing.BOAT_MAP, false)
@@ -3561,6 +3676,7 @@ local function onBeamNGEarthRebased()
   water.forget()
   scout.forget(scouting)                               -- (read again within seconds)
   bank = nil
+  M.evening.rebased()
   for _, sp in ipairs(dig.spots) do                    -- (the spots dug out found again too)
     if sp.lat and api then
       local x, y = api.toGame(sp.lat, sp.lon, sp.h)
@@ -3576,6 +3692,7 @@ local function onBeamNGEarthRebased()
   if s.qx then s.qx, s.qy = s.qx + d.x, s.qy + d.y end
   if st.flight then st.flight.from, st.flight.to = st.flight.from + d, st.flight.to + d end
   if st.fishPos then st.fishPos = st.fishPos + d end
+  M.angler.shift(d)
   visuals.shift(d)
 end
 
@@ -3631,6 +3748,7 @@ M.onBeamNGEarthTeleported = function()
   stalls.teleported()                                  -- (far from the market you were at)
   mk.at, mk.site, mk.dist, mk.checkAt = nil, nil, nil, 0
   M.events.forget()
+  M.evening.forget()
 end
 M.onBeamNGEarthWorldReady = function() water.forget() scout.forget(scouting) end
 M.onBeamNGEarthRebased = onBeamNGEarthRebasedAll

@@ -75,5 +75,103 @@
   "description": "AudioMaster",
   "fileName": "art/sound/beamngFishing/goal.wav",
   "preload": true
+ },
+ "bfish_reel": {
+  "name": "bfish_reel",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/reel.wav",
+  "preload": true
+ },
+ "bfish_drag": {
+  "name": "bfish_drag",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/drag.wav",
+  "preload": true
+ },
+ "bfish_fire": {
+  "name": "bfish_fire",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/fire.wav",
+  "preload": true
+ },
+ "bfish_sizzle": {
+  "name": "bfish_sizzle",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/sizzle.wav",
+  "preload": true
+ },
+ "bfish_match": {
+  "name": "bfish_match",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/match.wav",
+  "preload": true
+ },
+ "bfish_zipper": {
+  "name": "bfish_zipper",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/zipper.wav",
+  "preload": true
+ },
+ "bfish_creak": {
+  "name": "bfish_creak",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/creak.wav",
+  "preload": true
+ },
+ "bfish_munch": {
+  "name": "bfish_munch",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/munch.wav",
+  "preload": true
+ },
+ "bfish_crickets": {
+  "name": "bfish_crickets",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/crickets.wav",
+  "preload": true
+ },
+ "bfish_frog": {
+  "name": "bfish_frog",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/frog.wav",
+  "preload": true
+ },
+ "bfish_owl": {
+  "name": "bfish_owl",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/owl.wav",
+  "preload": true
+ },
+ "bfish_loon": {
+  "name": "bfish_loon",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/loon.wav",
+  "preload": true
+ },
+ "bfish_lapping": {
+  "name": "bfish_lapping",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/lapping.wav",
+  "preload": true
+ },
+ "bfish_quack": {
+  "name": "bfish_quack",
+  "class": "SFXProfile",
+  "description": "AudioMaster",
+  "fileName": "art/sound/beamngFishing/quack.wav",
+  "preload": true
  }
 }

@@ -1968,6 +1968,416 @@
    }
   ]
  },
+ "bfishv_reel_dark": {
+  "name": "bfishv_reel_dark",
+  "mapTo": "bfishv_reel_dark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "29194473-c4e2-51f7-83f0-c909e6fa1990",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0103,
+     0.011,
+     0.0123,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.45
+   }
+  ]
+ },
+ "bfishv_reel_penny_line": {
+  "name": "bfishv_reel_penny_line",
+  "mapTo": "bfishv_reel_penny_line",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "5f333285-30ee-5be3-8592-a8a2fc3eb25f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_penny_line.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_penny_metal": {
+  "name": "bfishv_reel_penny_metal",
+  "mapTo": "bfishv_reel_penny_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "6b97b082-c217-52f8-8599-9f2ac963ab8d",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3231,
+     0.3515,
+     0.3813,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ]
+ },
+ "bfishv_reel_penny_paint": {
+  "name": "bfishv_reel_penny_paint",
+  "mapTo": "bfishv_reel_penny_paint",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "8666e056-cc89-5d32-a5f0-b1813fdb1782",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.45,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_penny_paint.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_steel": {
+  "name": "bfishv_reel_steel",
+  "mapTo": "bfishv_reel_steel",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "67f09520-529a-5b14-8a51-ff407cf84ac2",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.4564,
+     0.4851,
+     0.5149,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ]
+ },
+ "bfishv_rod_starter_grip": {
+  "name": "bfishv_rod_starter_grip",
+  "mapTo": "bfishv_rod_starter_grip",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "086d74d9-a61b-5bfd-a6dd-30ce902a0330",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.85,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/starter_grip.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_knob": {
+  "name": "bfishv_reel_knob",
+  "mapTo": "bfishv_reel_knob",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "16a5720d-7092-58f1-be6c-2866c3d6fbe7",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0123,
+     0.013,
+     0.0144,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.7
+   }
+  ]
+ },
+ "bfishv_reel_swift_line": {
+  "name": "bfishv_reel_swift_line",
+  "mapTo": "bfishv_reel_swift_line",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "16a8ff2f-5bf0-5baf-801d-bd814682d695",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_swift_line.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_swift_metal": {
+  "name": "bfishv_reel_swift_metal",
+  "mapTo": "bfishv_reel_swift_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "75c4cdaf-aa4b-52b6-b921-4fc4cea9a8c8",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.1022,
+     0.2542,
+     0.6308,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ]
+ },
+ "bfishv_reel_swift_paint": {
+  "name": "bfishv_reel_swift_paint",
+  "mapTo": "bfishv_reel_swift_paint",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "eb89ec57-3b91-59dc-bac1-95ea75bfc7c9",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.45,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_swift_paint.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_ox_line": {
+  "name": "bfishv_reel_ox_line",
+  "mapTo": "bfishv_reel_ox_line",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "cf81c1c5-135e-5614-a257-74078254e43f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_ox_line.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_ox_metal": {
+  "name": "bfishv_reel_ox_metal",
+  "mapTo": "bfishv_reel_ox_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "4a87bc45-82fe-5d11-b203-ce4ede58b539",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.5776,
+     0.305,
+     0.0423,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ]
+ },
+ "bfishv_reel_ox_paint": {
+  "name": "bfishv_reel_ox_paint",
+  "mapTo": "bfishv_reel_ox_paint",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "8c398215-366c-5d5a-981c-e6dc8d9fb162",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.45,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_ox_paint.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_brass_line": {
+  "name": "bfishv_reel_brass_line",
+  "mapTo": "bfishv_reel_brass_line",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "445916bc-c073-5359-aa2d-76cd41d2a226",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_brass_line.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_brass_metal": {
+  "name": "bfishv_reel_brass_metal",
+  "mapTo": "bfishv_reel_brass_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "7753bcb9-0324-595d-b57a-fd3b615772ba",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.7454,
+     0.5271,
+     0.117,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ]
+ },
+ "bfishv_reel_brass_paint": {
+  "name": "bfishv_reel_brass_paint",
+  "mapTo": "bfishv_reel_brass_paint",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "12176b49-69b2-5250-af42-33db95ed8a26",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.75,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_brass_paint.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_wood": {
+  "name": "bfishv_reel_wood",
+  "mapTo": "bfishv_reel_wood",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "e27d8f93-7f3d-597e-8979-f3875de01c51",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.1559,
+     0.0595,
+     0.0194,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.42
+   }
+  ]
+ },
+ "bfishv_reel_red": {
+  "name": "bfishv_reel_red",
+  "mapTo": "bfishv_reel_red",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "3588f0ee-df3c-5991-aa7e-8dd85a25f2be",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.4508,
+     0.0194,
+     0.013,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.4
+   }
+  ]
+ },
+ "bfishv_reel_titan_line": {
+  "name": "bfishv_reel_titan_line",
+  "mapTo": "bfishv_reel_titan_line",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "32bb043d-8422-59d7-807f-ea4ae338893a",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_titan_line.color.png"
+   }
+  ]
+ },
+ "bfishv_reel_titan_metal": {
+  "name": "bfishv_reel_titan_metal",
+  "mapTo": "bfishv_reel_titan_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "3f035a86-337f-5464-9070-9a6029d970dc",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.552,
+     0.5776,
+     0.6038,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ]
+ },
+ "bfishv_reel_titan_paint": {
+  "name": "bfishv_reel_titan_paint",
+  "mapTo": "bfishv_reel_titan_paint",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "549a3146-e28d-5879-acc3-e9a38b4e3dd6",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.75,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/reel_titan_paint.color.png"
+   }
+  ]
+ },
  "bfishv_rod_starter_blank": {
   "name": "bfishv_rod_starter_blank",
   "mapTo": "bfishv_rod_starter_blank",
@@ -2007,26 +2417,6 @@
    }
   ]
  },
- "bfishv_rod_starter_grip": {
-  "name": "bfishv_rod_starter_grip",
-  "mapTo": "bfishv_rod_starter_grip",
-  "class": "Material",
-  "version": 1.5,
-  "persistentId": "086d74d9-a61b-5bfd-a6dd-30ce902a0330",
-  "Stages": [
-   {
-    "baseColorFactor": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "metallicFactor": 0.0,
-    "roughnessFactor": 0.85,
-    "baseColorMap": "/art/shapes/beamngFishing/rod/starter_grip.color.png"
-   }
-  ]
- },
  "bfishv_rod_starter_metal": {
   "name": "bfishv_rod_starter_metal",
   "mapTo": "bfishv_rod_starter_metal",
@@ -2043,46 +2433,6 @@
     ],
     "metallicFactor": 0.85,
     "roughnessFactor": 0.28
-   }
-  ]
- },
- "bfishv_rod_starter_reel": {
-  "name": "bfishv_rod_starter_reel",
-  "mapTo": "bfishv_rod_starter_reel",
-  "class": "Material",
-  "version": 1.5,
-  "persistentId": "9834c342-360a-50f8-a2b2-460ffe9e723a",
-  "Stages": [
-   {
-    "baseColorFactor": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "metallicFactor": 0.45,
-    "roughnessFactor": 0.35,
-    "baseColorMap": "/art/shapes/beamngFishing/rod/starter_reel.color.png"
-   }
-  ]
- },
- "bfishv_rod_starter_spool": {
-  "name": "bfishv_rod_starter_spool",
-  "mapTo": "bfishv_rod_starter_spool",
-  "class": "Material",
-  "version": 1.5,
-  "persistentId": "a4a9265d-db98-5756-84a4-8f18d08d6411",
-  "Stages": [
-   {
-    "baseColorFactor": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "metallicFactor": 0.0,
-    "roughnessFactor": 0.5,
-    "baseColorMap": "/art/shapes/beamngFishing/rod/starter_spool.color.png"
    }
   ]
  },
@@ -2184,46 +2534,6 @@
    }
   ]
  },
- "bfishv_rod_carbon_reel": {
-  "name": "bfishv_rod_carbon_reel",
-  "mapTo": "bfishv_rod_carbon_reel",
-  "class": "Material",
-  "version": 1.5,
-  "persistentId": "8b7b9ab4-a405-52ac-a398-a43d84be9286",
-  "Stages": [
-   {
-    "baseColorFactor": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "metallicFactor": 0.45,
-    "roughnessFactor": 0.35,
-    "baseColorMap": "/art/shapes/beamngFishing/rod/carbon_reel.color.png"
-   }
-  ]
- },
- "bfishv_rod_carbon_spool": {
-  "name": "bfishv_rod_carbon_spool",
-  "mapTo": "bfishv_rod_carbon_spool",
-  "class": "Material",
-  "version": 1.5,
-  "persistentId": "9fc4ee27-8c7b-54bc-9505-3d533ccb7660",
-  "Stages": [
-   {
-    "baseColorFactor": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "metallicFactor": 0.0,
-    "roughnessFactor": 0.5,
-    "baseColorMap": "/art/shapes/beamngFishing/rod/carbon_spool.color.png"
-   }
-  ]
- },
  "bfishv_rod_carbon_wrap": {
   "name": "bfishv_rod_carbon_wrap",
   "mapTo": "bfishv_rod_carbon_wrap",
@@ -2241,6 +2551,104 @@
     "metallicFactor": 0.0,
     "roughnessFactor": 0.4,
     "baseColorMap": "/art/shapes/beamngFishing/rod/carbon_wrap.color.png"
+   }
+  ]
+ },
+ "bfishv_rod_cat_blank": {
+  "name": "bfishv_rod_cat_blank",
+  "mapTo": "bfishv_rod_cat_blank",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "e6f8ed05-b0c5-55a0-9949-d7113bf7ddc6",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/cat_blank.color.png"
+   }
+  ]
+ },
+ "bfishv_rod_cat_dark": {
+  "name": "bfishv_rod_cat_dark",
+  "mapTo": "bfishv_rod_cat_dark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d81cf611-8d73-5fbc-b9c7-d9cab920fcd1",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0103,
+     0.011,
+     0.0123,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.45
+   }
+  ]
+ },
+ "bfishv_rod_cat_grip": {
+  "name": "bfishv_rod_cat_grip",
+  "mapTo": "bfishv_rod_cat_grip",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "0fb3f00f-5f3d-56c0-b8a3-d3873e69649c",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.85,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/cat_grip.color.png"
+   }
+  ]
+ },
+ "bfishv_rod_cat_metal": {
+  "name": "bfishv_rod_cat_metal",
+  "mapTo": "bfishv_rod_cat_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "385e26e1-8277-5a0a-bee0-938968a4a280",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.2542,
+     0.2747,
+     0.2961,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ]
+ },
+ "bfishv_rod_cat_wrap": {
+  "name": "bfishv_rod_cat_wrap",
+  "mapTo": "bfishv_rod_cat_wrap",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "0d2384c1-2402-5bfe-befc-2be28738c3ec",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.4,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/cat_wrap.color.png"
    }
   ]
  },
@@ -2322,46 +2730,6 @@
    }
   ]
  },
- "bfishv_rod_deepsea_reel": {
-  "name": "bfishv_rod_deepsea_reel",
-  "mapTo": "bfishv_rod_deepsea_reel",
-  "class": "Material",
-  "version": 1.5,
-  "persistentId": "744dd3e0-3cdb-5d07-b032-7b5c958a1531",
-  "Stages": [
-   {
-    "baseColorFactor": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "metallicFactor": 0.45,
-    "roughnessFactor": 0.35,
-    "baseColorMap": "/art/shapes/beamngFishing/rod/deepsea_reel.color.png"
-   }
-  ]
- },
- "bfishv_rod_deepsea_spool": {
-  "name": "bfishv_rod_deepsea_spool",
-  "mapTo": "bfishv_rod_deepsea_spool",
-  "class": "Material",
-  "version": 1.5,
-  "persistentId": "15b18ac0-11f6-559d-9d97-6e41452f977b",
-  "Stages": [
-   {
-    "baseColorFactor": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "metallicFactor": 0.0,
-    "roughnessFactor": 0.5,
-    "baseColorMap": "/art/shapes/beamngFishing/rod/deepsea_spool.color.png"
-   }
-  ]
- },
  "bfishv_rod_deepsea_wrap": {
   "name": "bfishv_rod_deepsea_wrap",
   "mapTo": "bfishv_rod_deepsea_wrap",
@@ -2379,6 +2747,104 @@
     "metallicFactor": 0.0,
     "roughnessFactor": 0.4,
     "baseColorMap": "/art/shapes/beamngFishing/rod/deepsea_wrap.color.png"
+   }
+  ]
+ },
+ "bfishv_rod_titan_blank": {
+  "name": "bfishv_rod_titan_blank",
+  "mapTo": "bfishv_rod_titan_blank",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d54bf05e-7c1d-5ad4-ba23-6e7d93359922",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.32,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/titan_blank.color.png"
+   }
+  ]
+ },
+ "bfishv_rod_titan_dark": {
+  "name": "bfishv_rod_titan_dark",
+  "mapTo": "bfishv_rod_titan_dark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "e6d96a27-196b-5754-a25f-0b89ede2187e",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0103,
+     0.011,
+     0.0123,
+     1.0
+    ],
+    "metallicFactor": 0.3,
+    "roughnessFactor": 0.45
+   }
+  ]
+ },
+ "bfishv_rod_titan_grip": {
+  "name": "bfishv_rod_titan_grip",
+  "mapTo": "bfishv_rod_titan_grip",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "15d8e0cb-3f61-5e0f-9f02-67d5d53cb1bd",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.85,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/titan_grip.color.png"
+   }
+  ]
+ },
+ "bfishv_rod_titan_metal": {
+  "name": "bfishv_rod_titan_metal",
+  "mapTo": "bfishv_rod_titan_metal",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d98115aa-01f5-5393-a96c-1fd08397f700",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.552,
+     0.5776,
+     0.6038,
+     1.0
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.28
+   }
+  ]
+ },
+ "bfishv_rod_titan_wrap": {
+  "name": "bfishv_rod_titan_wrap",
+  "mapTo": "bfishv_rod_titan_wrap",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "ca7b34c6-64db-52e2-b8f6-48972492b088",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.4,
+    "baseColorMap": "/art/shapes/beamngFishing/rod/titan_wrap.color.png"
    }
   ]
  },
@@ -3105,6 +3571,241 @@
     ],
     "metallicFactor": 0.1,
     "roughnessFactor": 0.35
+   }
+  ]
+ },
+ "bfishv_camp_rubber": {
+  "name": "bfishv_camp_rubber",
+  "mapTo": "bfishv_camp_rubber",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "156429d7-97be-5669-965a-bafb46150053",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0086,
+     0.0091,
+     0.0103,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8
+   }
+  ]
+ },
+ "bfishv_camp_seat": {
+  "name": "bfishv_camp_seat",
+  "mapTo": "bfishv_camp_seat",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "9a844332-0979-506e-afc8-1c838b92dd40",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.92,
+    "baseColorMap": "/art/shapes/beamngFishing/camp/seat.color.png"
+   }
+  ]
+ },
+ "bfishv_camp_tube": {
+  "name": "bfishv_camp_tube",
+  "mapTo": "bfishv_camp_tube",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "17cee974-4567-5441-b6b7-676c06aae3c9",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0252,
+     0.0284,
+     0.0307,
+     1.0
+    ],
+    "metallicFactor": 0.7,
+    "roughnessFactor": 0.38
+   }
+  ]
+ },
+ "bfishv_camp_steel": {
+  "name": "bfishv_camp_steel",
+  "mapTo": "bfishv_camp_steel",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "97e948de-190f-5286-ba3d-5b90ff74f787",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.55,
+    "roughnessFactor": 0.62,
+    "baseColorMap": "/art/shapes/beamngFishing/camp/steel.color.png"
+   }
+  ]
+ },
+ "bfishv_camp_bark": {
+  "name": "bfishv_camp_bark",
+  "mapTo": "bfishv_camp_bark",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d2924bbf-42f5-5da0-b9c4-ed0db5e33f61",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.95,
+    "baseColorMap": "/art/shapes/beamngFishing/camp/bark.color.png"
+   }
+  ]
+ },
+ "bfishv_camp_cut": {
+  "name": "bfishv_camp_cut",
+  "mapTo": "bfishv_camp_cut",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "ddab0f9f-ff42-5561-a2fe-1a9c9985b2da",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.85,
+    "baseColorMap": "/art/shapes/beamngFishing/camp/cut.color.png"
+   }
+  ]
+ },
+ "bfishv_camp_rope": {
+  "name": "bfishv_camp_rope",
+  "mapTo": "bfishv_camp_rope",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "08f337f4-d8e3-566b-9517-5f999025a449",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.4851,
+     0.3813,
+     0.1946,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.95
+   }
+  ]
+ },
+ "bfishv_camp_canvas": {
+  "name": "bfishv_camp_canvas",
+  "mapTo": "bfishv_camp_canvas",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "3e3d391d-fbc7-5c03-8988-5c16fa57f7c4",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.95,
+    "baseColorMap": "/art/shapes/beamngFishing/camp/canvas.color.png"
+   }
+  ]
+ },
+ "bfishv_camp_pole": {
+  "name": "bfishv_camp_pole",
+  "mapTo": "bfishv_camp_pole",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "369c595f-dd49-589a-b759-f9b74a55d789",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.7,
+    "baseColorMap": "/art/shapes/beamngFishing/camp/cut.color.png"
+   }
+  ]
+ },
+ "bfishv_camp_groundsheet": {
+  "name": "bfishv_camp_groundsheet",
+  "mapTo": "bfishv_camp_groundsheet",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "e9ad0870-9846-5de0-8da3-33596d6a5f2b",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0168,
+     0.0203,
+     0.0232,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6
+   }
+  ]
+ },
+ "bfishv_camp_pillow": {
+  "name": "bfishv_camp_pillow",
+  "mapTo": "bfishv_camp_pillow",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "4a3fd929-b2b9-5e42-9929-bdc0adf0ce41",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3968,
+     0.3763,
+     0.305,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.95
+   }
+  ]
+ },
+ "bfishv_camp_quilt": {
+  "name": "bfishv_camp_quilt",
+  "mapTo": "bfishv_camp_quilt",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "08fe7541-9310-50a2-831e-86b7ea7f832b",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8,
+    "baseColorMap": "/art/shapes/beamngFishing/camp/quilt.color.png"
    }
   ]
  },

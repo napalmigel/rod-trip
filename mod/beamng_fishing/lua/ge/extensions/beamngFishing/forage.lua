@@ -1,6 +1,6 @@
--- Finding your own bait: digging for worms in the soft ground of a bank, and a minnow trap left in the water that
--- fills with live bait (gear.lua's 'minnow') as time goes by. Where the bank is, how many worms a dig turns up, how a
--- dug spot gives out for a while, how fast a trap fills. Pure: the water is asked of through a probe passed in, the
+-- Finding your own: digging for worms in the soft ground of a bank, sticks for a fire gathered under trees, and a minnow
+-- trap left in the water that fills with live bait (gear.lua's 'minnow') as time goes by. Where the bank is, how many worms
+-- a dig turns up, how a dug or cleared spot gives out for a while, how fast a trap fills. Pure: the water is asked of through a probe passed in, the
 -- random source too (tests/test_forage.lua); core.lua does the looking, the digging and the trap's clock.
 local M = {}
 
@@ -17,6 +17,13 @@ M.DIG_RAIN_BONUS = 1        -- in the rain (they come up), and
 M.DIG_NIGHT_BONUS = 1       -- at night (night crawlers)
 M.DIG_RAIN = 0.3            -- rain (0..1) that counts as rain
 M.DIG_STEP_S = 0.45         -- s between the scrapes you hear (and the dirt thrown up)
+
+-- sticks for the fire, gathered under trees
+M.STICKS_S = 4.5            -- s for a bundle of them (hold the left mouse)
+M.STICKS_TREE_M = 5         -- m: no further from a tree or a bush than this
+M.STICKS_TALL_M = 1.2       -- m: how tall that has to be
+M.STICKS_SPOT_M = 5         -- m round a spot cleared of them ...
+M.STICKS_COOLDOWN_S = 1500  -- ... for so long (s, game time)
 
 -- the minnow trap
 M.TRAP_SETTLE_S = 5         -- s in the water before it starts to fish
@@ -54,23 +61,26 @@ function M.isBank(x, y, z, probe)
   return false
 end
 
--- Can x, y be dug now (now: game time, s)? true, or false and the seconds until it can.
-function M.spotFree(spots, x, y, now)
-  local wait = 0
+local function cooldown(kind) return kind == 'sticks' and M.STICKS_COOLDOWN_S or M.DIG_COOLDOWN_S end
+
+-- Can x, y be dug now (now: game time, s)? true, or false and the seconds until it can. kind: 'sticks' (gathered there), nil:
+-- worms.
+function M.spotFree(spots, x, y, now, kind)
+  local wait, r = 0, kind == 'sticks' and M.STICKS_SPOT_M or M.DIG_SPOT_M
   for _, s in ipairs(spots) do
-    local left = s.t + M.DIG_COOLDOWN_S - now
-    if left > 0 and (s.x - x) ^ 2 + (s.y - y) ^ 2 < M.DIG_SPOT_M ^ 2 then wait = math.max(wait, left) end
+    local left = s.t + cooldown(s.kind) - now
+    if s.kind == kind and left > 0 and (s.x - x) ^ 2 + (s.y - y) ^ 2 < r ^ 2 then wait = math.max(wait, left) end
   end
   if wait > 0 then return false, wait end
   return true
 end
 
 -- A spot dug out at now (and the ones that have recovered forgotten). Returns the spot.
-function M.addSpot(spots, x, y, now)
+function M.addSpot(spots, x, y, now, kind)
   for i = #spots, 1, -1 do
-    if now - spots[i].t >= M.DIG_COOLDOWN_S then table.remove(spots, i) end
+    if now - spots[i].t >= cooldown(spots[i].kind) then table.remove(spots, i) end
   end
-  local s = { x = x, y = y, t = now }
+  local s = { x = x, y = y, t = now, kind = kind }
   spots[#spots + 1] = s
   return s
 end

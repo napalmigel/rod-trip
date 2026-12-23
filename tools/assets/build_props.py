@@ -19,7 +19,9 @@ import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import camp_shapes  # noqa: E402
 import dae  # noqa: E402
+import reels  # noqa: E402
 import shapes  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -30,10 +32,12 @@ NS = uuid.UUID('1f0f3a1e-2b3c-4d5e-8f90-a1b2c3d4e5f6')
 GROUP = 'bfish_body'
 
 # default masses (kg) for the items that are not fish (fish get theirs at spawn)
-MASS = {'cooler': 4.0, 'rod_starter': 0.45, 'rod_carbon': 0.35, 'rod_deepsea': 0.9, 'pack_worm': 0.2,
+MASS = {'cooler': 4.0, 'rod_starter': 0.49, 'rod_carbon': 0.38, 'rod_cat': 1.1, 'rod_deepsea': 1.35, 'rod_titan': 3.05,
+        'reel_penny': 0.24, 'reel_swift': 0.22, 'reel_ox': 0.7, 'reel_brass': 0.8, 'reel_titan': 2.1, 'pack_worm': 0.2,
         'pack_bread': 0.4, 'pack_spinner': 0.1, 'pack_shrimp': 0.25, 'pack_sinker': 0.3, 'junk_boot': 0.7,
         'junk_tyre': 9.0, 'freezer': 45.0, 'keepnet': 1.5, 'livewell': 18.0, 'ice': 2.5, 'pack_minnow': 0.6,
-        'rest': 0.35, 'lantern': 1.1, 'trap': 0.9, 'boat': 28.0}
+        'rest': 0.35, 'lantern': 1.1, 'trap': 0.9, 'boat': 28.0, 'chair': 2.6, 'fire': 7.0, 'wood': 3.0, 'tent': 4.5,
+        'tentup': 4.6}
 
 
 def vmesh(mesh, name):
@@ -157,6 +161,12 @@ def outward(pts, tris):
     return out
 
 
+def on_part(title, mesh_name):
+    """A mesh on another part's nodes (a reel on a rod): no nodes of its own, so it weighs in the rod's."""
+    return {'information': {'authors': 'Rod Trip', 'name': title, 'value': 0}, 'slotType': 'bfish_item_reel',
+            'flexbodies': [['mesh', '[group]:', 'nonFlexMaterials'], [mesh_name, [GROUP], []]]}
+
+
 def part(name, title, mesh_name, cage, mass_default):
     pts, refs, tris, scaled = cage['pts'], cage['refs'], cage['tris'], cage['scaled']
     n = len(pts)
@@ -227,8 +237,16 @@ def main():
                                      MASS['cooler'])
     else:
         add('cooler', 'Cooler', shapes.prop_cooler(), cage_box, MASS['cooler'], 0.0)
-    for rid in shapes.RODS:
-        add('rod_' + rid, rid + ' rod', shapes.rod_folded(rid), cage_box, MASS['rod_' + rid], 0.0, 0.02)
+    # the reels, and the rods with a slot for one (their cages as big as with the reel they come with)
+    for rid in reels.REELS:
+        add('reel_' + rid, rid + ' reel', reels.whole(rid), cage_box, MASS['reel_' + rid], 0.0, 0.02)
+        parts['bfish_on_' + rid] = on_part(rid + ' reel, on a rod', 'bfishv_reel_' + rid)
+    for rid, r in shapes.RODS.items():
+        pid = 'rod_' + rid
+        add(pid, rid + ' rod', shapes.rod_folded(rid), cage_box, MASS[pid], 0.0, 0.02)
+        both = shapes.Mesh(pid).merge(shapes.rod_folded(rid)).merge(reels.whole(r['comes']))
+        parts['bfish_' + pid] = part('bfish_' + pid, rid + ' rod', 'bfishv_' + pid, cage_box(both, 0.0, 0.02), MASS[pid])
+        parts['bfish_' + pid]['slots'] = [['type', 'default', 'description'], ['bfish_item_reel', 'bfish_on_' + r['comes'], 'Reel']]
     for bid, fn in shapes.PACKS.items():
         add('pack_' + bid, bid, fn(), cage_box, MASS['pack_' + bid], 0.0, 0.015)
     # the other containers (flat-bottomed ones on a 3 x 3 grid: they ride in a pickup's bed) and a bag of ice
@@ -241,6 +259,11 @@ def main():
     add('lantern', 'Storm lantern', shapes.camp_lantern(), cage_box, MASS['lantern'], 0.0)
     add('trap', 'Minnow trap', shapes.camp_trap(), cage_open, MASS['trap'])
     add('boat', 'Inflatable boat (packed)', shapes.camp_boat(), cage_box, MASS['boat'], 0.0, 0.02, 3)
+    add('chair', 'Folding chair', camp_shapes.chair(), cage_box, MASS['chair'], 0.0)
+    add('fire', 'Fire bowl', camp_shapes.fire(), cage_box, MASS['fire'], 0.0)
+    add('wood', 'Firewood', camp_shapes.wood(), cage_box, MASS['wood'], 0.0)
+    add('tent', 'Tent (packed)', camp_shapes.tent(), cage_box, MASS['tent'], 0.0)
+    add('tentup', 'Tent', camp_shapes.tentup(), cage_open, MASS['tentup'])
 
     write_props(sizes)
 
@@ -273,6 +296,8 @@ def main():
                                   'metallicFactor': metal, 'roughnessFactor': rough}]}
         if name in shapes.MAPS:
             mats[name]['Stages'][0]['baseColorMap'] = shapes.MAPS[name]
+        if name in shapes.NORMALS:
+            mats[name]['Stages'][0]['normalMap'] = shapes.NORMALS[name]
         if a < 1:                                                   # (see-through: the keepnet's mesh)
             mats[name]['Stages'][0]['opacityFactor'] = a
             mats[name].update({'translucent': True, 'translucentZWrite': False, 'castShadows': False})

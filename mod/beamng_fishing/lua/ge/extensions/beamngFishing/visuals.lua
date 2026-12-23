@@ -1,13 +1,15 @@
 -- The models in the world: the rod's parts, the float, the fish, the splashes and ripples, each a TSStatic of ours
 -- (no collision, not saved) moved every frame (onPreRender), and the line drawn between the rod's tip and the float.
 -- Game only. The models and their materials: art/shapes/beamngFishing (tools/assets/build.py).
-local M = {}
+local motes = require('beamngFishing/motes')
+local M = { motes = motes }
 
 M.DIR = '/art/shapes/beamngFishing/'
 M.MATERIALS = M.DIR .. 'main.materials.json'
 M.PACKED_MATERIALS = '/vehicles/bfish_item/main.materials.json'   -- (the packed things' models: the items' own)
 M.LINE_R = 0.0016               -- the line's radius (m): a thin cylinder reads better than a 1 px line
-M.EFFECTS = 6                   -- ripples and splashes at once
+M.LINE_NEAR_R = 0.0005          -- ... and before your eyes, along the rod
+M.EFFECTS = 16                  -- ripples, boils and splashes at once
 
 local objs = {}                 -- key -> { id, shape }
 local effects = {}              -- { kind, pos, t, life, size }
@@ -95,11 +97,13 @@ function M.clear()
     if obj then obj:delete() end
   end
   objs, effects = {}, {}
+  motes.clear()
 end
 
 -- Forget them without deleting (the level unloaded them already).
 function M.forget()
   objs, effects = {}, {}
+  motes.forget()
 end
 
 ------------------------------------------------------------------------------------------
@@ -121,20 +125,28 @@ function M.drawLine(tip, at, tension, danger)
   end
 end
 
+-- Straight from point to point (the line from the reel through the guides to the tip).
+function M.drawPath(points)
+  if not debugDrawer then return end
+  for i = 2, #points do debugDrawer:drawCylinder(points[i - 1], points[i], M.LINE_NEAR_R, C_LINE) end
+end
+
 ------------------------------------------------------------------------------------------
 -- splashes and ripples: short-lived, expanding, then sinking out of sight (their foam can't fade)
 
--- kind 'ripple' (a ring spreading on the surface) or 'splash' (a crown of spray); size: its scale (m). Each takes
--- one of EFFECTS slots (its own model while it lasts), the oldest given up when all are busy.
-function M.effect(kind, pos, size)
+-- kind 'ripple' (a ring spreading on the surface), 'boil' (a swirl where a fish turned under it; fwd: its way) or
+-- 'splash' (a crown of spray); size: its scale (m). Each takes one of EFFECTS slots (its own model while it lasts), the
+-- oldest given up when all are busy.
+local LIFE = { ripple = 1.1, boil = 1.3 }
+function M.effect(kind, pos, size, fwd)
+  if kind == 'splash' and motes.splash(pos, size or 1) then return end     -- (real spray, where the engine can)
   local slot, oldest = nil, nil
   for i = 1, M.EFFECTS do
     local e = effects[i]
     if not e then slot = i; break end
     if not oldest or e.t / e.life > effects[oldest].t / effects[oldest].life then oldest = i end
   end
-  effects[slot or oldest] = { kind = kind, pos = vec3(pos), t = 0, life = kind == 'ripple' and 1.1 or 0.5,
-    size = size or 1 }
+  effects[slot or oldest] = { kind = kind, pos = vec3(pos), t = 0, life = LIFE[kind] or 0.5, size = size or 1, fwd = fwd }
 end
 
 -- Shift what is kept in world coordinates by d (BeamNG.Earth moved its origin).
@@ -158,7 +170,7 @@ function M.updateEffects(dt, keep)
       else
         local key = 'fx' .. i
         local s, z
-        if e.kind == 'ripple' then
+        if e.kind == 'ripple' or e.kind == 'boil' then
           s = e.size * (0.15 + 1.1 * math.sqrt(u))
           z = e.pos.z + 0.01 - 0.12 * math.max(0, u - 0.6)        -- sinks away at the end
           s = vec3(s, s, 1)
@@ -166,7 +178,7 @@ function M.updateEffects(dt, keep)
           s = e.size * math.sin(math.pi * math.min(1, u * 1.1)) * 0.9 + 0.01
           z = e.pos.z - 0.25 * u * u
         end
-        M.place(key, e.kind, { pos = vec3(e.pos.x, e.pos.y, z), fwd = FLAT.fwd, up = FLAT.up }, s)
+        M.place(key, e.kind, { pos = vec3(e.pos.x, e.pos.y, z), fwd = e.fwd or FLAT.fwd, up = FLAT.up }, s)
         keep[key] = true
       end
     end

@@ -20,6 +20,7 @@ def rgb(h):
 
 MATERIALS = {}
 MAPS = {}                   # material -> its colour texture (a game path): painted skins (fish_textures.py, rod_textures.py)
+NORMALS = {}                # material -> its normal map (the gloves, the sleeves: hands.py)
 FISH_TEX = '/art/shapes/beamngFishing/fish/'
 ROD_TEX = '/art/shapes/beamngFishing/rod/'
 
@@ -594,43 +595,42 @@ def tyre():
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# rods: base (handle, reel seat, reel), three blank segments, the crank
+# rods: base (handle and reel seat), the blank in three segments; what's on the seat is reels.py's
 
+# comes: the reel it's sold with (gear.lua's), for the packed rod's shape
 RODS = {
-    'starter': dict(blank='#d8b35a', wrap='#7a2a1e', grip='#c8a070', reel='#b8322a', spool='#e8e4da',
-                    metal='#9aa0a6', segs=[(0.62, 0.0085, 0.0065), (0.6, 0.0065, 0.0045), (0.55, 0.0045, 0.0022)]),
-    'carbon':  dict(blank='#1e2a44', wrap='#c8a040', grip='#2a2a2c', reel='#c9ccd0', spool='#3a6ab0',
-                    metal='#d0d4d8', segs=[(0.72, 0.0085, 0.0062), (0.7, 0.0062, 0.0042), (0.66, 0.0042, 0.0018)]),
-    'deepsea': dict(blank='#f0f0ec', wrap='#2a5aa8', grip='#1c1c1e', reel='#d8a830', spool='#2a2a2e',
-                    metal='#e0c060', segs=[(0.55, 0.013, 0.010), (0.52, 0.010, 0.0075), (0.48, 0.0075, 0.004)]),
+    'starter': dict(blank='#d8b35a', wrap='#7a2a1e', trim='#d6c27a', metal='#9aa0a6', comes='penny',
+                    segs=[(0.62, 0.0085, 0.0065), (0.6, 0.0065, 0.0045), (0.55, 0.0045, 0.0022)]),
+    'carbon':  dict(blank='#1e2a44', wrap='#c8a040', trim='#d6c27a', metal='#d0d4d8', comes='swift',
+                    segs=[(0.72, 0.0085, 0.0062), (0.7, 0.0062, 0.0042), (0.66, 0.0042, 0.0018)]),
+    'cat':     dict(blank='#7d8432', wrap='#1f2022', trim='#e07a20', metal='#8a8f94', comes='ox',
+                    segs=[(0.66, 0.0110, 0.0088), (0.64, 0.0088, 0.0062), (0.60, 0.0062, 0.0032)]),
+    'deepsea': dict(blank='#f0f0ec', wrap='#2a5aa8', trim='#e8e8ea', metal='#e0c060', comes='brass',
+                    segs=[(0.55, 0.013, 0.010), (0.52, 0.010, 0.0075), (0.48, 0.0075, 0.004)]),
+    'titan':   dict(blank='#1b1c20', wrap='#b8902e', trim='#f0dc9a', metal='#c4c8cc', comes='titan',
+                    segs=[(0.46, 0.0145, 0.0122), (0.44, 0.0122, 0.0094), (0.42, 0.0094, 0.0056)]),
 }
-REEL_C = (0.0, 0.035, -0.055)      # the reel's centre (under the rod, ahead of the hand)
-CRANK_AXLE = (0.028, 0.035, -0.055)
-
-
 # per rod: what its grip is (cork, or EVA foam), its blank's finish, and how glossy its paint is
 ROD_LOOK = {'starter': dict(grip='cork', blank='glass'), 'carbon': dict(grip='eva', blank='carbon'),
-            'deepsea': dict(grip='eva_ribbed', blank='glass')}
+            'cat': dict(grip='cork', blank='glass'), 'deepsea': dict(grip='eva_ribbed', blank='glass'),
+            'titan': dict(grip='eva', blank='carbon', gimbal=True, rollers=True)}
 
 
 def rod_materials(rid):
-    """Painted (rod_textures.py): the blank, the grips, the thread wraps, the reel's body, its spool of line; the
-    metal plain."""
+    """Painted (rod_textures.py): the blank, the grips, the thread wraps; the metal plain."""
     r = RODS[rid]
     T = ROD_TEX + rid + '_'
     return {
         'blank': tex_mat(f'bfish_rod_{rid}_blank', T + 'blank.color.png', 0.0, 0.32),
         'grip': tex_mat(f'bfish_rod_{rid}_grip', T + 'grip.color.png', 0.0, 0.85),
         'wrap': tex_mat(f'bfish_rod_{rid}_wrap', T + 'wrap.color.png', 0.0, 0.4),
-        'reel': tex_mat(f'bfish_rod_{rid}_reel', T + 'reel.color.png', 0.45, 0.35),
-        'spool': tex_mat(f'bfish_rod_{rid}_spool', T + 'spool.color.png', 0.0, 0.5),
         'metal': mat(f'bfish_rod_{rid}_metal', r['metal'], 0.85, 0.28),
         'dark': mat(f'bfish_rod_{rid}_dark', '#1a1b1d', 0.3, 0.45),
     }
 
 
 def rod_base(rid):
-    """The handle and the reel: its origin at the reel seat (the hand), the rod along +y; the blank stub up to where
+    """The handle: its origin at the reel seat (the hand), the rod along +y; the blank stub up to where
     the first segment starts (rig.BLANK_START)."""
     M = rod_materials(rid)
     m = Mesh(f'rod_{rid}_base')
@@ -638,7 +638,7 @@ def rod_base(rid):
     # the butt cap, the rear grip (swelling where the hand holds it), the reel seat with its hood and nut, the fore
     # grip, the winding check and the blank's stub
     lathe(m, o, [(-0.408, 0.0), (-0.407, 0.009), (-0.404, 0.0155), (-0.398, 0.0185), (-0.390, 0.019), (-0.380, 0.019)],
-          M['dark'], sides=18)
+          M['metal' if ROD_LOOK[rid].get('gimbal') else 'dark'], sides=18)
     lathe(m, o, [(-0.380, 0.0172), (-0.340, 0.0186), (-0.270, 0.0186), (-0.150, 0.0170), (-0.060, 0.0158),
                  (-0.032, 0.0155)], M['grip'], sides=18, vtile=0.06)
     lathe(m, o, [(-0.032, 0.0148), (-0.028, 0.0150), (-0.012, 0.0144), (-0.008, 0.0128)], M['metal'], sides=16)
@@ -650,38 +650,25 @@ def rod_base(rid):
     lathe(m, o, [(0.166, 0.0100), (0.176, 0.0100)], M['wrap'], sides=12)
     pipe(m, [(0, 0.170, -0.0095), (0, 0.172, -0.016), (0, 0.178, -0.016), (0, 0.180, -0.0095)], 0.0008, M['metal'], 6)
 
-    # the reel, under the seat: its stem, the gearbox housing, the rotor, the spool of line, the drag knob, the bail
-    cx, cy, cz = REEL_C
-    pipe(m, [(0, 0.012, -0.012), (0, 0.022, -0.026), (0, 0.030, -0.034)], 0.0042, M['reel'], 8)
-    lathe(m, (0, 0.012, -0.0118), [(-0.012, 0.0), (-0.010, 0.004), (0.022, 0.004), (0.024, 0.0)], M['reel'], sides=8)
-    lathe(m, (cx, cy, cz), [(-0.034, 0.0), (-0.032, 0.008), (-0.026, 0.016), (-0.016, 0.0205), (-0.006, 0.021),
-                            (0.0, 0.019)], M['reel'], sides=18, vtile=0.05)
-    sphere(m, (cx + 0.013, cy - 0.012, cz), 0.0125, M['reel'], rings=6, segs=12, squash=(0.8, 1.0, 1.0))
-    lathe(m, (cx, cy - 0.012, cz), [(0.013, 0.005), (0.022, 0.0048), (0.028, 0.0042)], M['metal'], sides=10, axis='x')
-    lathe(m, (cx, cy, cz), [(0.0, 0.0165), (0.002, 0.024), (0.010, 0.0262), (0.012, 0.0255)], M['reel'], sides=18)
-    lathe(m, (cx, cy, cz), [(0.011, 0.0248), (0.013, 0.0248), (0.014, 0.0212)], M['metal'], sides=18)
-    lathe(m, (cx, cy, cz), [(0.014, 0.0212), (0.033, 0.0204)], M['spool'], sides=18)
-    lathe(m, (cx, cy, cz), [(0.033, 0.0212), (0.034, 0.0248), (0.037, 0.0248), (0.039, 0.0175)], M['metal'], sides=18)
-    lathe(m, (cx, cy, cz), [(0.039, 0.0112), (0.041, 0.0118), (0.049, 0.0112), (0.052, 0.006), (0.053, 0.0)],
-          M['dark'], sides=12)
-    for sx in (1, -1):                                 # the rotor's arms, forward to the bail
-        pipe(m, [(cx + sx * 0.025, cy + 0.006, cz), (cx + sx * 0.0285, cy + 0.020, cz),
-                 (cx + sx * 0.0275, cy + 0.030, cz)], 0.0022, M['reel'], 6)
-    bail = [(cx + 0.0275 * math.cos(a), cy + 0.030 + 0.006 * math.sin(a), cz + 0.0275 * math.sin(a))
-            for a in [math.pi * k / 14 for k in range(15)]]
-    pipe(m, bail, 0.0011, M['metal'], 6)
-    sphere(m, (cx + 0.0275, cy + 0.030, cz), 0.0032, M['metal'], rings=4, segs=8)     # the line roller
     return m
 
 
-def _guide(m, M, gy, r, size):
-    """A guide on the blank's underside at gy (blank radius r there): thread-wrapped feet, a frame and its ring."""
+def _guide(m, M, gy, r, size, roller=False):
+    """A guide on the blank's underside at gy (blank radius r there): thread-wrapped feet, a frame and its ring (roller: a
+    little wheel the line runs over, between two cheeks)."""
     lathe(m, (0, 0, 0), [(gy - 0.011, r * 1.25), (gy - 0.004, r * 1.25)], M['wrap'], sides=10)
     lathe(m, (0, 0, 0), [(gy + 0.004, r * 1.25), (gy + 0.011, r * 1.25)], M['wrap'], sides=10)
     h = size * 1.6
     ring_z = -r - h - size
     pipe(m, [(0, gy - 0.008, -r * 1.1), (0, gy - 0.003, -r - h * 0.6), (0, gy, ring_z + size)], 0.0007, M['metal'], 5)
     pipe(m, [(0, gy + 0.008, -r * 1.1), (0, gy + 0.003, -r - h * 0.6), (0, gy, ring_z + size)], 0.0007, M['metal'], 5)
+    if roller:
+        for sx in (-1, 1):
+            lathe(m, (0, gy, ring_z + size * 0.2), [(sx * size * 0.62, 0.0), (sx * size * 0.62, size * 1.05), (sx * size * 0.86, size * 1.0),
+                                                    (sx * size * 0.88, 0.0)], M['metal'], sides=14, axis='x')
+        lathe(m, (0, gy, ring_z + size * 0.35), [(-size * 0.62, size * 0.66), (0.0, size * 0.44), (size * 0.62, size * 0.66)], M['dark'],
+              sides=12, axis='x')
+        return
     torus(m, (0, gy, ring_z), size, 0.0011, M['metal'], axis='y', seg=14, sides=5)
 
 
@@ -698,23 +685,51 @@ def rod_seg(rid, i):
     for j, f in enumerate(places):
         gy = length * f
         size = (0.0105, 0.0075, 0.0052)[i] * (1 - 0.15 * j)
-        _guide(m, M, gy, rad(gy), size)
+        _guide(m, M, gy, rad(gy), size, ROD_LOOK[rid].get('rollers'))
     if i == 2:                                         # the tip top: a small ring on a tube at the very end
         lathe(m, (0, 0, 0), [(length - 0.006, r1 * 1.3), (length, r1 * 1.3)], M['metal'], sides=10)
         torus(m, (0, length + 0.001, -r1 - 0.0028), 0.0026, 0.0008, M['metal'], axis='y', seg=12, sides=5)
     return m
 
 
-def rod_crank(rid):
-    """The reel's handle, its origin at the axle (it turns about x): a hub, an arm down, a T-knob."""
+PIECES = 9                 # the blank as drawn in the hand: nine short pieces, so that it bends in a curve (rig.lua)
+GUIDES = {0: [0.82], 1: [0.38, 0.86], 2: [0.30, 0.62, 0.92]}   # where the guides are along each of the three segments
+
+
+def rod_piece(rid, k):
+    """The k-th (0..8) ninth of the blank, its origin at its butt, along +y: a third of a segment, a hair longer than its
+    length (the next one starts inside it: no gap where it bends), with the guides that are on it."""
     M = rod_materials(rid)
-    m = Mesh(f'rod_{rid}_crank')
-    lathe(m, (0, 0, 0), [(0.0, 0.0055), (0.002, 0.0062), (0.006, 0.0058), (0.0075, 0.0)], M['reel'], sides=12,
-          axis='x')
-    pipe(m, [(0.004, 0, -0.002), (0.0045, 0, -0.024), (0.005, 0, -0.045)], 0.0024, M['reel'], 8)
-    lathe(m, (0, 0, -0.045), [(0.004, 0.0028), (0.007, 0.0028), (0.009, 0.0058), (0.016, 0.0064), (0.021, 0.0055),
-                              (0.023, 0.0)], M['grip'], sides=12, axis='x', vtile=0.03)
+    i, part = k // 3, k % 3
+    length, r0, r1 = RODS[rid]['segs'][i]
+    a, b = r0 + (r1 - r0) * part / 3, r0 + (r1 - r0) * (part + 1) / 3
+    n = length / 3
+    m = Mesh(f'rod_{rid}_piece{k + 1}')
+    last = k == PIECES - 1
+    lathe(m, (0, 0, 0), [(0.0, a), (n + (0 if last else 0.004), b)], M['blank'], sides=14, vtile=0.12)
+    if part == 0:
+        lathe(m, (0, 0, 0), [(0.0, a * 1.22), (0.022, a * 1.18)], M['wrap'], sides=14)
+    for j, f in enumerate(GUIDES[i]):
+        if int(f * 3) == part:
+            gy = f * length - part * n
+            _guide(m, M, gy, a + (b - a) * gy / n, (0.0105, 0.0075, 0.0052)[i] * (1 - 0.15 * j), ROD_LOOK[rid].get('rollers'))
+    if last:                                           # the tip top
+        lathe(m, (0, 0, 0), [(n - 0.006, b * 1.3), (n, b * 1.3)], M['metal'], sides=10)
+        torus(m, (0, n + 0.001, -b - 0.0028), 0.0026, 0.0008, M['metal'], axis='y', seg=12, sides=5)
     return m
+
+
+def rod_guides(rid):
+    """Where the line runs under the blank: per guide its piece (1..9), how far along it and how far under its middle its
+    ring is (m), for rig.lua."""
+    out = []
+    for i in range(3):
+        length, r0, r1 = RODS[rid]['segs'][i]
+        for j, f in enumerate(GUIDES[i]):
+            part = int(f * 3)
+            size = (0.0105, 0.0075, 0.0052)[i] * (1 - 0.15 * j)
+            out.append((i * 3 + part + 1, f * length - part * length / 3, r0 + (r1 - r0) * f + size * 2.6))
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -739,6 +754,40 @@ def bobber():
 def ripple():
     m = Mesh('ripple')
     ring(m, (0, 0, 0), 0.86, 1.0, 20, FOAM, z=0.0)
+    return m
+
+
+def _streak(m, pts, material):
+    """A flat ribbon of foam on the water along pts [(x, y, half width)], seen from above and below."""
+    ids = []
+    for i, (x, y, w) in enumerate(pts):
+        a = pts[max(0, i - 1)]
+        b = pts[min(len(pts) - 1, i + 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(dx, dy) or 1.0
+        ids.append((m.v((x - dy / n * w, y + dx / n * w, 0)), m.v((x + dy / n * w, y - dx / n * w, 0))))
+    for (a, b), (c, d) in zip(ids, ids[1:]):
+        m.both([a, b, d, c], material)
+
+
+def wake():
+    """The V a moving line cuts on the water, its point at the origin, going along +y (1 m long, scaled by the speed)."""
+    m = Mesh('wake')
+    for sx in (1, -1):
+        for start, wide, thick in ((0.0, 0.30, 0.020), (0.22, 0.20, 0.014)):
+            _streak(m, [(sx * (0.01 + wide * t ** 0.85), -start - (1.0 - start) * t, thick * math.sin(math.pi * min(1, t * 1.15 + 0.08)) + 0.001)
+                        for t in [k / 10 for k in range(11)]], FOAM)
+    return m
+
+
+def boil():
+    """The swirl on the surface where a fish turned under it: three broken arms of foam winding out (1 m across)."""
+    m = Mesh('boil')
+    for arm in range(3):
+        a0 = 2 * math.pi * arm / 3
+        _streak(m, [((0.22 + 0.72 * t) * math.cos(a0 + 2.0 * t), (0.22 + 0.72 * t) * math.sin(a0 + 2.0 * t),
+                     0.055 * math.sin(math.pi * (0.06 + 0.9 * t)) * (0.75 + 0.5 * hash01(arm, k)))
+                    for k, t in enumerate(q / 9 for q in range(10))], FOAM)
     return m
 
 
@@ -1003,41 +1052,51 @@ def game_meshes():
     out['fish_tyre'] = tyre()
     for rid in RODS:
         out[f'rod_{rid}_base'] = rod_base(rid)
-        for i in range(3):
-            out[f'rod_{rid}_seg{i + 1}'] = rod_seg(rid, i)
-        out[f'rod_{rid}_crank'] = rod_crank(rid)
+        for k in range(PIECES):
+            out[f'rod_{rid}_piece{k + 1}'] = rod_piece(rid, k)
+    import reels
+    out.update(reels.meshes())
+    import camp_shapes
+    import hands                                       # (needs numpy)
+    out.update({k: fn() for k, fn in camp_shapes.EXTRA.items()})
+    import ducks
+    out.update(hands.meshes())
+    out.update(ducks.meshes())
     out['bobber'] = bobber()
     out['lure'] = lure()
     out['sinker'] = sinker()
     out['ripple'] = ripple()
     out['splash'] = splash()
+    out['wake'] = wake()
+    out['boil'] = boil()
     out.update(camp_meshes())
     out['market_stall'] = market_stall()
     return out
 
 
-def rod_assembled(rid):
-    """The whole rod straight, for its icon."""
+def rod_assembled(rid, reel=None):
+    """The whole rod straight, with a reel on it or without."""
     m = Mesh(f'icon_rod_{rid}')
     m.merge(rod_base(rid))
     y = 0.20
     for i in range(3):
         m.merge(rod_seg(rid, i), at=(0, y, 0))
         y += RODS[rid]['segs'][i][0]
-    m.merge(rod_crank(rid), at=CRANK_AXLE)
+    if reel:
+        import reels
+        m.merge(reels.whole(reel))
     return m
 
 
 def rod_folded(rid):
-    """The rod as it is carried, set down or packed in a car. The carbon one is telescopic: its blank slides down into
-    the handle, its guides close up at the end (68 cm). The bamboo one comes apart: its three pieces strapped to the
-    handle (64 cm). A boat rod is one piece: whole."""
-    if rid == 'deepsea':
+    """The rod as it is carried, set down or packed in a car, without its reel. The carbon one is telescopic: its blank slides
+    down into the handle, its guides close up at the end (68 cm). The bamboo and the fibreglass ones come apart: their three
+    pieces strapped to the handle (64 cm). A boat rod is one piece: whole."""
+    if rid in ('deepsea', 'titan'):
         return rod_assembled(rid)
     M = rod_materials(rid)
     m = Mesh(f'rod_{rid}_folded')
     m.merge(rod_base(rid))
-    m.merge(rod_crank(rid), at=CRANK_AXLE)
     segs = RODS[rid]['segs']
     if rid == 'carbon':
         y, sizes = 0.200, (0.0105, 0.0090, 0.0075, 0.0064, 0.0052, 0.0044)
@@ -1051,11 +1110,12 @@ def rod_folded(rid):
             y += 0.012
         torus(m, (0, y, -0.0045), 0.0026, 0.0008, M['metal'], axis='y', seg=12, sides=5)
         return m
-    for i, (x, z) in enumerate(((0.028, 0.006), (-0.028, 0.006), (0.0, 0.031))):   # (their guides up, off the reel)
+    far = 0.0195 + segs[0][1]                                  # (thicker pieces lie farther off the grip)
+    for i, (x, z) in enumerate(((far, 0.006), (-far, 0.006), (0.0, far + 0.003))):   # (their guides up, off the reel)
         seg = rod_seg(rid, i).transform(lambda p: (-p[0], p[1], -p[2]))
         m.merge(seg, at=(x, -0.398, z))
     for y in (-0.33, 0.13):                                    # two straps round them all
-        loop = [(0.039 * math.cos(a), y, 0.012 + 0.029 * math.sin(a)) for a in [2 * math.pi * k / 20 for k in range(21)]]
+        loop = [((far + 0.011) * math.cos(a), y, 0.012 + (far + 0.001) * math.sin(a)) for a in [2 * math.pi * k / 20 for k in range(21)]]
         for dy in (-0.008, 0.0, 0.008):
             pipe(m, [(p[0], p[1] + dy, p[2]) for p in loop], 0.0042, M['dark'], 6)
     return m

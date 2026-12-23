@@ -2,6 +2,7 @@
 -- you meet on the way (goals.lua). core.lua hands over what it knows of the player (setup's cx) and calls in here from
 -- its look, its keys, its frame and its HUD; what's written on st (core's state) here: lookCar, lookBoat, hauling.
 local M = {}
+local gear = require('beamngFishing/gear')
 local items = require('beamngFishing/items')
 local boat = require('beamngFishing/boat')
 local trunk = require('beamngFishing/trunk')
@@ -156,6 +157,9 @@ function M.compartments(o)
   return grids.compartments(places.zones(o), trunk.car(o).room)
 end
 
+-- Is one of your cars where you look, within reach?
+function M.carAhead(camPos, camFwd) return trunk.lookAt(camPos, camFwd) ~= nil end
+
 -- The compartments of a car (trunk.lua's), its things settled in them; nil: it isn't there.
 function M.gridsOf(car)
   local o = be:getObjectByID(car.id)
@@ -224,9 +228,7 @@ local function spawnThing(t, at, dir)
   local p = cx.P()
   if containers.isBox(t.kind) then return items.spawn(t.kind, { mass = profile.boxMass(p, t.kind) }, at, dir, true) end
   if t.kind == 'fish' then return items.spawn('fish', t.c, at, dir, true) end
-  local r = t.rec
-  local kind = (r.kind == 'rod' or r.kind == 'ice') and r.kind or (r.kind == 'camp' and r.id) or 'pack'
-  return items.spawn(kind, r, at, dir, true)
+  return items.spawn(items.kindOf(t.rec), t.rec, at, dir, true)
 end
 
 -- A thing (stow.lua's) into your hands: spawned at your side (straight ahead it could start inside a car) and picked up.
@@ -240,8 +242,32 @@ function M.intoHands(t)
   local id = spawnThing(t, pos + side * 0.75 - f * 0.1 - vec3(0, 0, 0.45), f)
   if not id then return nil end
   if t.kind == 'fish' then items.pickUp(id, fwd, { x = vec3(0, 1, 0), y = vec3(-1, 0, 0), z = vec3(0, 0, 1) })
-  else items.pickUp(id, fwd, { x = vec3(1, 0, 0), y = vec3(0, 1, 0), z = vec3(0, 0, 1) }) end
+  else
+    local g = t.rec and t.rec.kind == 'reel' and gear.reel(t.rec.id)
+    local k = g and g.kind == 'drum' and -1 or 1        -- (a drum reel stands on its foot)
+    items.pickUp(id, fwd, { x = vec3(k, 0, 0), y = vec3(0, 1, 0), z = vec3(0, 0, k) })
+  end
   return id
+end
+
+-- A reel in your hands (its item) onto a rod lying there (E): the rod has it now, and the one that was on it is in your hands.
+-- True if it went on.
+function M.fitReel(id, rodId)
+  local it, on = items.get(id), items.get(rodId)
+  if not (it and on and it.kind == 'reel' and on.kind == 'rod') then return false end
+  local p, rod, reel = cx.P(), on.data, it.data
+  local was, name = items.reelOf(rod), gear.reel(reel.id).name
+  if was == reel.id then banner('It has one like it already', 'fail') return true end
+  local f = items.frame(rodId)
+  local dir = f.y and vec3(f.y.x, f.y.y, 0) or vec3(0, 1, 0)
+  p.mounted[rod.id], rod.reel, reel.id = reel.id, reel.id, was
+  items.remove(id)
+  items.remove(rodId)
+  items.spawn('rod', rod, f.centre + vec3(0, 0, 0.12), dir:length() > 1e-3 and dir:normalized() or vec3(0, 1, 0), true)
+  M.intoHands({ kind = 'gear', rec = reel })
+  cx.save()
+  banner(name .. ' on the ' .. gear.rod(rod.id).name, 'click')
+  return true
 end
 
 -- The one the wheel stands at out of the car, into your hands.
@@ -281,9 +307,13 @@ function M.draw(keep)
           f = f or places.frame(o)
           local pos, y, z = places.pose(look, t.at)
           local k = 'packed_' .. key .. '_' .. i
-          visuals.place(k, look.shape, { pos = places.toWorld(f, pos), fwd = places.dir(f, y), up = places.dir(f, z) },
-            vec3(look.scale, look.scale * (look.fold or 1), look.scale))
+          local at = { pos = places.toWorld(f, pos), fwd = places.dir(f, y), up = places.dir(f, z) }
+          visuals.place(k, look.shape, at, vec3(look.scale, look.scale * (look.fold or 1), look.scale))
           keep[k] = true
+          if look.also then
+            visuals.place(k .. '_on', look.also, at, 1)
+            keep[k .. '_on'] = true
+          end
         end
       end
     end

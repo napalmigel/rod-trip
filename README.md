@@ -11,13 +11,15 @@ You get out of the car, take out a low-poly rod with a working reel, and cast. A
 fight the fish. When you land it, it hangs on your line, a soft-body fish thrashing for its life: take it off the hook
 into your hands and put it in your cooler, or it may wriggle free and flop back toward the water. The cooler, the rods,
 the bait packs and the camp gear are physical too, in the spirit of *My Summer Car*: carry them, throw them, load them
-into a pickup's bed or a car's boot and drive off. Pump up an inflatable boat to reach the deep water. You drive the
+into a pickup's bed or a car's boot and drive off. Pump up an inflatable boat to reach the deep water, or stay the night:
+a tent, a chair, a fire to grill your catch on. You drive the
 catch to a market's stall by the road to sell it, and buy better rods, bait, coolers and camp gear there. Your phone
 has the forecast, the way to the market, and every species you caught, including a rare golden variant of each one. The
 look and feel aims at the light, low-poly style of *How to Fish*.
 
 | | |
 |---|---|
+| ![A camp by a lake at sunrise: a tent, a fire in its bowl, a chair, ducks on the misty water](docs/pictures/camp.jpg) | ![The fight: gloved hands on the rod, the reel turning](docs/pictures/fight.jpg) |
 | ![The car by the river at sunset](docs/pictures/arriving.jpg) | ![A pike on the line](docs/pictures/landed.jpg) |
 | ![The pike over the cooler](docs/pictures/cooler.jpg) | ![The fishing events on the phone](docs/pictures/events.jpg) |
 
@@ -39,15 +41,18 @@ On foot (press **F** to get out of the car):
 | **Left mouse** | Hold to swing (it fills, then holds full), then let go to cast. Click when the float goes under (**Bite!**). Hold to reel in, and let go while the fish runs. With a fish on the line: hold to take it off the hook into your hands; let go with your eyes on the cooler to put it in. |
 | **Left mouse** with a spinner on | Hold to work the lure in; stop now and then, since a strike often comes just after you stop |
 | **Mouse wheel** with a fish on | The reel's drag: up tighter, down looser. Remembered for each rod. |
-| **Looking off to the side** while a fish runs | Side strain: turn the rod the other way from its run (the arrow by the dial) and it tires faster |
+| **Looking off to the side** while a fish runs | Side strain: turn the rod the other way from its run (the arrows by *Let it run*) and it tires faster |
 | **Q** | Reel the line back in, or call off a swing |
 | **Mouse** | Look around (no button needed on foot; turn it off in the phone's settings) |
-| **Left mouse** on an item | Hold to carry a fish, a container, a rod, a bait pack, a bag of ice or camp gear; let go to drop it. **Right mouse** throws it, **R + mouse** turns it, the **wheel** holds it nearer or farther. |
-| **E** on an item | Take a rod, a bait pack, a bag of ice or camp gear into your backpack; open the cooler or the freezer; take a fish out of the keepnet or the livewell. On what you carry: into the backpack. |
+| **Left mouse** on an item | Hold to carry a fish, a container, a rod, a reel, a bait pack, a bag of ice or camp gear; let go to drop it. **Right mouse** throws it, **R + mouse** turns it, the **wheel** holds it nearer or farther. |
+| **E** on an item | Take a rod, a reel, a bait pack, a bag of ice or camp gear into your backpack; open the cooler or the freezer; take a fish out of the keepnet or the livewell. On what you carry: into the backpack; a reel, looking at a rod that lies there: onto it, the old one in your hands. |
 | **E** on a bank stick | With the rod in hand and the line in or out: set the rod in it, hands free; the bell on its tip rings at a bite. **E** again or the **left mouse** on it takes the rod back (on a bite: the strike). |
 | **E** on a lantern | Light it or put it out |
+| **E** on a folding chair | Sit down (you can fish from it). **Space** or a step with **W** stands you up. |
+| **E** on a fire bowl | Put firewood in from your backpack, light it, feed it, put it out; turn the fish on its grate, eat it. A fish or a bundle of wood in your hands goes on it when you let go over it. |
+| **E** on a tent | In its bag: pitch it in front of you. Pitched: sleep till dawn or dusk. The **left mouse** packs it up. |
 | **E** on a minnow trap | Out of the water: take the minnows out, then the trap into your backpack. In the water: hold the **left mouse** on its float to pull it in. |
-| **Left mouse** on the bank, hands empty | Hold to dig for worms |
+| **Left mouse** on the ground, hands empty | On a bank: hold to dig for worms. Under trees: hold to gather sticks for the fire. |
 | **E** on a car | Carrying something: put it in (a fish goes into the cooler that's in there). Hands empty: take out the thing you look at in it; the **wheel** chooses another. |
 | **E** on the boat's bag, by the water | Pump the boat up. **E** on the boat lets it down into its bag again (take your things out first). |
 | **Left mouse** on the boat | Hold to haul it after you |
@@ -57,7 +62,7 @@ On foot (press **F** to get out of the car):
 | **H** | Put the rod away, or take the last one out again |
 | **Q** with a fish on the line | Let it go |
 | **I** | The inventory: your backpack beside what you stand at (containers, cars, the ground, a market's trader with the day's orders). The game keeps running while it's open. |
-| In the inventory | **Drag** a thing to another grid, onto a number, or outside the panels to drop it. **Double click** sends it across. **Right click** lists what can be done with it, and how many. **Shift** + drag asks how many, **Ctrl** + drag takes half. Pointed at a thing: **1 – 8** puts it on that slot, **G** or **Delete** drops it. |
+| In the inventory | **Drag** a thing to another grid, onto a number, a reel onto **Reel** (the rod you use), or outside the panels to drop it. **Double click** sends it across. **Right click** lists what can be done with it, and how many. **Shift** + drag asks how many, **Ctrl** + drag takes half. Pointed at a thing: **1 – 8** puts it on that slot, **G** or **Delete** drops it. |
 | **K** | The phone: the forecast, the market and its orders, the fishing events, your spots, the species, the goals, the settings and the controls. Its **Map** opens the game's own map (BeamNG.Earth's there). |
 
 The number keys, G, H, I and K belong to the fishing mod only while you're on foot or in the boat. In a car, 1–9 still switch the
@@ -79,8 +84,9 @@ UI layout the first time you take a rod out. If you remove it, it stays removed.
 - **Shops buy your catch,** real ones on BeamNG.Earth, with new orders every day.
 - **Fishing events.** Contests, runs and clean-ups within 200 km, and a few after real ones round the world.
 - **An inflatable boat** with an outboard and a sounder. A big fish tows it.
-- **Camp gear.** A bank stick with a bite bell, a lantern for the night, a minnow trap.
-- **A phone** with the forecast, the market, your spots and 23 goals.
+- **A camp by the water.** A chair to fish from, a fire to cook on, a tent to sleep in, a lantern, a bank stick with a
+  bite bell. Ducks on the lake, mist at dawn, crickets and fireflies on warm nights.
+- **A phone** with the forecast, the market, your spots and 26 goals.
 
 The details: [docs/features.md](docs/features.md).
 
@@ -89,7 +95,11 @@ The details: [docs/features.md](docs/features.md).
 | `mod/beamng_fishing/` | |
 |---|---|
 | `lua/ge/extensions/beamngFishing/core.lua` | The extension `beamngFishing_core`: phases, input, the rod's animation (`onPreRender`), the HUD's, the inventory's and the phone's data, and BeamNG.Earth's hooks |
-| `…/rig.lua` | The rod's pose: hand, bending segments and crank. Pure vector maths. |
+| `…/rig.lua`, `tackleshapes.lua` | The rod's pose: the grip, the curve of the blank in nine pieces, the reel under the rod or on top of it, the line through its guides, the hands. Pure vector maths; the rods' and reels' measures (generated) |
+| `…/angler.lua`, `swim.lua` | The fight as you see it: the reel turning with the line, your hands, the fish swimming, its wake; how a hooked fish moves (pure) |
+| `…/motes.lua` | Particles made of the game's own pictures: spray, fire, smoke, breath, mist, fireflies |
+| `…/campsite.lua`, `hearth.lua` | The chair, the fire bowl and the tent in the world; the rules of the fire, the cooking and what a camp does for you (pure) |
+| `…/evening.lua`, `ducks.lua` | What a bank sounds and looks like: waves, crickets, frogs, an owl, a loon, mist, fireflies, your breath in the cold; the ducks on a lake and how they behave (pure) |
 | `…/look.lua` | The mouse's look round on foot: undoes the engine's over-counting of a fast-polling mouse (it reports a batch of events as a running total) |
 | `…/visuals.lua` | The models as TSStatics (no collision, not saved), moved every frame. Also the line, splashes and ripples. |
 | `…/water.lua` | Where the water is: the level's WaterBlock, WaterPlane and River objects, plus BeamNG.Earth's names (`bngEarthSea_…` sea, `bngEarthSea_L…` lake) and its river centrelines |
@@ -100,7 +110,7 @@ The details: [docs/features.md](docs/features.md).
 | `…/habitat.lua`, `scout.lua`, `drift.lua` | The climate and the water's quality; reading the water (the rises); a float carried down a river |
 | `…/lights.lua`, `lanterns.lua` | Light on the water at night: cars' headlights (`core_vehicleBridge`) and the lanterns (real `PointLight`s) |
 | `…/spots.lua` | The spot log: where catches were made, pinned spots |
-| `…/camp.lua`, `forage.lua` | The bank stick, the lantern and the trap; digging for worms and the trap's minnows |
+| `…/camp.lua`, `forage.lua` | The camp gear and its prices, the bank stick, the lantern and the trap; digging for worms, sticks under the trees, the trap's minnows |
 | `…/market.lua`, `stalls.lua` | The markets' rules (prices, orders, the day, where buyers go) and their stalls (beside roads from `map.getMap`, BeamNG.Earth's places, the models and names) |
 | `…/outing.lua` | What `core.lua` calls for the car, the boat and the goals: the keys, the cards at the crosshair, the frame |
 | `…/stow.lua`, `trunk.lua` | What's packed in each car (rules, kept in the profile); the cars in the world: which you look at, its room, its name |
@@ -119,8 +129,8 @@ The details: [docs/features.md](docs/features.md).
 | `lua/vehicle/controller/bfishItem.lua` | An item's own physics (vehicle Lua): the carrying spring, throws, a fish's hops, its weight following its contents, standing up |
 | `vehicles/bfish_item/` | The items' vehicle model: one part per item (generated by `tools/assets/build_props.py`) |
 | `…/sfx.lua` | The sounds |
-| `ui/modules/apps/BeamNGFishingHud/` | The HUD, a Vue UI app: hotbar, money, the fight's dial in the bottom-right corner (line tension with a needle, the fish's stamina, the distance; also the swing's power and the bite), the catch card, and the crosshair with the item's name and keys |
-| `ui/ui-vue/mods/beamngFishing/` | The inventory (`TackleBox.vue`) and the phone (`Phone.vue`), Vue routes |
+| `ui/modules/apps/BeamNGFishingHud/` | The HUD, a Vue UI app: hotbar, money, an angler's brass scale at its left end (the line's load on the needle, the drag's mark, the metres of line, the fish on its hook with the strength it has left; also the swing's power), what to do now over the hotbar, the catch card, and the crosshair with the item's name and keys |
+| `ui/ui-vue/mods/beamngFishing/` | The inventory (`TackleBox.vue`; its materials are in the HUD's `textures/`) and the phone (`Phone.vue`), Vue routes |
 | `art/shapes/beamngFishing/`, `art/sound/beamngFishing/` | The models and materials, and the sounds (generated, see below) |
 
 On BeamNG.Earth the mod uses only the public modding API, `beamngEarth_api` v1:
@@ -144,19 +154,29 @@ The cooler is Poly Haven's [Plastic Container](https://polyhaven.com/a/plastic_c
 repainted: `tools/assets/import_cooler.py` (Blender) fetches it and writes it into `vehicles/bfish_item/`. Every other
 model is built in code (`tools/assets/shapes.py`), the fish with painted skins (`tools/assets/fish_textures.py`:
 each species' shading, scales and markings, and a golden one): one parametric fish generator with settings for each species,
-three rods with spinning reels (cork or EVA grips, guides on thread-wrapped feet, a rotor, bail and spool of line;
+five rods (cork or EVA grips, guides on thread-wrapped feet) and five reels (`tools/assets/reels.py`: three spinning ones, two drums;
 painted by `tools/assets/rod_textures.py`), the float, the spinner and the lead, the splash and ripple, the junk, the
-other containers, the camp gear and the market stall. Blender (5.x, headless) renders the UI icons and saves a `.blend`
+other containers, the camp gear and the market stall. The gloved hands and their sleeves are modelled in code too
+(`tools/assets/hands.py`), and so are the ducks (`ducks.py`) and the camp's furniture (`camp_shapes.py`), whose canvas, bark and rust are Poly Haven's
+photographs (CC0: hessian_230, denim_fabric_04, bark_brown_02, rusty_metal_02). Blender (5.x, headless) renders the UI icons and saves a `.blend`
 of everything for hand edits.
+What the inventory's places are made of (canvas, carpet, leather, tread plate, planks, gravel ...) are eleven photographs
+from [Poly Haven](https://polyhaven.com/textures) (CC0), recoloured and darkened by `tools/assets/ui_textures.py`, which
+names them.
 
 ```sh
 blender -b --factory-startup --python tools/assets/build.py   # models, materials, icons, tools/assets/out/beamngFishing.blend
 python tools/assets/build.py --no-render                       # models and materials only
 blender -b --factory-startup --python tools/assets/fish_textures.py   # the fish's skins
-blender -b --factory-startup --python tools/assets/rod_textures.py    # the rods' grips, blanks, wraps, reels and line
+blender -b --factory-startup --python tools/assets/rod_textures.py    # the rods' grips, blanks and wraps, the reels' paint and line
 blender -b --factory-startup --python tools/assets/import_cooler.py   # the cooler (Poly Haven)
 python tools/assets/build_props.py                             # the physical items (vehicles/bfish_item), stow_*.dae, props.lua
 python tools/assets/build_boat.py                              # the inflatable boat (vehicles/bfish_boat)
+python tools/assets/ui_textures.py                             # the inventory's materials (Poly Haven; needs pillow, numpy)
+python tools/assets/mist_texture.py                            # the mist on the water
+python tools/assets/hands.py                                   # the gloves' and sleeves' textures (pillow, numpy)
+python tools/assets/ducks.py                                   # the ducks' plumage (pillow, numpy)
+python tools/assets/camp_textures.py                           # the camp furniture's textures (Poly Haven; pillow, numpy)
 python tools/make_sounds.py                                    # the .wav sound effects
 ```
 
@@ -165,7 +185,7 @@ The events' waters come from [GeoNames](https://www.geonames.org/) (CC BY 4.0), 
 The trailer's tools are in `tools/trailer/`: `record.py` (the game's window and its sound), `director.lua` and `stage.lua`
 (the camera, the props and the driving, in the running game), `film.py` (what a shot's script needs of them), `music.py`
 (its music, played by arithmetic), and `shots.json` with `cut.py` (the edit: which clip, from when, for how many bars of the
-music, with which words). `short.py` makes the moving picture at the top of this page. The clips and the full trailer are left
+music, with which words). `short.py` makes the moving picture at the top of this page, `clip.py` the ones in the [release notes](docs/release-notes/). The clips and the full trailer are left
 out of the repository: they're gigabytes.
 
 ## Building and installing
@@ -185,14 +205,14 @@ different one.
 The Lua runs in LuaJIT through [lupa](https://pypi.org/project/lupa/). The tests cover:
 
 - species, the fight and the drag, the profile and shop, the things packed in cars, the goals, freshness, the containers, the tackle, the climate and the
-  water's quality, river drift, lights, the spot log, camp gear and foraging, the markets and orders, and the rod's
-  pose;
+  water's quality, river drift, lights, the spot log, camp gear and foraging, the fire and the cooking, the evening's
+  sounds, the ducks, the markets and orders, the rod's pose and the hooked fish's swimming;
 - end-to-end runs of `core.lua` against stubbed game globals: cast, bite, fight, landing, the inventory, the
   containers, a lure and a bottom rig, a river at night, the camp gear, a market, and an outing (packing the car, the
   boat, trolling, the goals), and the fishing events on a pretend BeamNG.Earth;
 - the events: where and when, the real ones' seasons, a fair contest;
 - the boat's physics on its own nodes and weights: how deep and level it floats, its speed and turning, the anchor,
-  hauling and towing (283 tests in all).
+  hauling and towing (337 tests in all).
 
 ```sh
 pip install lupa
@@ -203,14 +223,15 @@ python tests/run.py
 
 Made for BeamNG.drive 0.41 and BeamNG.Earth 1.11.
 
-- **Played in the game (0.41):** casting, bites and the fight, landing and carrying a fish, the cooler and freshness,
-  packing a car and its compartments, the inventory (dragging, splitting, dropping, buying and selling), the phone, the
-  boat on a lake and a river, river drift, the rod in its bank stick, the lantern at night, the HUD, the look round on foot,
+- **Played in the game (0.41):** casting, bites, a whole fight on each of the five reels, landing and carrying a fish, the cooler and freshness,
+  packing a car and its compartments, the inventory (dragging, splitting, dropping, buying and selling), the five rods and reels, a reel put on another rod (in the inventory and by hand), the phone, the
+  boat on a lake and a river, river drift, the rod in its bank stick, the lantern at night, a night at the camp (the fire,
+  a grilled trout, the chair, the tent, sticks gathered), throwing with the right mouse button, the HUD, the look round on foot,
   the markets, the events (check-in at the stand and on the phone, a contest from the fee to the prize, directions, a trip),
   a loose catch lost off a pickup's bed. The 33 real events' places were all visited: there's water to fish at each.
 - **Installed as the zip,** without the developer's link: loads, no errors in the log.
 - **Covered by tests only, not seen in the game yet:** trolling and a fish towing the boat, the spinner, the drag, the bell
-  and a strike from the bank stick, the minnow trap, digging, ice, the livewell, selling to a clean-up's or a bounty's
+  and a strike from the bank stick, the minnow trap, digging for worms, ice, the livewell, selling to a clean-up's or a bounty's
   stand, a tagged fish.
 
 ## Licence

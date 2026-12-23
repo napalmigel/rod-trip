@@ -51,6 +51,10 @@ local veh = {
   getDirectionVector = function() return vec3(0, 1, 0) end,
   getJBeamFilename = function() return M.player.jbeam end,
 }
+-- (the walker's own commands, and being put somewhere)
+M.walkerCmds = {}
+function veh:queueLuaCommand(c) M.walkerCmds[#M.walkerCmds + 1] = c end
+function veh:setPositionRotation(x, y, z) M.player.pos = vec3(x, y, 0) end
 function getPlayerVehicle() return M.player.present ~= false and veh or nil end
 M.camQuat = quat()
 core_camera = {
@@ -119,6 +123,11 @@ core_input_actionFilter = {
 function pushActionMap(name)
   M.maps[name] = true
   M.actionMapObjects[name .. 'ActionMap'] = M.actionMapObjects[name .. 'ActionMap'] or {}
+  return true
+end
+function pushActionMapHighestPriority(name)             -- (over the 3D view: M.maps says 'top')
+  pushActionMap(name)
+  M.maps[name] = 'top'
   return true
 end
 function popActionMap(name) M.maps[name] = nil return true end

@@ -161,8 +161,13 @@ function T.c_whereItIsAndOutAgain()
   local id = itemOf('cooler')
   assert(id and I().carried() == id, 'the cooler in your hands')
   h.eq(next(P().cars), nil, 'the car empty')
+  run(0.1)
+  h.eq(stubs.maps.BeamNGFishingThrow, 'top', 'the right button throws: over the 3D view, which keeps it otherwise')
+  h.eq(key('RMB'), 'Throw', 'and the card says so')
   core.take()
   h.eq(stow.find(P(), 'cooler'), 'burnside', 'and in again')
+  run(0.1)
+  h.eq(stubs.maps.BeamNGFishingThrow, nil, 'hands empty: the button is the view\'s again')
 end
 
 function T.d_aCarGoneFromTheMapGivesThingsBack()
@@ -172,7 +177,13 @@ function T.d_aCarGoneFromTheMapGivesThingsBack()
   assert(v.boxes[1].where:find('not on this map', 1, true), 'said so')
   h.eq(v.boxes[1].out, false, 'so it can be set down')
   core.uiBringBox('cooler')
-  assert(itemOf('cooler'), 'the cooler at your feet')
+  local id = itemOf('cooler')
+  assert(id, 'the cooler at your feet')
+  grab(id)
+  core.throw()
+  h.eq(I().carried(), nil, 'thrown')
+  local x, y, z = vehicles[id].cmds[#vehicles[id].cmds]:match('release%(([-%d.]+),([-%d.]+),([-%d.]+)%)')
+  assert(x and vec3(tonumber(x), tonumber(y), tonumber(z)):length() > 5, 'with some speed')
   h.eq(#P().cooler, 1, 'with the fish in it')
   h.eq(next(P().cars), nil, 'no longer in that car')
 end
@@ -328,6 +339,7 @@ end
 -- The inventory (bag.lua): what it shows, and a thing moved between the backpack, the ground, the cooler and the car.
 local bag = require('beamngFishing/bag')
 local pockets = require('beamngFishing/pockets')
+local profile = require('beamngFishing/profile')
 local function side(id) for _, s in ipairs(view().inv.sides) do if s.id == id then return s end end end
 local function inPack(kind) for _, e in ipairs(view().inv.pack) do if e.kind == kind then return e end end end
 
@@ -449,6 +461,53 @@ function T.n_whatCannotGoStays()
   h.eq(core.uiMove('car:nothere', '1', 'bag'), false)
   h.eq(core.uiMove('ground', tostring(id), 'shop'), false, 'no market here')
   I().remove(id)
+end
+
+-- A reel: bought, put on the rod you use, the other one back in the backpack; and by hand, onto a rod lying there.
+function T.na_aReelOntoTheRod()
+  local p = P()
+  p.reels, p.mounted, p.rods.carbon = { swift = 1 }, {}, true
+  h.eq(view().inv.reel.ref, nil)
+  h.eq(view().inv.reel.name, 'Penny 2000', 'the one on the rod in use')
+  h.eq(view().inv.hand.icon, 'rod_starter_penny')
+  h.eq(core.uiMove('bag', 'bait:worm', 'reel'), false, 'only a reel goes there')
+  h.eq(core.uiMove('bag', 'reel:swift', 'reel'), true)
+  h.eq(view().inv.reel.name, 'Swift 3000')
+  h.eq(view().inv.hand.icon, 'rod_starter_swift')
+  h.eq(view().inv.holds, '3 kg', 'the rod is the weaker one')
+  h.eq(p.reels.penny, 1)
+  h.eq(inPack('reel').name, 'Penny 2000', 'the old one in the backpack')
+  h.eq(core.uiMove('bag', 'reel:penny', 'ground'), true)
+  local id = itemOf('reel')
+  h.eq(I().get(id).data.id, 'penny', 'a thing on the ground')
+  h.eq(core.uiMove('ground', tostring(id), 'reel'), true, 'from there onto the rod')
+  h.eq(profile.reelOn(p), 'penny')
+  h.eq(p.reels.swift, 1)
+  h.eq(core.uiMove('bag', 'reel:swift', 'box:cooler'), true, 'small enough for the tackle tray')
+  h.eq(core.uiMove('box:cooler', 't1', 'bag'), true)
+  h.eq(p.reels.swift, 1)
+  -- by hand
+  core.menuOpened(false)
+  h.eq(core.uiMove('bag', 'rod:carbon', 'ground'), true)
+  local rod = itemOf('rod')
+  h.eq(I().get(rod).data.reel, 'swift', 'lying there with its own')
+  p.reels.ox = 1
+  h.eq(core.uiHold('bag', 'reel:ox'), true)
+  local reel = I().carried()
+  h.eq(I().get(reel).data.id, 'ox')
+  st().lookItem = rod
+  h.eq(key('E'), 'Put it on the Carbon Pro')
+  core.take()
+  h.eq(profile.reelOn(p, 'carbon'), 'ox', 'on it')
+  h.eq(I().get((itemOf('rod'))).data.reel, 'ox', 'and to be seen')
+  h.eq(I().get(I().carried()).data.id, 'swift', 'the other one in your hands')
+  core.take()
+  h.eq(p.reels.swift, 2, 'E: in the backpack')
+  h.eq(core.uiMove('ground', tostring((itemOf('rod'))), 'bag'), true)
+  h.eq(profile.reelOn(p, 'carbon'), 'ox', 'it stays on')
+  h.eq(#p.dropped, 0, 'nothing left behind')
+  p.reels, p.mounted, p.rods.carbon = {}, {}, nil
+  core.menuOpened(true)
 end
 
 function T.o_intoTheHands()

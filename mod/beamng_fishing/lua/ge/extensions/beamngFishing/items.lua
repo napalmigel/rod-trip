@@ -5,6 +5,7 @@
 -- water (and getting away if it makes it), a fish or a bag of ice put on a container going into it, a container's
 -- weight following what's in it, the keepnet staying where it was set in the water, camp gear standing up where it's
 -- set down.
+local gear = require('beamngFishing/gear')
 local freshness = require('beamngFishing/freshness')
 local containers = require('beamngFishing/containers')
 
@@ -33,20 +34,25 @@ M.LIGHT_KG = 12             -- kg: heavier, a carried thing lags behind the hand
 M.MASS_STEP = 0.1           -- kg: a container's weight is sent to its thing when it changed by more
 
 -- default masses (kg) of the items that are not fish (tools/assets/build_props.py builds the same parts)
-M.MASS = { cooler = 4.0, rod_starter = 0.45, rod_carbon = 0.35, rod_deepsea = 0.9, pack_worm = 0.2, pack_bread = 0.4,
+M.MASS = { cooler = 4.0, rod_starter = 0.25, rod_carbon = 0.16, rod_cat = 0.4, rod_deepsea = 0.55, rod_titan = 0.95,
+  reel_penny = 0.24, reel_swift = 0.22, reel_ox = 0.7, reel_brass = 0.8, reel_titan = 2.1, pack_worm = 0.2, pack_bread = 0.4,
   pack_spinner = 0.1, pack_shrimp = 0.25, pack_sinker = 0.3, junk_boot = 0.7, junk_tyre = 9.0, freezer = 45,
-  keepnet = 1.5, livewell = 18, ice = 2.5, pack_minnow = 0.6, rest = 0.35, lantern = 1.1, trap = 0.9, boat = 28 }
+  keepnet = 1.5, livewell = 18, ice = 2.5, pack_minnow = 0.6, rest = 0.35, lantern = 1.1, trap = 0.9, boat = 28,
+  chair = 2.6, fire = 7.0, wood = 3.0, tent = 4.5, tentup = 4.6 }
+M.CAMP = { rest = true, lantern = true, trap = true, boat = true, chair = true, fire = true, wood = true, tent = true, tentup = true }
 -- rough sizes (m) for picking an item out with the eyes' ray (a flopping fish: easy to grab)
-M.RADIUS = { fish = 0.32, cooler = 0.4, rod = 0.25, pack = 0.15, junk = 0.3, freezer = 0.6, keepnet = 0.6,
-  livewell = 0.45, ice = 0.16, rest = 0.16, lantern = 0.2, trap = 0.3, boat = 0.45 }
+M.RADIUS = { fish = 0.32, cooler = 0.4, rod = 0.25, reel = 0.15, pack = 0.15, junk = 0.3, freezer = 0.6, keepnet = 0.6,
+  livewell = 0.45, ice = 0.16, rest = 0.16, lantern = 0.2, trap = 0.3, boat = 0.45, chair = 0.34, fire = 0.32,
+  wood = 0.22, tent = 0.3, tentup = 0.75 }
 -- m a container is held farther out than the rest (its size)
-M.HOLD_EXTRA = { cooler = 0.35, freezer = 0.75, livewell = 0.45, keepnet = 0.6, boat = 0.4 }
+M.HOLD_EXTRA = { cooler = 0.35, freezer = 0.75, livewell = 0.45, keepnet = 0.6, boat = 0.4, chair = 0.35, fire = 0.35,
+  wood = 0.1, tent = 0.25 }
 -- camp gear (camp.lua): tall things are looked at along their height, not only at their middle; a trap in the water
 -- is reached on its cord from farther away (pulled in); what's set down on the ground stands up on it (pushed into the
 -- soil: no fiddling it upright), and is knocked over by a hit faster than STAND_KNOCK
-M.TALL = { rest = true, lantern = true }
-M.REACH_KIND = { trap = 6.0 }
-M.STANDS = { rest = true, lantern = true }
+M.TALL = { rest = true, lantern = true, chair = true }
+M.REACH_KIND = { trap = 6.0, tentup = 3.4, fire = 3.0 }
+M.STANDS = { rest = true, lantern = true, chair = true, fire = true, tentup = true }
 M.STAND_KNOCK = 3.0         -- m/s
 M.STAND_GRACE_S = 1.2       -- s it takes to stand up (it swings up fast: no knock counted meanwhile)
 
@@ -155,12 +161,33 @@ local function clearOfCars(pos)
   return pos
 end
 
+-- What a dropped record (profile.lua's) is as an item: its kind.
+function M.kindOf(rec)
+  if rec.kind == 'rod' or rec.kind == 'reel' or rec.kind == 'ice' then return rec.kind end
+  return rec.kind == 'camp' and rec.id or 'pack'
+end
+
+-- The reel on a rod's record: the one named in it, else the one it came with.
+function M.reelOf(rec)
+  return rec.reel or (gear.rod(rec.id) or gear.RODS[1]).comes
+end
+
+-- kg of a piece of gear (a dropped record, or { kind, id }): a rod with its reel.
+function M.gearMass(rec)
+  if rec.kind == 'camp' then return M.MASS[rec.id] or 0.2 end
+  if rec.kind == 'ice' then return M.MASS.ice end
+  if rec.kind == 'reel' then return M.MASS['reel_' .. rec.id] or 0.5 end
+  if rec.kind == 'rod' then return (M.MASS['rod_' .. rec.id] or 0.4) + (M.MASS['reel_' .. M.reelOf(rec)] or 0.3) end
+  return M.MASS['pack_' .. rec.id] or 0.2
+end
+
 -- Spawn an item: kind 'fish' (data: the catch: id, kg, len, gold, junk, name...), a container ('cooler', 'keepnet',
--- 'livewell', 'freezer'; data.mass: what it weighs with what's in it), 'rod' (data.id), 'pack' (data.id, data.count),
+-- 'livewell', 'freezer'; data.mass: what it weighs with what's in it), 'rod' (data.id, data.reel: the reel on it), 'reel'
+-- (data.id), 'pack' (data.id, data.count),
 -- 'ice' (a bag: data.key, its p.dropped record). inCar: pos may be inside a car (put in its boot on purpose). Returns
 -- its id.
 function M.spawn(kind, data, pos, dir, inCar)
-  local part, vars = nil, {}
+  local part, vars, on = nil, {}, nil
   data = data or {}
   if kind == 'fish' then
     if data.junk then
@@ -176,10 +203,14 @@ function M.spawn(kind, data, pos, dir, inCar)
   elseif kind == 'ice' then
     part, vars['$mass'] = 'bfish_ice', M.MASS.ice
   elseif kind == 'rod' then
-    part, vars['$mass'] = 'bfish_rod_' .. data.id, M.MASS['rod_' .. data.id] or 0.5
+    local reel = M.reelOf(data)
+    part, vars['$mass'] = 'bfish_rod_' .. data.id, M.gearMass(data)
+    on = 'bfish_on_' .. reel                           -- (its reel: a part on the rod's, build_props.py)
+  elseif kind == 'reel' then
+    part, vars['$mass'] = 'bfish_reel_' .. data.id, M.gearMass(data)
   elseif kind == 'pack' then
     part, vars['$mass'] = 'bfish_pack_' .. data.id, M.MASS['pack_' .. data.id] or 0.2
-  elseif M.MASS[kind] and (kind == 'rest' or kind == 'lantern' or kind == 'trap' or kind == 'boat') then
+  elseif M.CAMP[kind] then
     part, vars['$mass'] = 'bfish_' .. kind, M.MASS[kind]          -- (camp gear: data is its dropped record)
   else
     return nil
@@ -197,7 +228,7 @@ function M.spawn(kind, data, pos, dir, inCar)
   end
   -- safeSpawn off: the game would move an item that overlaps a car (one put in its boot) out beside it
   local ok, v = pcall(core_vehicles.spawnNewVehicle, M.MODEL, {
-    config = { parts = { bfish_item_body = part }, vars = vars },
+    config = { parts = { bfish_item_body = part, bfish_item_reel = on }, vars = vars },
     pos = pos, rot = quatFromDir(vec3(dir.x, dir.y, 0):normalized(), vec3(0, 0, 1)),
     autoEnterVehicle = false, cling = false, safeSpawn = false })
   if af then af.addAction(0, 'beamngFishingSpawn', false) end
@@ -437,6 +468,8 @@ local function carUnder(p)
   end
 end
 
+M.carUnder = carUnder
+
 -- Tie an item (it, at frame f) to its place in a car: its centre and pose kept in the car's frame.
 local function tie(it, car, f)
   local pos, r, fw, u = carFrame(car)
@@ -516,6 +549,28 @@ local function rescue(id, p)
   return true
 end
 
+-- The ground's top under a thing near it, told to its controller (floor): soft snow and sand carry it. Only when it's another
+-- place than last time.
+local function firmGround(id, it, f)
+  local c = f.centre
+  local below = be and be.getSurfaceHeightBelow
+  local function at(x, y)
+    local g = below and be:getSurfaceHeightBelow(vec3(x, y, c.z + 0.5))
+    return g and g > -1e5 and g or nil
+  end
+  local g = at(c.x, c.y)
+  if not g or c.z - g > 1.5 then
+    if it.floorAt then it.floorAt = nil cmd(id, "controller.getControllerSafe('bfishItem').floor()") end
+    return
+  end
+  if it.floorAt and (it.floorAt - vec3(c.x, c.y, g)):length() < 0.03 then return end
+  it.floorAt = vec3(c.x, c.y, g)
+  local gx, gy = at(c.x + 0.3, c.y), at(c.x, c.y + 0.3)
+  gx, gy = gx and (gx - g) / 0.3 or 0, gy and (gy - g) / 0.3 or 0
+  if math.abs(gx) > 1.2 or math.abs(gy) > 1.2 then gx, gy = 0, 0 end      -- (an edge, a wall: no slope)
+  cmd(id, string.format("controller.getControllerSafe('bfishItem').floor(%.3f,%.4f,%.4f,%.3f,%.3f)", g, gx, gy, c.x, c.y))
+end
+
 -- Camp gear on the ground (M.STANDS, at frame f): set down by the player and lying still, it's stood up where it is
 -- (its heading kept: the controller's stand); standing, a hard knock (a car) lays it over for good, until picked up.
 local function standUp(id, it, f)
@@ -592,6 +647,7 @@ function M.update(dt, camPos, camFwd)
         local vel = f and it.groundP and (f.centre - it.groundP) / math.max(1e-3, now - it.groundAt) or vec3(0, 0, 0)
         it.groundAt, it.groundP = now, f and f.centre
         if f and rescue(id, f.centre) then it.born = now end          -- (not counted as back in the water)
+        if f then firmGround(id, it, f) end
         -- a keepnet let go in the water: it stays there
         if it.kind == 'keepnet' and f and f.x then it.moor = mooring(f) end
         -- lying still in (or on) a car a moment: tied to its place there, so it rides along

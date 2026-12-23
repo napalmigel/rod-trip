@@ -23,8 +23,8 @@ methods were found.
 - **A game update can remove the dev link.** 0.41's folder clean-up deleted the junction
   `mods/unpacked/beamng_fishing` on 15 Dec 2026, so the game ran without the mod until it was linked again
   (`python tools/install.py --link`). If the mod seems gone, look there first.
-- **Lua's limits:** 200 locals in a file's main chunk and 60 upvalues in a function. `core.lua` is close to the first:
-  put new code in a module.
+- **Lua's limits:** 200 locals in a file's main chunk and 60 upvalues in a function. `core.lua` is close to the first and its
+  `onUpdate` to the second ("function at line … has more than 60 upvalues"): put new code in a module hung on `M`.
 - **An "Invalid ZIP file" popup** can come from any broken zip in the mods folder: read which one before you suspect ours.
 
 ## Input
@@ -51,6 +51,13 @@ methods were found.
   new action needs no Lua reload.
 - **`Input.injectControl` doesn't start mouse-look.** It reaches the key-binding layer only, not the 3D view's look mode.
   `setForwardRawEvents` only feeds the controls screen.
+
+- **The right mouse button never reaches the key bindings on its own.** The 3D view (`GameViewportCtrl`) takes it for its
+  look before the action maps see it, with `alwaysHandleMouseButtons` on or off; the stock game binds nothing to
+  `button1` on the mouse. An action map pushed with `pushActionMapHighestPriority(name)` comes before the view and gets
+  it (measured 23 Dec 2026 with `tools/dev/mouseclick.ps1`). Push it only while it's needed: it comes before the UI too.
+- **A call to the mod's function is no test of its key.** The throw had only ever been tested by `core.throw()` and never
+  worked for a player. Press the real button (`mouseclick.ps1`, `keypress.ps1`).
 
 ## Mouse-look without the right button (measured 26 Nov 2026)
 
@@ -97,12 +104,30 @@ methods were found.
   only on the player's own input, never by polling.
 - **Vehicle door and boot clicks still work** while the mouse is locked: they use crosshair mode.
 
+## Particles (measured 23 December 2026)
+
+- **From Lua:** `createObject('ParticleData')`, `createObject('ParticleEmitterData')` with `setField`, `registerObject(name)`,
+  then a `ParticleEmitterNode` with the datablock `lightExampleEmitterNodeData1` (`motes.lua`). An emitter throws along its
+  node's z. `active` 0 stops it; what it threw lives on.
+- **Pictures:** the game's `art/shapes/particles/`: `Particle_spray.dds`, `sea_splash2.dds`, `afterfire_orange_flame.dds`,
+  `particle_smoke_soft_02.dds`, and `firefly.png`, a plain round glow. `Sparkparticle` is a streak.
+- **Four keys:** `sizes`, `colors` (r g b a) and `times` have indices 0–3. `softnessDistance` is how far from a surface they
+  fade: 0.1 for a hand's smoke, over 1 for mist.
+- **Mist needs a picture of its own.** The game's smoke pictures are round puffs, and on a lake they look like cotton, however
+  faint. `mist_texture.py` draws one low, wide sheet; its particles never spin, so it stays level. Look at it with the sun
+  behind you too: what's right against the light is a sandstorm with it.
+- **Particle definitions outlive a hot reload:** `motes.clear()`, delete `bfish_<kind>_emitter` and `_particle`, then
+  `motes.forget()`, or new numbers aren't read.
+
 ## The walker and the camera
 
 - On foot the player's vehicle is `unicycle` (`gameplay_walk`). Its camera reports mode `orbit`, but it's the game's
   forced first-person view.
 - `gameplay_walk.getInVehicle(v)` seats the player. `gameplay_walk.isVehicleBlacklisted(id)` tells you whether the
   walker can enter a vehicle.
+- **Sitting:** `controller.getControllerSafe('playerController')` in the walker's Lua has `crouch(-1 / 1)` (the eyes go to
+  1.15 m) and `setFreeze(1 / 0)`. A reset lets a frozen walker go: freeze it again now and then.
+- **The game's fade screen** (`ui_fadeScreen`) shows a loading picture of a car: a night's sleep is a black layer of our HUD.
 - Setting the walker camera's rotation only turns it sideways and keeps it level. To aim a test down, tilt it the way
   the mouse does.
 
@@ -112,6 +137,14 @@ methods were found.
   - It runs a safe-position search unless `safeSpawn = false`, which pushes an item spawned onto a car off beside it.
   - Without `cling = false`, a spawn on BeamNG.Earth can land at the map origin.
   - Every spawn shows the "Switch to next vehicle" hint unless `switch_next_vehicle` is blocked during the call.
+- **Spawned along `dir`, a model's front is the other way** (its +y is −`dir`, as the game's cars are built).
+- **A new mesh in `bfish_item.dae` isn't found until the game is restarted** ("unable to create flexmesh"): the shape is cached.
+  To see it without a restart, copy the folder (`vehicles/bfish_itemt`), set `beamngFishing_core._items.MODEL` to it, and
+  delete it afterwards. Under that name an item counts as a car (`NOT_CARS`), so camp gear won't stand up.
+- **A part on another part's nodes** (a reel on a rod: `bfish_on_<reel>` in the slot `bfish_item_reel`) needs only a flexbody
+  with the parent's node group. The number of nodes stays the same, so `items.frame` still reads it as a box.
+- **BeamNG.Earth's snow is soft:** things sink about 15 cm into it. `bfishItem.lua`'s `floor()` carries the items on the height
+  the game engine tells it.
 - **Keeping items out of the player's way:** `veh.playerUsable = false` (a real boolean) keeps them out of Tab-switching
   and the walker's F-enter. Items also go on the walker's blacklist (`gameplay_walk.addVehicleToBlacklist`); if the
   player still ends up in one, they're put straight back on foot.
@@ -235,6 +268,10 @@ methods were found.
   stiffer node. A 3 x 3 x 2 grid (18 nodes) at 3e5 per kg a beam reached about 1.1 rad per 2 kHz step and went
   unstable at spawn. `build_props.py` scales each beam by 7 / (n - 1), so every box keeps the 8-corner cage's node
   stiffness.
+- **Trees from Lua:** `scenetree.findClassObjects('Forest')`, each `:getData():getItemsCircle(pos, m)`, an item's
+  `getWorldBox()`. On BeamNG.Earth there are some 380 of them (one a tile); asking all takes 1.5 ms. Keep names, not objects.
+- **BeamNG.Earth's clock:** `beamngEarth_settings.get('skyMode')` is `manual` when the hour is the player's to set; else it
+  follows the real one, and setting it by `core_environment.setTimeOfDay` would turn that off.
 - **BeamNG pauses the game on an instability.** One exploding test item pauses the sim, and every reading after that
   (velocities, "it's stable") is taken on a paused world.
   - Check `simTimeAuthority.get()` (1 = running) after a test.
@@ -277,8 +314,12 @@ methods were found.
 ## Sound
 
 - The game's UI sound events (`event:>UI>Career>Buy_01`, ...) play from Lua.
-- An `SFXEmitter` takes an `SFXProfile` name through `track`, not a file path. The mod ships its profiles in
+- An `SFXEmitter` takes an `SFXProfile` name through `track`. The mod ships its profiles in
   `art/sound/beamngFishing/beamngFishing.datablocks.json`.
+- **A loop:** an `SFXEmitter` with `fileName`, `isLooping`, `is3D`, `referenceDistance` and `maxDistance`; `volume` can be set
+  while it plays (`sfx.loop`: asked for every frame it should be heard, faded out when it isn't).
+- **How loud:** record the game (`tools/trailer/record.py`) and compare each band with the seconds around it. The game's
+  wind is loudest under 300 Hz: a sound has to stand out above that.
 
 ## Windows and dev tooling
 
@@ -302,6 +343,10 @@ methods were found.
   `ui_apps_minimap_minimap.hide()`.
 - **Minimised window:** it doesn't render, so screenshots fail. `tools/dev/restore_noactivate.ps1` brings it back without
   taking focus.
+- **The game's own screenshot leaves ImGui out:** the minimap's arrows are missing from it. `tools/trailer/look.py` takes the
+  window as you see it, in true colours.
+- **Close the pause menu with Esc,** as the player does. Sending the UI to its `play` state leaves the game's menu action map
+  on (`core_input_bindings.getMenuActionMapEnabled()`): the mouse stays free and the crosshair hidden. Esc twice heals it.
 - **The game may have been left paused,** and then a bot just spins. Check `bullettime.getPause()`, unpause with
   `simTimeAuthority.pause(false)` for the test and pause again afterwards.
 - **The game MCP's `load_file`** reads only the game's own file system. Send code with `run_lua` (`tools/dev/mcp.py lua`).
