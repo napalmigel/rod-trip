@@ -3,7 +3,9 @@ paths with forward slashes (PowerShell 5's Compress-Archive writes backslashes, 
 in too (NOTICE and LICENSE in one file, in the mod's own folder): the GPL asks for a copy with every copy.
     python tools/build.py"""
 import pathlib
+import time
 import zipfile
+import zlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MOD = ROOT / 'mod' / 'beamng_fishing'
@@ -11,12 +13,23 @@ OUT = ROOT / 'dist' / 'beamng_fishing.zip'
 LICENCE = 'lua/ge/extensions/beamngFishing/LICENSE.txt'
 
 
+def add(z, name, data, date):
+    """A file into the zip, packed only if that makes it smaller. (The game takes one whose packed size equals its real size for an
+    unpacked one and reads rubbish: the perch had IMPORT FAILED on its fins in 0.1.1.)"""
+    i = zipfile.ZipInfo(name, date)
+    pack = zlib.compressobj(6, zlib.DEFLATED, -15)
+    smaller = len(pack.compress(data) + pack.flush()) < len(data)
+    z.writestr(i, data, zipfile.ZIP_DEFLATED if smaller else zipfile.ZIP_STORED, 6)
+    i = z.getinfo(name)
+    assert i.compress_type == zipfile.ZIP_STORED or i.compress_size < i.file_size, name
+
+
 def main():
     OUT.parent.mkdir(exist_ok=True)
     files = sorted(p for p in MOD.rglob('*') if p.is_file())
     with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED) as z:
         for p in files:
-            z.write(p, p.relative_to(MOD).as_posix())
+            add(z, p.relative_to(MOD).as_posix(), p.read_bytes(), time.localtime(p.stat().st_mtime)[:6])
         z.writestr(LICENCE, '\n\n'.join((ROOT / n).read_text(encoding='utf-8') for n in ('NOTICE', 'LICENSE')),
                    zipfile.ZIP_DEFLATED)
     print(f'{OUT} ({len(files) + 1} files, {OUT.stat().st_size // 1024} KB)')
