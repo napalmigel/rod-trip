@@ -29,7 +29,7 @@ local M = {}
 M.type = "auxiliary"
 
 M.HOLD_K = 90            -- 1/s^2: the carrying spring
-M.HOLD_C = 14            -- 1/s: its damping
+M.HOLD_C = 14            -- 1/s: its damping (against the carrier's motion, not the world's)
 M.TURN_K = 140           -- 1/s^2: the spring turning it to the pose asked for
 M.SPIN_C = 18            -- 1/s: how quickly a carried item stops spinning (and the turning spring's damping)
 M.MAX_ACC = 80           -- m/s^2: the most the hands pull (a heavy thing lags, a wall stops it)
@@ -58,6 +58,7 @@ local spine = {}                                   -- a fish's node indices by s
 local tail = 0                                      -- the tail's section
 local fish = false
 local mode, target, axisA, axisB, wriggle = 'free', nil, nil, nil, 0
+local along = vec3(0, 0, 0)                        -- how fast whoever carries it goes (m/s)
 local energy, burst, burstLeft, beatPhase = 0, false, 0.3, 0
 local flopStrength, flopDir, flopTimer = 0, nil, 0.5
 local throwVel = nil
@@ -142,8 +143,10 @@ local function thrash(e, dt)
   if burst then beat(e, dt) end
 end
 
-local function hold(x, y, z, ax, ay, az, bx, by, bz, w)
+-- (x, y, z: where it's wanted; ax .. bz: the pose; w: how a live fish wriggles; vx, vy, vz: how fast its carrier goes)
+local function hold(x, y, z, ax, ay, az, bx, by, bz, w, vx, vy, vz)
   mode, target = 'hold', vec3(x, y, z)
+  along = vec3(tonumber(vx) or 0, tonumber(vy) or 0, tonumber(vz) or 0)
   if ax and bx then
     axisA, axisB = vec3(ax, ay, az):normalized(), vec3(bx, by, bz):normalized()
   else
@@ -258,7 +261,7 @@ local function updateHold(dt)
   -- a heavy thing: the springs softer by as much as it's heavier (as damped as before), the pull no more than HAND_N
   local heavy = math.max(1, totalMass / M.LIGHT_KG)
   local soft = math.sqrt(heavy)
-  local acc = (target - (c + obj:getPosition())) * (M.HOLD_K / heavy) - vel * (M.HOLD_C / soft)
+  local acc = (target - (c + obj:getPosition())) * (M.HOLD_K / heavy) - (vel - along) * (M.HOLD_C / soft)
   local a = acc:length()
   local most = math.min(M.MAX_ACC, M.HAND_N / totalMass)
   if a > most then acc = acc * (most / a) end

@@ -21,11 +21,13 @@ V.__mul = function(a, b)
   if type(a) == 'number' then a, b = b, a end
   return vec3(a.x * b, a.y * b, a.z * b)
 end
+V.__div = function(a, b) return vec3(a.x / b, a.y / b, a.z / b) end
 function V:length() return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z) end
 function V:normalized()
   local l = self:length()
   return l > 0 and vec3(self.x / l, self.y / l, self.z / l) or vec3(0, 0, 0)
 end
+function V:set(x, y, z) if type(x) == 'table' then x, y, z = x.x, x.y, x.z end self.x, self.y, self.z = x, y, z end
 function V:dot(b) return self.x * b.x + self.y * b.y + self.z * b.z end
 function V:cross(b)
   return vec3(self.y * b.z - self.z * b.y, self.z * b.x - self.x * b.z, self.x * b.y - self.y * b.x)
@@ -33,6 +35,7 @@ end
 
 local Q = {}
 Q.__mul = function(q, v) return vec3(v) end         -- identity rotation
+Q.__index = { inversed = function(q) return q end }
 function quat() return setmetatable({ x = 0, y = 0, z = 0, w = 1 }, Q) end
 -- (a frame whose forward and up are parallel has no orientation: counted, the tests want none)
 M.degenerate = 0

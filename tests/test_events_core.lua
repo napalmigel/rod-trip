@@ -84,6 +84,7 @@ getCurrentLevelIdentifier = function() return 'beamng_earth' end
 
 local core = require('beamngFishing/core')
 core.onExtensionLoaded()
+core.setOption('road', false)                          -- (the events by themselves)
 h.goalsMet(select(3, core.state()))
 core.onClientStartMission()
 stubs.player.pos = vec3(0, 0, 0)

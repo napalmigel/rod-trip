@@ -3,6 +3,7 @@
 -- the car); core.lua asks here first what E and the left mouse do with it, and has it drawn. (As in Red Dead Redemption 2
 -- and The Long Dark: a place to come back to, never a chore: nothing here is needed to fish.)
 local hearth = require('beamngFishing/hearth')
+local forage = require('beamngFishing/forage')
 local camp = require('beamngFishing/camp')
 local items = require('beamngFishing/items')
 local visuals = require('beamngFishing/visuals')
@@ -220,7 +221,8 @@ function M.treeNear(pos, m, tallM)
       local d = f and f:getData()
       for _, it in ipairs(d and d:getItemsCircle(pos, m) or {}) do
         local b = it:getWorldBox()
-        if b.maxExtents.z - b.minExtents.z >= tallM then return true end
+        local at = b.maxExtents.z - b.minExtents.z >= tallM and it:getPosition()
+        if at and forage.dropsSticks(at.x, at.y) then return true end
       end
     end
     return false
@@ -289,23 +291,30 @@ function M.sleep()
   cx.send()                                              -- (the HUD goes dark: its own, the game's fade shows a car)
 end
 
+-- Hours gone by at once (a night in the tent; trip mode's shutdown): what ages does, the fires burn down, the clock moves on (to: the
+-- hour it is then). Nothing where the clock is the real one: returns that ('together', true) then.
+function M.skip(long, to)
+  local real = cx.clockIsReal()
+  if real then return real end
+  cx.passTime(long)
+  local h = tonumber(cx.hour())
+  if to or h then cx.setHour(to or (h + long) % 24) end
+  for _, it in pairs(items.all()) do                     -- (the fires burnt down meanwhile, what lay on them with them)
+    if it.kind == 'fire' and it.data.lit then
+      hearth.burn(it.data, long * 3600)
+      it.data.grill = nil
+    end
+  end
+  return false
+end
+
 local function updateSleep(dt)
   if not asleep then return end
   local a = asleep
   a.t = a.t + dt
   if a.t > 1.2 and not a.done then
     a.done = true
-    local real = cx.clockIsReal()
-    if not real then
-      cx.passTime(a.long)
-      cx.setHour(a.to)
-      for _, it in pairs(items.all()) do                 -- (the fires burnt down meanwhile, what lay on them with them)
-        if it.kind == 'fire' and it.data.lit then
-          hearth.burn(it.data, a.long * 3600)
-          it.data.grill = nil
-        end
-      end
-    end
+    local real = M.skip(a.long, a.to)
     hearth.sleep(cx.P())
     cx.save()
     cx.note('sleep')
@@ -420,8 +429,13 @@ function M.detail(id)
   end
 end
 
--- What the camp does for you now (hearth.helps).
-function M.helps() return hearth.helps(cx.P(), seat ~= nil) end
+-- What the camp does for you now (hearth.helps). also(helps): what a trip makes of it (trip/robot.lua: a squeaky one scares the fish).
+M.also = nil
+function M.helps()
+  local h = hearth.helps(cx.P(), seat ~= nil)
+  if M.also then M.also(h) end
+  return h
+end
 
 function M.hud(s)
   s.seated, s.asleep = seat ~= nil or nil, asleep ~= nil or nil

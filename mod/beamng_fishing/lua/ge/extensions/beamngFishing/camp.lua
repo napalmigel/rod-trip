@@ -1,5 +1,5 @@
 -- Camp gear: a bank stick with a bite bell (the rod rests in it, hands free), a storm lantern (real light at night), a
--- minnow trap (live bait: forage.lua fills it) and an inflatable boat in its bag (boat.lua). What each is and costs, owning it (profile.camp: how many are in the
+-- minnow trap (live bait: forage.lua fills it), an inflatable boat in its bag (boat.lua) and the debender (bodywork.lua). What each is and costs, owning it (profile.camp: how many are in the
 -- bag; one set down in the world is on profile.dropped, kind 'camp', as dropped rods are), and the rules of the rod in
 -- its rest and of the lantern's light. Pure: vector maths on the game's vec3 (and the tests' stand-in); core.lua,
 -- items.lua and lanterns.lua do the rest (tests/test_camp.lua).
@@ -23,11 +23,27 @@ M.GEAR = {
     desc = 'A bundle of split logs: seven minutes of fire. It burns faster in the rain.' },
   { id = 'tent', name = 'Ridge tent', price = 140, mass = 4.5,
     desc = 'Canvas, two poles and a sleeping bag. Pitch it, sleep till dawn or dusk. Rested, you tire a fish out sooner.' },
+  { id = 'debender', name = 'Debender', price = 90, mass = 2.4,
+    desc = 'An air hammer for a bent car: it pulls the metal back, a few creases aside. Runs on beer, likes a cigar, laughs at its work.' },
+  { id = 'beer', name = 'Bottle of beer', price = 4, mass = 0.6,
+    desc = 'Not for you: for the debender. A bottle is half a minute of hammering.' },
+  { id = 'cigar', name = 'Cigar', price = 6, mass = 0.05,
+    desc = 'Light it in the debender and it hits half as hard again, for three bottles or so.' },
 }
+local tripgear = require('beamngFishing/tripgear')      -- (trip mode's own things: a line each there)
+for _, g in ipairs(tripgear.LIST) do M.GEAR[#M.GEAR + 1] = g end
 local byId = {}
 for _, g in ipairs(M.GEAR) do byId[g.id] = g end
+-- Is it in the shop's list? (tripOn: a trip is on. Trip mode's things are sold in a trip only.)
+function M.sold(g, tripOn) return (g.price or 0) > 0 and g.shop ~= false and (not g.trip or tripOn == true) end
 byId.tentup = { id = 'tentup', name = 'Tent', price = 0, mass = 4.6 }   -- (the tent pitched: not for sale, packed it's the tent)
 function M.gear(id) return byId[id] end
+-- Has a dropped record a state of its own (tripgear.lua's `keeps`: a can with something in it, a part off a car)? Such a thing is one of
+-- its own in the backpack too (pockets.lua), not one of so many.
+function M.keeps(rec)
+  local g = type(rec) == 'table' and rec.kind == 'camp' and byId[rec.id]
+  return g and g.keeps ~= nil and g.keeps ~= false
+end
 
 -- the rod in its rest
 M.REST_LEASH_M = 30         -- m: walk farther from the rod in its rest and the line comes in (the rod stays there)

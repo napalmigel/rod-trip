@@ -106,10 +106,36 @@ function T.everythingHasASize()
   local p = profile.new()
   for _, g in ipairs(require('beamngFishing/camp').GEAR) do
     local l = stow.size(p, { kind = 'gear', rec = { kind = 'camp', id = g.id } })
-    assert(l > stow.SIZE_L.pack, g.id .. ' takes its own room: ' .. l)
+    assert(stow.SIZE_L[g.id] and l == stow.SIZE_L[g.id], g.id .. ' takes its own room: ' .. l)
   end
   for _, b in ipairs(gear.BOXES) do assert(stow.SIZE_L[b.id], b.id .. ' has a size') end
   h.near(stow.size(p, { kind = 'fish', c = { kg = 10 } }), 16, 1e-9, 'a 10 kg fish')
+end
+
+-- Everything that can be carried has its picture in the HUD's icons.
+function T.nothingWithoutAPicture()
+  local function there(name)
+    local f = io.open(ROOT .. '/mod/beamng_fishing/ui/modules/apps/BeamNGFishingHud/icons/' .. name .. '.png', 'rb')
+    if f then f:close() end
+    return f ~= nil
+  end
+  local n = 0
+  for _, g in ipairs(require('beamngFishing/tripgear').LIST) do
+    if g.id ~= 'part' then n = n + 1 h.eq(there('camp_' .. g.id), true, g.id) end
+  end
+  h.eq(n > 10, true, "the road's things")
+  local seen = { part_box = true, part_wheel = true }
+  for _, pack in pairs(require('beamngFishing/trip/parts').PACK) do seen[pack] = true end
+  for pack in pairs(seen) do h.eq(there(pack), true, pack) end
+end
+
+-- A part packed before parts had pictures (an older save) shows what it is.
+function T.anOldPartHasItsPicture()
+  local function icon(r) r.kind, r.id = 'camp', 'part' return stow.icon({ kind = 'gear', rec = r }) end
+  h.eq(icon({ name = 'Wheel', unit = 'wheel_RR' }), 'part_wheel')
+  h.eq(icon({ name = 'Front bumper', unit = 'bumper_F' }), 'part_panel')
+  h.eq(icon({ name = 'Radiator', unit = 'radiator' }), 'part_box')
+  h.eq(icon({ name = 'Wheel', unit = 'wheel_RR', icon = 'part_wheel' }), 'part_wheel')
 end
 
 return T

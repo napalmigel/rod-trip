@@ -110,4 +110,31 @@ function T.settlesWhatHasNoCells()
   h.eq(grids.zonesOf(c, car.things[4]), c[1].zones)
 end
 
+-- (the squares say full, and there's room to be seen: it goes in)
+function T.squeezedInBetween()
+  local comps = grids.compartments(zones(), 730)
+  local all = {}
+  for _, c in ipairs(comps) do for _, z in ipairs(c.zones) do all[#all + 1] = z end end
+  local car = { things = {} }
+  for i = 1, 200 do                                    -- (small things with cells of 1 x 2: the squares go first)
+    local t = gear('camp', 'oiler')
+    t.slot = grids.find(car, comps, t, { c = 'boot' })
+    if not t.slot then break end
+    car.things[i] = t
+  end
+  places.arrange(car, all, function(t) return grids.zonesOf(comps, t) end)
+  local one = gear('camp', 'oiler')
+  h.eq(grids.find(car, comps, one, { c = 'boot' }), nil, 'no square free')
+  one.slot = grids.squeeze(car, comps, one, { c = 'boot' })
+  assert(one.slot and one.slot.loose and one.slot.c == 'boot', 'but room')
+  car.things[#car.things + 1] = one
+  h.eq(grids.settle(car, comps), false, 'it stays so')
+  places.arrange(car, all, function(t) return grids.zonesOf(comps, t) end)
+  assert(one.at, 'and is seen there')
+  h.eq(grids.squeeze(car, comps, { kind = 'freezer' }, { c = 'front' }), nil, 'what never fits does not')
+  table.remove(car.things, 1)
+  h.eq(grids.settle(car, comps), true) h.eq(one.slot.x ~= nil and not one.slot.loose, true, 'something came out: it has squares of its own')
+  h.eq(grids.squeeze(car, grids.compartments({}, 300), one), nil, 'nothing known of the car: its squares decide')
+end
+
 return T

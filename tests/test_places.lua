@@ -105,6 +105,43 @@ function T.packsEachWhereItFits()
   end end
 end
 
+-- (24 December 2026: a radiator stood on its edge in the boot, up through the lid; a bottle and a can of oil stood there as on a shelf)
+function T.nothingStandsThatWouldFall()
+  local function size(thing) local w, l, high = places.size(places.look(thing)) return high, w, l end
+  for _, id in ipairs({ 'beer', 'oiler', 'sealant', 'lantern', 'jack', 'jerrycan', 'unbolter', 'mug', 'triangle' }) do
+    local high, w, l = size(gear('camp', id))
+    assert(high <= places.TIPS * math.min(w, l) + 1e-9, id .. ' stands ' .. high .. ' m high on ' .. math.min(w, l))
+  end
+  assert(size({ kind = 'cooler' }) > 0.29, 'a cool box stands on its foot') assert(size({ kind = 'freezer' }) > 0.8)
+  local function part(x, y, z) return { kind = 'gear', rec = { kind = 'camp', id = 'part', unit = 'radiator', half = { x, y, z } } } end
+  h.near(size(part(0.30, 0.05, 0.22)), 0.10, 1e-9, 'a radiator, thin from front to back: flat')
+  h.near(size(part(0.10, 0.32, 0.32)), 0.20, 1e-9, 'a wheel, thin from side to side: flat')
+  h.near(size(part(0.5, 0.6, 0.05)), 0.10, 1e-9, 'a bonnet: as it is')
+  h.near(size(part(0.30, 0.32, 0.33)), 0.66, 1e-9, 'an engine is as broad as it is high')
+  -- ... and its model lies the same way: its corners within the place it was given
+  local look = places.look(part(0.30, 0.05, 0.22))
+  local w, l, high = places.size(look)
+  local pos, y, z = places.pose(look, { x = 0, y = 2, z = 0.5, w = w, l = l, h = high, turn = 0 })
+  h.near(pos[3], 0.55, 1e-9) h.near(math.abs(y[3]), 1, 1e-9, 'its thin way is up') h.near(z[3], 0, 1e-9)
+end
+
+function T.whatIsInTheCarIsSeenInIt()
+  local z = places.boxZones(BOXES)
+  local c = car()
+  for i = 1, 40 do
+    c.things[i] = gear('camp', 'jerrycan')
+    places.arrange(c, z)
+    if not c.things[i].at then break end
+  end
+  local n = #c.things
+  local loose = car()
+  local squish = places.SQUISH
+  places.SQUISH = {}
+  for i = 1, 40 do loose.things[i] = gear('camp', 'jerrycan') places.arrange(loose, z) if not loose.things[i].at then break end end
+  places.SQUISH = squish
+  assert(n > #loose.things, 'squeezed in, more of them: ' .. n .. ' and ' .. #loose.things)
+end
+
 function T.aRodInAPickup()
   local z = places.boxZones({ { x = 0, y = 1.1, z = 0.77, size = 'XL', turned = true }, { x = 0.3, y = 2.1, z = 0.77, size = 'L' } })
   local c = car(gear('rod', 'deepsea'), gear('rod', 'deepsea'), 'cooler', gear('rod', 'carbon'))

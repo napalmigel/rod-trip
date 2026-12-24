@@ -15,6 +15,7 @@ M.MODEL = 'bfish_item'
 M.REACH = 2.6               -- m: how far away an item can be picked up
 M.HOLD_DIST = 1.15          -- m in front of the eyes where a carried item floats (the wheel: HOLD_MIN .. HOLD_MAX)
 M.HOLD_MIN, M.HOLD_MAX = 0.6, 2.0
+M.WALKERS = { unicycle = true, bfish_boat = true }     -- what you are on foot, and in the boat: a carried thing moves with it
 M.HOLD_CLEAR = 0.15         -- m a held item is kept above the ground (looking down, the point is in it)
 M.THROW_SPEED = 7           -- m/s
 M.FLOP_EVERY_S = 0.8        -- s between updates of a fish's flopping (its strength, the way to the water)
@@ -38,12 +39,15 @@ M.MASS = { cooler = 4.0, rod_starter = 0.25, rod_carbon = 0.16, rod_cat = 0.4, r
   reel_penny = 0.24, reel_swift = 0.22, reel_ox = 0.7, reel_brass = 0.8, reel_titan = 2.1, pack_worm = 0.2, pack_bread = 0.4,
   pack_spinner = 0.1, pack_shrimp = 0.25, pack_sinker = 0.3, junk_boot = 0.7, junk_tyre = 9.0, freezer = 45,
   keepnet = 1.5, livewell = 18, ice = 2.5, pack_minnow = 0.6, rest = 0.35, lantern = 1.1, trap = 0.9, boat = 28,
-  chair = 2.6, fire = 7.0, wood = 3.0, tent = 4.5, tentup = 4.6 }
-M.CAMP = { rest = true, lantern = true, trap = true, boat = true, chair = true, fire = true, wood = true, tent = true, tentup = true }
+  chair = 2.6, fire = 7.0, wood = 3.0, tent = 4.5, tentup = 4.6, debender = 2.4,
+  beer = 0.6, cigar = 0.05 }
+M.CAMP = { rest = true, lantern = true, trap = true, boat = true, chair = true, fire = true, wood = true, tent = true, tentup = true,
+  debender = true, beer = true, cigar = true }
 -- rough sizes (m) for picking an item out with the eyes' ray (a flopping fish: easy to grab)
 M.RADIUS = { fish = 0.32, cooler = 0.4, rod = 0.25, reel = 0.15, pack = 0.15, junk = 0.3, freezer = 0.6, keepnet = 0.6,
   livewell = 0.45, ice = 0.16, rest = 0.16, lantern = 0.2, trap = 0.3, boat = 0.45, chair = 0.34, fire = 0.32,
-  wood = 0.22, tent = 0.3, tentup = 0.75 }
+  wood = 0.22, tent = 0.3, tentup = 0.75, debender = 0.24,
+  beer = 0.13, cigar = 0.11 }
 -- m a container is held farther out than the rest (its size)
 M.HOLD_EXTRA = { cooler = 0.35, freezer = 0.75, livewell = 0.45, keepnet = 0.6, boat = 0.4, chair = 0.35, fire = 0.35,
   wood = 0.1, tent = 0.25 }
@@ -56,11 +60,17 @@ M.STANDS = { rest = true, lantern = true, chair = true, fire = true, tentup = tr
 M.STAND_KNOCK = 3.0         -- m/s
 M.STAND_GRACE_S = 1.2       -- s it takes to stand up (it swings up fast: no knock counted meanwhile)
 
+for _, g in ipairs(require('beamngFishing/tripgear').LIST) do     -- (trip mode's)
+  M.MASS[g.id], M.CAMP[g.id], M.RADIUS[g.id], M.HOLD_EXTRA[g.id] = g.mass, true, g.radius or 0.25, g.out
+  M.TALL[g.id], M.STANDS[g.id], M.REACH_KIND[g.id] = g.tall, g.stands, g.reach
+end
+
 local list = {}             -- vehicle id -> { kind, part, data, born, ... }
 local carried = nil         -- the id being carried
 -- the carried item's pose: its model's x, y and z axes in the view's yawed frame ({ right, forward, up } parts), so it
 -- turns with you as you look round (as held things do in Half-Life 2); and its distance
 local hold = { axes = nil, dist = M.HOLD_DIST }
+local work = nil             -- a tool at work (bodywork.lua): { pos, dir }: its middle there, its y axis that way
 local probeWater = nil      -- (x, y) -> the water there or nil (core.lua's probe)
 local onEvent = nil         -- fn(name, item, ...) back to core.lua: 'escaped', 'stored'
 local onDeck = nil          -- (id, item, its frame) -> its tether on the boat's deck, or nil (outing.lua)
@@ -71,6 +81,10 @@ function M.setHooks(probe, event)
 end
 
 function M.setDeck(fn) onDeck = fn end
+
+-- fn(from, to): is something between the eyes and a thing, so that it can't be had (sight.lua: a car's panels, in a trip)?
+local veiled = nil
+function M.setVeil(fn) veiled = fn end
 
 local function obj(id) return be:getObjectByID(id) end
 
@@ -174,7 +188,7 @@ end
 
 -- kg of a piece of gear (a dropped record, or { kind, id }): a rod with its reel.
 function M.gearMass(rec)
-  if rec.kind == 'camp' then return M.MASS[rec.id] or 0.2 end
+  if rec.kind == 'camp' then return tonumber(rec.kg) or M.MASS[rec.id] or 0.2 end      -- (kg: a thing of its own weight)
   if rec.kind == 'ice' then return M.MASS.ice end
   if rec.kind == 'reel' then return M.MASS['reel_' .. rec.id] or 0.5 end
   if rec.kind == 'rod' then return (M.MASS['rod_' .. rec.id] or 0.4) + (M.MASS['reel_' .. M.reelOf(rec)] or 0.3) end
@@ -187,7 +201,7 @@ end
 -- 'ice' (a bag: data.key, its p.dropped record). inCar: pos may be inside a car (put in its boot on purpose). Returns
 -- its id.
 function M.spawn(kind, data, pos, dir, inCar)
-  local part, vars, on = nil, {}, nil
+  local part, vars, on, look = nil, {}, nil, nil
   data = data or {}
   if kind == 'fish' then
     if data.junk then
@@ -211,11 +225,13 @@ function M.spawn(kind, data, pos, dir, inCar)
   elseif kind == 'pack' then
     part, vars['$mass'] = 'bfish_pack_' .. data.id, M.MASS['pack_' .. data.id] or 0.2
   elseif M.CAMP[kind] then
-    part, vars['$mass'] = 'bfish_' .. kind, M.MASS[kind]          -- (camp gear: data is its dropped record)
+    part, vars['$mass'] = 'bfish_' .. kind, tonumber(data.kg) or M.MASS[kind]          -- (camp gear: data is its dropped record)
+    if data.half then vars['$hx'], vars['$hy'], vars['$hz'] = data.half[1], data.half[2], data.half[3] end   -- (a part off a car: its box)
   else
     return nil
   end
   if not M.canSpawn() then return nil end
+  if data.look then look = { model = data.model, look = data.look } end      -- (trip/cars.lua hangs the car's own meshes on it)
   local player = getPlayerVehicle(0)
   dir = dir or vec3(1, 0, 0)
   if not inCar then pos = clearOfCars(pos) end
@@ -228,7 +244,7 @@ function M.spawn(kind, data, pos, dir, inCar)
   end
   -- safeSpawn off: the game would move an item that overlaps a car (one put in its boot) out beside it
   local ok, v = pcall(core_vehicles.spawnNewVehicle, M.MODEL, {
-    config = { parts = { bfish_item_body = part, bfish_item_reel = on }, vars = vars },
+    config = { parts = { bfish_item_body = part, bfish_item_reel = on }, vars = vars, bfish = look, paints = look and data.paints },
     pos = pos, rot = quatFromDir(vec3(dir.x, dir.y, 0):normalized(), vec3(0, 0, 1)),
     autoEnterVehicle = false, cling = false, safeSpawn = false })
   if af then af.addAction(0, 'beamngFishingSpawn', false) end
@@ -326,7 +342,8 @@ function M.lookAt(camPos, camFwd)
         local d = it.lookPos and (it.lookPos - camPos) or (M.TALL[it.kind] and nearestOnAxis(f, camPos, camFwd))
           or (f.centre - camPos)
         local t = M.eyesOn(it.kind, it.data.junk, d, camFwd)
-        if t and (not bestT or t < bestT) then best, bestT = id, t end
+        -- (asked only of what would be it: the ray costs something)
+        if t and (not bestT or t < bestT) and not (veiled and veiled(camPos, camPos + d)) then best, bestT = id, t end
       end
     end
   end
@@ -384,6 +401,10 @@ function M.turn(yaw, pitch)
   local z = x:cross(hold.axes.y):normalized()
   hold.axes = { x = x, y = z:cross(x), z = z }
 end
+
+-- A tool in the hands held at pos, its y axis (its tip) along dir (unit vectors, world), not at the crosshair; nil: as
+-- any other thing. Asked for anew every frame. low: dragged over the ground (it isn't lifted over what's in its way).
+function M.setWork(pos, dir, low) work = pos and { pos = pos, dir = dir, low = low } or nil end
 
 -- Hold it nearer (step < 0) or farther (the wheel).
 function M.reach(step)
@@ -599,6 +620,19 @@ local function standUp(id, it, f)
     x.z, y.x, y.y, y.z))
 end
 
+-- A thing on its way from one side of you to another (from where it is, a, to where it should be, b: both from you, level) goes round you: where to
+-- aim at now, no more than SWING rad on, at the distance it's held; nil: straight there. Pure.
+M.SWING = 0.8
+function M.round(ax, ay, bx, by)
+  local a, b = math.sqrt(ax * ax + ay * ay), math.sqrt(bx * bx + by * by)
+  if a < 0.05 or b < 0.05 then return nil end
+  local turn = math.atan2(ax * by - ay * bx, ax * bx + ay * by)
+  if math.abs(turn) <= M.SWING then return nil end
+  local to = math.atan2(ay, ax) + (turn > 0 and M.SWING or -M.SWING)
+  local out = b / math.cos(M.SWING)                      -- (so far out that it doesn't cut the corner: the way there leads round, not in)
+  return math.cos(to) * out, math.sin(to) * out
+end
+
 -- Every frame: the carried item held in front of the eyes; landed fish flop toward the water, get away in it, go
 -- into a cooler they lie on; anything that sank into the ground lifted out.
 function M.update(dt, camPos, camFwd)
@@ -606,13 +640,20 @@ function M.update(dt, camPos, camFwd)
     if not obj(carried) then carried = nil
     else
       local it = list[carried]
-      local target = M.holdPoint(camPos, camFwd)
+      local target = work and work.pos or M.holdPoint(camPos, camFwd)
       -- lagging behind (caught on an edge): pulled up as well as toward the hands, so it climbs over it
       local f = M.frame(carried)
       local lag = f and (f.centre - target):length() or 0
-      local aim = target + vec3(0, 0, math.min(0.8, math.max(0, lag - 0.3) * 0.7))
+      local aim = target + vec3(0, 0, work and work.low and 0 or math.min(0.8, math.max(0, lag - 0.3) * 0.7))
+      if f then                                          -- (round you, not through you: you turned about faster than it can follow)
+        local ax, ay = M.round(f.centre.x - camPos.x, f.centre.y - camPos.y, aim.x - camPos.x, aim.y - camPos.y)
+        if ax then aim = vec3(camPos.x + ax, camPos.y + ay, aim.z) end
+      end
       local turn = ''
-      if hold.axes then
+      if work then
+        local a, b = work.dir:cross(vec3(0, 0, 1)):normalized(), work.dir
+        turn = string.format(',%.4f,%.4f,%.4f,%.4f,%.4f,%.4f', a.x, a.y, a.z, b.x, b.y, b.z)
+      elseif hold.axes then
         local r, f, u = yawFrame(camFwd)
         local a, b = fromYaw(hold.axes.x, r, f, u), fromYaw(hold.axes.y, r, f, u)
         turn = string.format(',%.4f,%.4f,%.4f,%.4f,%.4f,%.4f', a.x, a.y, a.z, b.x, b.y, b.z)
@@ -620,8 +661,11 @@ function M.update(dt, camPos, camFwd)
         turn = ',nil,nil,nil,nil,nil,nil'
       end
       local wriggle = it.kind == 'fish' and freshness.vigour(it.data) or 0                  -- (a live fish)
-      cmd(carried, string.format("controller.getControllerSafe('bfishItem').hold(%.3f,%.3f,%.3f%s,%.2f)", aim.x,
-        aim.y, aim.z, turn, wriggle))
+      -- (it goes with you: braked against the world it hung 0.7 m back at a run, into your own body. What's dragged over the ground isn't)
+      local you = not (work and work.low) and getPlayerVehicle and getPlayerVehicle(0)
+      local v = you and M.WALKERS[you:getJBeamFilename()] and you.getVelocity and you:getVelocity() or vec3(0, 0, 0)
+      cmd(carried, string.format("controller.getControllerSafe('bfishItem').hold(%.3f,%.3f,%.3f%s,%.2f,%.2f,%.2f,%.2f)", aim.x,
+        aim.y, aim.z, turn, wriggle, v.x, v.y, v.z))
       -- still stuck a moment later (a boot's wall, a wall between): it's simply put in the hands (a heavy thing lags
       -- of itself: only when it's much farther behind, and longer)
       local k = heft(it)

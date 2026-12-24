@@ -1,10 +1,12 @@
 """Synthesises the mod's sound effects (mod/beamng_fishing/art/sound/beamngFishing/*.wav, 22 kHz mono): the cast's
 whoosh, the float's plop, a nibble's blip, a splash, the reel's click, the line snapping, a fish's flap, the bite
-bell, digging, a thing set down, a goal's chime, the boat's outboard (a loop); the reel's purr and the drag's scream, a
-campfire, a pan's sizzle, a tent's zip, a match; the evening: crickets, frogs, an owl, a loon, water at the bank; and
+bell, digging, a goal's chime, the boat's outboard (a loop); the reel's purr and the drag's scream, a
+campfire, a pan's sizzle, a tent's zip, a match; the debender's hammer, its
+laugh, its burp and a crown cap; the evening: crickets, frogs, an owl, a loon, water at the bank; and
 beamngFishing.datablocks.json, their SFXProfiles.
-Standard library only, the same bytes every run (seeded noise):
+The same bytes every run (seeded noise). This file needs the standard library only, the road's sounds (soundlab.py) numpy:
     python tools/make_sounds.py"""
+import importlib
 import json
 import math
 import pathlib
@@ -52,13 +54,17 @@ def normalize(xs, peak=0.9):
     return [x * peak / m for x in xs]
 
 
-def write(name, xs, peak=0.9):
+made = set()                                             # (the names written in this run)
+
+
+def write(name, xs, peak=0.9, rate=RATE):
+    made.add(name)
     OUT.mkdir(parents=True, exist_ok=True)
     xs = normalize(xs, peak)
     with wave.open(str(OUT / (name + '.wav')), 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)
-        w.setframerate(RATE)
+        w.setframerate(rate)
         w.writeframes(b''.join(struct.pack('<h', int(max(-1, min(1, x)) * 32767)) for x in xs))
 
 
@@ -170,16 +176,6 @@ def outboard():
         u = i / fade
         out[i] = out[i] * u + out[total - fade + i] * (1 - u)
     return out[:total - fade]
-
-
-def thud():
-    """Something set down on a boot's carpet or a boat's deck: a dull knock."""
-    n = Noise(11)
-    out = []
-    for i in range(int(RATE * 0.2)):
-        t = i / RATE
-        out.append(math.sin(2 * math.pi * (95 + 60 * math.exp(-t * 40)) * t) * env(t, 0.002, 0.045) + 0.35 * n() * env(t, 0.001, 0.008))
-    return lowpass(out, 900)
 
 
 def goal():
@@ -297,6 +293,110 @@ def creak():
         ph += (210 + 70 * math.sin(t * 9) + 25 * math.sin(t * 41)) / RATE
         out.append(1.1 * cloth[i] * math.exp(-((t - 0.16) / 0.12) ** 2) + 0.16 * (1 - 2 * (ph % 1)) * math.exp(-((t - 0.34) / 0.10) ** 2))
     return lowpass(out, 2600)
+
+
+def hammer():
+    """The debender's air hammer, a loop (2 s): 21 blows a second of a steel piston, each with its puff of air, the panel
+    ringing; and all that is loose on it rattling along: the bottle in its fitting, the guard, a screw."""
+    n, r, beat, per = Noise(41), random.Random(43), 42, RATE // 21
+    total = beat * per
+    air = lowpass(highpass([n() for _ in range(total)], 900), 5200)
+    out = [0.0] * total
+    for i in range(total):
+        k, j = divmod(i, per)
+        t = j / RATE
+        hit = 0.85 + 0.15 * math.sin(2 * math.pi * 5 * k / beat)
+        x = math.sin(2 * math.pi * (105 + 80 * math.exp(-t * 90)) * t) * env(t, 0.0008, 0.011)
+        x += 0.5 * math.sin(2 * math.pi * 1310 * t) * env(t, 0.0004, 0.006) + 0.3 * math.sin(2 * math.pi * 2270 * t) * env(t, 0.0004, 0.004)
+        out[i] = hit * x + 0.55 * air[i] * env(t, 0.002, 0.012)
+    # the rattle: a clink a blow or so, never quite in time (freq, how long it rings, how loud)
+    loose = [(3150, 0.016, 0.20), (4420, 0.010, 0.16), (1890, 0.012, 0.22), (2640, 0.020, 0.14)]
+    for k in range(beat * 2):
+        if r.random() < 0.28:
+            continue
+        f, ring, loud = loose[r.randrange(4)]
+        f, loud, at = f * r.uniform(0.97, 1.03), loud * r.uniform(0.5, 1.3), int((k / 2 + r.uniform(-0.12, 0.2)) * per)
+        for i in range(int(RATE * ring * 5)):
+            t = i / RATE
+            out[(at + i) % total] += loud * env(t, 0.0003, ring) * (math.sin(2 * math.pi * f * t) + 0.5 * math.sin(2 * math.pi * f * 1.63 * t))
+    return out
+
+
+def _ha(f0, d, seed, bright=1.0):
+    """One "ha" of a machine: a breath, a rough buzz at f0 Hz through an open mouth's resonances, rung in a tin throat."""
+    n, size = Noise(seed), int(RATE * d)
+    src, ph = [], 0.0
+    for i in range(size):
+        t = i / RATE
+        f = f0 * (1.10 - 0.28 * t / d) * (1 + 0.03 * math.sin(2 * math.pi * 31 * t))
+        ph += f / RATE
+        buzz = (1 - 2 * (ph % 1)) + 0.45 * (1 if (ph * 0.5) % 1 < 0.5 else -1)          # (an octave under it: gravel)
+        breath = 0.9 * n() * math.exp(-t / 0.022)
+        src.append((0.12 + 0.88 * min(1, t / 0.022)) * buzz * env(t, 0.018, d * 0.36) + breath * 0.5)
+    mouth = [0.0] * size
+    for f, w, a in ((680, 110, 1.0), (1180, 140, 0.8 * bright), (2550, 230, 0.45 * bright), (3400, 300, 0.2)):
+        mouth = [m + a * x for m, x in zip(mouth, _resonate(src, f, w))]
+    out, back = [], [0.0] * size                                                      # (the tin: two short echoes fed back)
+    a, b = int(RATE * 0.0043), int(RATE * 0.0071)
+    for i in range(size):
+        y = mouth[i] + (0.46 * back[i - a] if i >= a else 0) - (0.34 * back[i - b] if i >= b else 0)
+        back[i] = y
+        out.append(math.tanh(y * 3.2) * (1 - i / size) ** 0.3)
+    return out
+
+
+def laugh():
+    """The debender enjoying its work, a loop (3 s): a machine's laugh of our own, two runs of "ha", falling, a chuckle."""
+    total = int(RATE * 3.0)
+    out = [0.0] * total
+    t = 0.02
+    runs = [(178, 0.20, 1.0), (188, 0.19, 1.0), (180, 0.185, 1.0), (168, 0.185, 0.95), (156, 0.19, 0.9), (142, 0.23, 0.85), (0, 0.17, 0),
+            (165, 0.18, 0.9), (174, 0.18, 0.95), (160, 0.18, 0.9), (146, 0.19, 0.85), (132, 0.20, 0.8), (118, 0.26, 0.7)]
+    for k, (f, gap, loud) in enumerate(runs):
+        if f:
+            at = int(RATE * t)
+            for i, x in enumerate(_ha(f, gap * 0.93, 60 + k)):
+                if at + i < total:
+                    out[at + i] += loud * x
+        t += gap
+    return lowpass(highpass(out, 120), 5600)
+
+
+def burp():
+    """A bottle gone in one: the machine burps."""
+    d, ph, out = 0.62, 0.0, []
+    n = Noise(77)
+    for i in range(int(RATE * d)):
+        u = i / RATE / d
+        ph += (62 + 38 * math.sin(math.pi * u) + 14 * math.sin(2 * math.pi * 11 * u) + 9 * n()) / RATE
+        out.append((1 if ph % 1 < 0.28 else -0.4) * math.sin(math.pi * min(1, u * 1.03)) ** 0.5)
+    a, b, c = _resonate(out, 430, 90), _resonate(out, 860, 120), _resonate(out, 2100, 240)
+    return lowpass([math.tanh(2.2 * (x + 0.6 * y + 0.25 * z)) for x, y, z in zip(a, b, c)], 3200)
+
+
+def bang():
+    """The debender, too hot, blowing a part off: a crack, a boom, sheet metal ringing away."""
+    n, d = Noise(83), 1.3
+    boom = lowpass([n() for _ in range(int(RATE * d))], lambda i: 200 + 5200 * math.exp(-i / RATE * 16))
+    out = []
+    for i in range(int(RATE * d)):
+        t = i / RATE
+        x = 2.4 * boom[i] * env(t, 0.0006, 0.16) + 1.1 * math.sin(2 * math.pi * (46 + 90 * math.exp(-t * 18)) * t) * env(t, 0.002, 0.18)
+        for f, k, a in ((412, 0.34, 0.20), (693, 0.26, 0.16), (1107, 0.18, 0.13), (1820, 0.11, 0.10)):
+            x += a * math.sin(2 * math.pi * f * t * (1 + 0.004 * math.sin(t * 40))) * env(max(0, t - 0.02), 0.004, k)
+        out.append(math.tanh(1.5 * x))
+    return out
+
+
+def bottle():
+    """A crown cap off: the pop, the hiss."""
+    n, d = Noise(78), 0.55
+    hiss = highpass([n() for _ in range(int(RATE * d))], 2600)
+    out = []
+    for i in range(int(RATE * d)):
+        t = i / RATE
+        out.append(math.sin(2 * math.pi * (620 + 900 * math.exp(-t * 70)) * t) * env(t, 0.0005, 0.012) + 0.42 * hiss[i] * env(max(0, t - 0.01), 0.01, 0.13))
+    return out
 
 
 def munch():
@@ -434,18 +534,27 @@ def main():
     write('bell', bell(), 0.7)
     write('dig', dig(), 0.6)
     write('outboard', outboard(), 0.8)
-    write('thud', thud(), 0.7)
     write('goal', goal(), 0.5)
     more = {'reel': 0.5, 'drag': 0.55, 'fire': 0.8, 'sizzle': 0.5, 'match': 0.7, 'zipper': 0.5, 'creak': 0.6, 'munch': 0.6,
-            'crickets': 0.35, 'frog': 0.5, 'owl': 0.6, 'loon': 0.6, 'lapping': 0.7, 'quack': 0.95}
+            'crickets': 0.35, 'frog': 0.5, 'owl': 0.6, 'loon': 0.6, 'lapping': 0.7, 'quack': 0.95, 'hammer': 0.75,
+            'laugh': 0.85, 'burp': 0.8, 'bottle': 0.6,
+            'bang': 0.95}
     for name, peak in more.items():
         write(name, globals()[name](), peak)
+    # trip mode's: every trip_sounds_<area>.py beside this file has SOUNDS = {'ratchet': (function, peak), ...}
+    for f in sorted(pathlib.Path(__file__).resolve().parent.glob('trip_sounds_*.py')):
+        for name, (fn, peak, *rate) in importlib.import_module(f.stem).SOUNDS.items():
+            write(name, fn(), peak, *rate)               # (those built from soundlab.py: 44.1 kHz)
+            more[name] = peak
     # a profile each (as the game's own art/datablocks/sounds.datablocks.json does for a .wav): what an SFXEmitter's
     # track names (beamngFishing/sfx.lua's fallback when Engine.Audio.playOnce won't take a file)
     blocks = {}
-    for name in ('whoosh', 'plop', 'blip', 'splash', 'click', 'snap', 'flap', 'bell', 'dig', 'thud', 'goal', *more):
+    for name in ('whoosh', 'plop', 'blip', 'splash', 'click', 'snap', 'flap', 'bell', 'dig', 'goal', *more):
         blocks['bfish_' + name] = {'name': 'bfish_' + name, 'class': 'SFXProfile', 'description': 'AudioMaster',
                                    'fileName': f'art/sound/beamngFishing/{name}.wav', 'preload': True}
+    for old in OUT.glob('*.wav'):
+        if old.stem not in made:
+            old.unlink()                                 # (what isn't made any more goes)
     (OUT / 'beamngFishing.datablocks.json').write_text(json.dumps(blocks, indent=1) + '\n', newline='\n')
     print(f'sounds -> {OUT}')
 

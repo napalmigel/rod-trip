@@ -363,10 +363,24 @@ local function piecesOfStand()
   return standPieces
 end
 
+-- What's solid of a stock level is baked: a stand that comes isn't solid, and one that goes stays so, unseen (somebody drove into one),
+-- until it's baked anew. Asked for here, done once at the end of the frame's look at the markets. (BeamNG.Earth bakes its own every few
+-- seconds as the world streams, and has quiet times we mustn't break.)
+local baked = true
+local solid = {}             -- a TSStatic's id -> it's one you can run into
+local function bake()
+  if baked then return end
+  baked = true
+  if not earth() and be and be.reloadCollision then pcall(be.reloadCollision, be) end
+end
+
 local function unshow(id)
   for _, oid in ipairs(objs[id] or {}) do
     local o = scenetree.findObjectById and scenetree.findObjectById(oid)
-    if o then o:delete() end
+    if o then
+      if solid[oid] then baked, solid[oid] = false, nil end
+      o:delete()
+    end
   end
   objs[id], shown[id] = nil, nil
 end
@@ -375,7 +389,7 @@ end
 -- reload), or moved. collide: things set on them stay on them. Their object ids.
 local function place(s, pieces, pos, fwd, collide)
   local side = fwd:cross(vec3(0, 0, 1))
-  local ids, made = {}, false
+  local ids = {}
   for k, pc in ipairs(pieces) do
     local name = M.NAME_PREFIX .. s.id .. '_' .. k
     local o = scenetree.findObject and scenetree.findObject(name)
@@ -388,7 +402,9 @@ local function place(s, pieces, pos, fwd, collide)
       o.canSave = false
       o:registerObject(name)
       if scenetree.MissionGroup then scenetree.MissionGroup:addObject(o) end
-      made = true
+      if collide and not pc.noCollide then baked = false end
+    elseif collide and not pc.noCollide and o.getPosition and (vec3(o:getPosition()) - (pos + side * pc[2] + fwd * pc[3] + vec3(0, 0, pc[4]))):length() > 0.05 then
+      baked = false                                      -- (moved: solid where it was)
     end
     local a = math.rad(pc[5] or 0)
     local q = quatFromDir(fwd * math.cos(a) + side * math.sin(a), vec3(0, 0, 1))
@@ -396,10 +412,8 @@ local function place(s, pieces, pos, fwd, collide)
     mtx:setPosition(pos + side * pc[2] + fwd * pc[3] + vec3(0, 0, pc[4]))
     o:setTransform(mtx)
     ids[#ids + 1] = o:getId()
+    if collide and not pc.noCollide then solid[o:getId()] = true end
   end
-  -- a TSStatic collides only after a collision rebuild: once here on a stock level (BeamNG.Earth rebuilds its own
-  -- every few seconds as the world streams, and has quiet times we mustn't break)
-  if made and collide and not earth() and be and be.reloadCollision then pcall(be.reloadCollision, be) end
   return ids
 end
 
@@ -554,7 +568,8 @@ function M.update(dt, player, force)
       unshow(s.id)
     end
   end
-  for id in pairs(shown) do if not listed[id] then unshow(id) end end   -- (an event over: its stand gone)
+  for id in pairs(shown) do if not listed[id] then unshow(id) end end   -- (an event over, another road's markets: its stand gone)
+  bake()
 end
 
 -- The market the eyes rest on (a ray from pos along dir: vec3s), within LOOK_M: its site and how far, or nil. A stand
@@ -602,17 +617,20 @@ function M.rebased(player) M.update(0, player, true) end
 -- BeamNG.Earth teleported you: the stalls here are far behind, and so is the road you came by.
 function M.teleported()
   for id in pairs(shown) do unshow(id) end
+  bake()
   pending, crumbs = nil, {}
 end
 
 -- Forget them (the level went, its objects with it).
 function M.forget()
   objs, shown, spots, pending, crumbs, updateAt, blds = {}, {}, nil, nil, {}, 0, {}
+  baked, solid = true, {}
 end
 
 -- Take the stalls out of the world (the extension unloaded: they come back on the next load).
 function M.clear()
   for id in pairs(shown) do unshow(id) end
+  bake()
   M.forget()
 end
 

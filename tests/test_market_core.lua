@@ -77,6 +77,28 @@ function T.a_inTheFieldTheShopIsShutAndShowsTheWay()
   h.eq(stubs.ui.BeamNGFishingHud.market.at, false, 'the HUD knows the way too')
 end
 
+-- (a level's solid things are baked: a stand that went was still there to drive into, unseen, till they're baked anew)
+function T.a_zz_aStandThatGoesLeavesNoWall()
+  local n, was = 0, be.reloadCollision
+  be.reloadCollision = function() n = n + 1 end
+  run(4)
+  h.eq(n, 0, 'nothing comes or goes: nothing baked')
+  local sites = (select(2, core._market())).sites()
+  local mine = {}
+  for k, v in ipairs(sites) do mine[k] = v end
+  for k = #sites, 1, -1 do sites[k] = nil end            -- (another road, other markets)
+  run(3)
+  h.eq(stubs.visible('umbrella'), 0, 'its stand is gone')
+  h.eq(n, 1, 'and its walls with it, once')
+  sites = (select(2, core._market())).sites()
+  for k, v in ipairs(mine) do sites[k] = v end
+  run(3)
+  h.eq(stubs.visible('umbrella'), 1) h.eq(n, 2, 'solid again')
+  run(5)
+  h.eq(n, 2)
+  be.reloadCollision = was
+end
+
 function T.b_atTheStallSellAndBuy()
   local p = P()
   local stall = (select(2, core._market())).stallOf(site)

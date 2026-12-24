@@ -350,8 +350,10 @@ function T.h_digForWorms()
 end
 
 function T.h2_sticksUnderTheTrees()
+  local forage = require('beamngFishing/forage')
+  forage.STICKS_SHARE = 1                               -- (this pine has dropped some)
   local function tree(x, y, tall)
-    return { x = x, y = y, getWorldBox = function() return { minExtents = vec3(x, y, 0), maxExtents = vec3(x, y, tall) } end }
+    return { x = x, y = y, getPosition = function() return vec3(x, y, 0) end, getWorldBox = function() return { minExtents = vec3(x, y, 0), maxExtents = vec3(x, y, tall) } end }
   end
   local trees = { tree(3, -4, 9), tree(30, -4, 0.4) }  -- (a pine, and grass far off)
   local forest = { getData = function() return { getItemsCircle = function(_, pos, m)
@@ -370,6 +372,9 @@ function T.h2_sticksUnderTheTrees()
   h.eq(select(2, core._dig()), nil, 'no sticks in the grass')
   stubs.player.pos = vec3(3, -3, 0)
   look(vec3(3, -2, 0.2))
+  h.eq(select(2, core._dig()), nil, 'nor two steps from the pine')
+  stubs.player.pos = vec3(3, -5.6, 0)
+  look(vec3(3, -4.6, 0.2))
   local dig, ground = core._dig()
   assert(ground and ground.ok and ground.kind == 'sticks', 'sticks under the pine')
   h.eq(hud().itemKeys[1].text, 'Hold: gather sticks', 'the prompt')
@@ -383,7 +388,7 @@ function T.h2_sticksUnderTheTrees()
   h.eq(it.data.id, 'wood', 'firewood, as the shop\'s')
   h.eq(prof().baits.worm or 0, worms, 'no worms with it')
   core._items.remove(id)
-  look(vec3(3, -2, 0.2))
+  look(vec3(3, -4.6, 0.2))
   ground = select(2, core._dig())
   h.eq(ground and ground.ok, false, 'cleared for now')
   scenetree.findClassObjects, scenetree.findObject = nil, findObject
@@ -417,7 +422,9 @@ function T.i_minnowTrap()
   core.take()                                           -- E: the minnows out
   h.eq((prof().baits.minnow or 0) - before, n, 'into the bag')
   h.eq(it.data.minnows, 0, 'the trap empty')
-  core.take()                                           -- E again: the trap into the bag
+  core.take()                                           -- (E again: nothing more to do with it, and it stays in your hands)
+  assert(itemOf('trap'), 'E puts nothing away')
+  core.putAway()                                        -- Z: the trap into the bag
   h.eq(itemOf('trap'), nil, 'gone from the world')
   h.eq(camp.count(prof(), 'trap'), 1, 'in the bag')
   core.cycleBait(1)
@@ -657,7 +664,9 @@ function T.j_setDownFromTheBagAndBackAtLevelEnd()
   core.uiSetDownCamp('trap')
   h.eq(stubs.ui.BeamNGFishingProfile.error, 'None in your bag', 'only what you have')
   local view = stubs.ui.BeamNGFishingProfile
-  h.eq(#view.camp, #camp.GEAR, 'the shop and the bag list the camp gear')
+  local sold = 0
+  for _, g in ipairs(camp.GEAR) do if camp.sold(g, false) then sold = sold + 1 end end   -- (trip mode's: in a trip only)
+  h.eq(#view.camp, sold, 'the shop and the bag list the camp gear')
   core.onClientEndMission()
   h.eq(camp.count(p, 'trap'), 1, 'the trap back in the bag')
   h.eq(camp.count(p, 'rest'), 1, 'the stick too')

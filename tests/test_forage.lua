@@ -80,4 +80,11 @@ function T.trapLongStepSameAsShort()
   assert(a.minnows > 0 and a.minnows < forage.TRAP_MAX, 'some, not full: ' .. a.minnows)
 end
 
+function T.notUnderEveryTree()
+  local n = 0
+  for x = 1, 60 do for y = 1, 60 do if forage.dropsSticks(x * 3.7, y * 4.1) then n = n + 1 end end end
+  h.near(n / 3600, forage.STICKS_SHARE, 0.03, 'their share')
+  h.eq(forage.dropsSticks(12.2, 8.1), forage.dropsSticks(12.2, 8.1), 'the same tree, the same answer')
+end
+
 return T

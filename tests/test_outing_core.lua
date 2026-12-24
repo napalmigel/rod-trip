@@ -202,7 +202,7 @@ function T.e_theBoatPumpedUp()
   local id = itemOf('boat')
   assert(id, 'its bag set down')
   lookAt(I().frame(id).centre)
-  h.eq(key('E'), 'Into your backpack', 'no water near: nothing to pump it up for')
+  h.eq(key('E'), 'Take', 'no water near: nothing to pump it up for')
   stubs.player.pos = vec3(0, 8, 0)
   vehicles[id].pos = vec3(0.6, 8.8, 0.35)
   run(1.2)
@@ -500,12 +500,13 @@ function T.n_whatCannotGoStays()
   h.eq(core.uiMove('ground', tostring(id), 'box:cooler'), false, 'too big for it')
   h.eq(I().get(id).data, big, 'still lying there')
   p.pack[#p.pack + 1] = { id = 'f999', t = { kind = 'fish', c = catch('carp', 5) } }
-  p.pack[#p.pack].t.c.kg = 30
+  p.pack[#p.pack].t.c.kg = 100
   h.eq(core.uiMove('ground', tostring(id), 'bag'), false, 'too heavy with the rest')
   assert(view().error == nil, 'the word on it is said once')
   h.eq(core.uiMove('car:nothere', '1', 'bag'), false)
-  h.eq(core.uiMove('ground', tostring(id), 'shop'), false, 'no market here')
-  I().remove(id)
+  local money = p.money
+  h.eq(core.uiMove('ground', tostring(id), 'shop'), true, 'a map that can have no market: sold where you are')
+  assert(p.money > money) h.eq(I().get(id), nil)
 end
 
 -- A reel: bought, put on the rod you use, the other one back in the backpack; and by hand, onto a rod lying there.
@@ -546,8 +547,8 @@ function T.na_aReelOntoTheRod()
   h.eq(profile.reelOn(p, 'carbon'), 'ox', 'on it')
   h.eq(I().get((itemOf('rod'))).data.reel, 'ox', 'and to be seen')
   h.eq(I().get(I().carried()).data.id, 'swift', 'the other one in your hands')
-  core.take()
-  h.eq(p.reels.swift, 2, 'E: in the backpack')
+  core.putAway()
+  h.eq(p.reels.swift, 2, 'Z: in the backpack')
   h.eq(core.uiMove('ground', tostring((itemOf('rod'))), 'bag'), true)
   h.eq(profile.reelOn(p, 'carbon'), 'ox', 'it stays on')
   h.eq(#p.dropped, 0, 'nothing left behind')
@@ -563,9 +564,141 @@ function T.o_intoTheHands()
   h.eq(I().carried(), (itemOf('fish')), 'in your hands')
   core.menuOpened(false)
   core.take()
-  h.eq(#p.pack, n, 'E: in the backpack again')
+  h.eq(#p.pack, n - 1, 'E puts nothing away')
+  core.putAway()
+  h.eq(#p.pack, n, 'Z: in the backpack again')
   h.eq(itemOf('fish'), nil)
   core.menuOpened(false)
+end
+
+local function slotOf(kind, id) return profile.slotOf(P(), kind, id) end
+
+-- (a jack or a lantern off the ground is on the hotbar, and in your hands it keeps its slot there)
+function T.p_theHotbarAndTheHands()
+  local p = P()
+  if I().carried() then core.dropHeld() end
+  for id in pairs(I().all()) do I().remove(id) end
+  p.pack, p.camp, p.hotbar, p.had, p.places = {}, {}, { { kind = 'rod', id = 'starter' }, false, false, false, false, false, false, false }, { camp = true, ['rod:starter'] = true }, {}
+  p.baits, p.ice = {}, 0
+  profile.syncHotbar(p)
+  p.camp.lantern, p.camp.chair = 1, 1
+  core.uiSetDownCamp('lantern')
+  local id = itemOf('lantern')
+  profile.syncHotbar(p)
+  local chair = slotOf('camp', 'chair')
+  assert(chair, 'the chair, new in the bag, has a slot')
+  I().pickUp(id)
+  h.eq(core.home(), nil, 'off the ground: no slot of its own')
+  core.putAway()
+  h.eq(st().banner:match('^[^:]+: (%d)$'), tostring(slotOf('camp', 'lantern')), 'the word says which slot')
+  local n = slotOf('camp', 'lantern')
+  core.slot(n)
+  h.eq(I().get(I().carried()).kind, 'lantern', 'in your hands')
+  local bar = core.hotbar()
+  h.eq(bar[n].held, true, 'its slot is kept') h.eq(bar[n].name, require('beamngFishing/camp').gear('lantern').name) h.eq(bar[n].icon, 'camp_lantern')
+  p.camp.wood = 1
+  bar = core.hotbar()
+  h.eq(bar[n].held, true, 'nothing else goes there') assert(slotOf('camp', 'wood') and slotOf('camp', 'wood') ~= n)
+  core.take()
+  h.eq(I().get(I().carried()).data.lit, true, 'E lights it in your hands')
+  core.slot(n)
+  h.eq(I().carried(), nil, 'its own number again: away') h.eq(slotOf('camp', 'lantern'), n)
+  -- another number: that one instead
+  core.slot(n)
+  core.slot(chair)
+  h.eq(I().get(I().carried()).kind, 'chair', 'the chair instead') h.eq(slotOf('camp', 'lantern'), n, 'the lantern back in its place')
+  -- an empty number: it lives there from now on
+  local free
+  for i = 1, 8 do if core.hotbar()[i].empty then free = i end end
+  core.slot(free)
+  h.eq(slotOf('camp', 'chair'), free) h.eq(core.hotbar()[chair].empty, true)
+  -- set down, it's gone from the bar; taken again, it's where it was
+  core.slot(n)
+  core.grabDown() core.grabUp()
+  h.eq(I().carried(), nil, 'let go') h.eq(core.hotbar()[n].empty, true, 'its slot empty')
+  p.camp.wood = 2
+  st().lookItem = itemOf('lantern')
+  I().get(itemOf('lantern')).data.lit = nil
+  I().pickUp(itemOf('lantern'))
+  core.putAway()
+  h.eq(slotOf('camp', 'lantern'), n, 'the slot it had')
+  -- the rod: Z as well
+  core.toggleRod()
+  h.eq(st().phase, 'ready')
+  core.putAway()
+  h.eq(st().phase, 'off')
+end
+
+function T.q_theHandsInTheInventory()
+  local p = P()
+  local n = slotOf('camp', 'lantern')
+  core.slot(n)
+  local id = I().carried()
+  core.menuOpened(true)
+  local inv = view().inv
+  h.eq(inv.held.id, tostring(id)) h.eq(inv.held.src, 'held')
+  for _, s in ipairs(inv.sides) do for _, it in ipairs(s.items) do assert(not (s.id == 'ground' and it.id == tostring(id)), 'not on the ground as well') end end
+  h.eq(core.uiMove('held', tostring(id), 'bag'), true)
+  h.eq(I().carried(), nil) h.eq(slotOf('camp', 'lantern'), n, 'back on its slot')
+  h.eq(core.uiHold('bag', 'camp:lantern'), true)
+  h.eq(core.home(), n, 'out of the bag: its slot kept too')
+  core.menuOpened(true)
+  h.eq(core.uiHold('bag', 'camp:chair'), true, 'hands full: changed over')
+  h.eq(I().get(I().carried()).kind, 'chair') h.eq(p.camp.lantern, 1)
+  core.menuOpened(true)
+  local free
+  for i = 1, 8 do if core.hotbar()[i].empty then free = i end end
+  h.eq(core.uiStow(free), true) h.eq(slotOf('camp', 'chair'), free)
+  core.uiHold('bag', 'camp:chair')
+  core.menuOpened(true)
+  h.eq(core.uiMove('held', tostring(I().carried()), 'ground'), true)
+  h.eq(I().carried(), nil) assert(itemOf('chair'), 'let go of, on the ground')
+  core.menuOpened(false)
+end
+
+-- (24 December 2026: a wheel in a player's hands, R pressed once: the mouse went on turning it till it was dropped)
+function T.r_letGoOfRItStopsTurning()
+  local maps = require('stubs').maps
+  core.uiSetDownCamp('chair')
+  I().pickUp(itemOf('chair'))
+  core.rotateMode(true)
+  h.eq(maps.BeamNGFishingRotate ~= nil, true, 'any thing') core.rotateMode(false) h.eq(maps.BeamNGFishingRotate, nil)
+  local turns, wheel = true, 0
+  local tool = { kinds = { chair = true }, turns = function() return turns end, resize = function() wheel = wheel + 1 end }
+  core.hands.register(tool)
+  core.rotateMode(true)
+  h.eq(maps.BeamNGFishingRotate ~= nil, true, 'a part off a car: a tool that turns')
+  core.rotateMode(false)
+  h.eq(maps.BeamNGFishingRotate, nil, 'and stops when R is let go')
+  core.holdReach(1) h.eq(wheel, 0, 'the wheel holds it farther')
+  turns = false
+  core.rotateMode(true)
+  h.eq(maps.BeamNGFishingRotate, nil, 'one held to its work stays as it is')
+  core.holdReach(1) h.eq(wheel, 1)
+  core.hands.unregister(tool)
+  I().drop()
+end
+
+-- (nothing could be taken out of a player's own car's open boot by looking at it: 'hold: push it' stood there instead)
+function T.s_whatLiesInAnOpenBootComesFirst()
+  local outing, trunk, places, stow, sight = require('beamngFishing/outing'), require('beamngFishing/trunk'), require('beamngFishing/places'), require('beamngFishing/stow'), require('beamngFishing/sight')
+  local was = { trunk.lookAt, places.frame, places.zones, stow.things, sight.blocked, outing.open, outing.compartments, be.getObjectByID }
+  local zone = { floor = 0.5, top = 1.1, rects = { { -0.5, 0.5, 1, 2 } } }
+  local open, wall, things = { boot = true }, false, { { kind = 'cooler', slot = { c = 'boot' }, at = { x = 0, y = 1.5, z = 0.5, w = 0.6, l = 0.4, h = 0.3, turn = 0 } } }
+  trunk.lookAt = function() return { id = 77, key = 'k', name = 'Covet' } end
+  be.getObjectByID = function(_, id) return id == 77 and {} or was[8](be, id) end
+  places.frame = function() return { o = vec3(0, 0, 0), x = vec3(1, 0, 0), y = vec3(0, 1, 0), z = vec3(0, 0, 1) } end
+  stow.things = function() return things end
+  sight.blocked = function() return wall end
+  outing.open, outing.compartments = function() return open end, function() return { { id = 'boot', zones = { zone } } } end
+  local eyes, down = vec3(0, 2.6, 1.4), vec3(0, -1.1, -0.75):normalized()
+  h.eq(outing.sees(eyes, down), true, 'the cool box in it')
+  h.eq(outing.sees(eyes, vec3(0.38, -0.9, -0.65):normalized()), true, 'the floor beside it')
+  h.eq(outing.sees(eyes, vec3(0, -0.1, -1):normalized()), false, 'the bumper')
+  wall = true h.eq(outing.sees(eyes, down), false, 'a panel between') wall = false
+  open = {} h.eq(outing.sees(eyes, down), false, 'shut') open = { boot = true }
+  things = {} h.eq(outing.sees(eyes, down), false, 'empty: the car is what you look at')
+  trunk.lookAt, places.frame, places.zones, stow.things, sight.blocked, outing.open, outing.compartments, be.getObjectByID = unpack(was)
 end
 
 return T

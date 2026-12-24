@@ -20,8 +20,9 @@ M.DIG_STEP_S = 0.45         -- s between the scrapes you hear (and the dirt thro
 
 -- sticks for the fire, gathered under trees
 M.STICKS_S = 4.5            -- s for a bundle of them (hold the left mouse)
-M.STICKS_TREE_M = 5         -- m: no further from a tree or a bush than this
-M.STICKS_TALL_M = 1.2       -- m: how tall that has to be
+M.STICKS_TREE_M = 1.0       -- m: no further from the foot of a tree than this
+M.STICKS_TALL_M = 3.5       -- m: how tall that has to be (a bush drops none)
+M.STICKS_SHARE = 0.25       -- ... and only under this share of them: a find, not a prompt wherever you look (Utah: 70 % of the ground had it)
 M.STICKS_SPOT_M = 5         -- m round a spot cleared of them ...
 M.STICKS_COOLDOWN_S = 1500  -- ... for so long (s, game time)
 
@@ -120,6 +121,12 @@ function M.empty(trap)
   local n = math.max(0, math.floor(tonumber(trap.minnows) or 0))
   trap.minnows = 0
   return n
+end
+
+-- Has the tree standing at x, y dropped sticks? (always the same answer for the same tree)
+function M.dropsSticks(x, y)
+  local h = math.sin(math.floor(x * 2 + 0.5) * 12.9898 + math.floor(y * 2 + 0.5) * 78.233) * 43758.5453
+  return h - math.floor(h) < M.STICKS_SHARE
 end
 
 return M

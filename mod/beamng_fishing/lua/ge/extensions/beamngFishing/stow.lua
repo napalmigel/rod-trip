@@ -14,7 +14,8 @@ local freshness = require('beamngFishing/freshness')
 -- litres each thing takes up (a cooler: by its level; a fish: by its weight)
 M.COOLER_L = { 14, 35, 85 }
 M.SIZE_L = { keepnet = 25, livewell = 90, freezer = 260, rod = 12, reel = 2, pack = 2, ice = 5, rest = 3, lantern = 8, trap = 18,
-  boat = 110, tyre = 55, boot = 6, chair = 30, fire = 32, wood = 14, tent = 22 }
+  boat = 110, tyre = 55, boot = 6, chair = 30, fire = 32, wood = 14, tent = 22, debender = 8, beer = 1.5, cigar = 0.5 }
+for _, g in ipairs(require('beamngFishing/tripgear').LIST) do M.SIZE_L[g.id] = g.litres or 3 end
 M.FISH_L_PER_KG = 1.6       -- (a fish loose in the boot lies flat: more than its own volume)
 -- a car's room from its box (m3): what a boot is of it; a hatchback about 200 l, a saloon 450 l, a van over 1000 l
 M.ROOM_PER_M3, M.ROOM_LESS = 62, 330
@@ -36,6 +37,7 @@ function M.size(p, thing)
     return M.SIZE_L[c.junk and c.id or ''] or math.max(0.3, (tonumber(c.kg) or 0.5) * M.FISH_L_PER_KG)
   end
   local rec = thing.rec or {}
+  if tonumber(rec.litres) then return rec.litres end   -- (a thing of its own size: a part off a car)
   return M.SIZE_L[rec.kind == 'camp' and rec.id or rec.kind] or M.SIZE_L.pack
 end
 
@@ -179,6 +181,7 @@ function M.name(p, thing)
     return (gear.bait(r.id) and gear.bait(r.id).name or 'Bait') .. (r.count and (' x' .. r.count) or '')
   end
   if r.kind == 'ice' then return gear.ICE.name end
+  if type(r.name) == 'string' then return r.name end   -- (a thing with a name of its own: "Can of coolant", "Radiator")
   local g = r.kind == 'camp' and camp.gear(r.id)
   return g and g.name or 'Something'
 end
@@ -188,12 +191,12 @@ function M.rodIcon(id, reel)
   return 'rod_' .. id .. '_' .. (reel or (gear.rod(id) or gear.RODS[1]).comes)
 end
 
--- its icon (the HUD's icons).
+-- Its icon (the HUD's icons).
 function M.icon(t)
   if containers.isBox(t.kind) then return t.kind end
   if t.kind == 'fish' then return 'fish_' .. t.c.id .. (t.c.gold and '_gold' or '') end
   local r = t.rec
-  return r.kind == 'rod' and M.rodIcon(r.id, r.reel) or r.kind == 'reel' and ('reel_' .. r.id) or r.kind == 'bait' and ('bait_' .. r.id) or r.kind == 'camp' and ('camp_' .. r.id)
+  return r.kind == 'rod' and M.rodIcon(r.id, r.reel) or r.kind == 'reel' and ('reel_' .. r.id) or r.kind == 'bait' and ('bait_' .. r.id) or r.kind == 'camp' and (r.icon or r.id == 'part' and require('beamngFishing/trip/parts').packOf(r) or 'camp_' .. r.id)
     or 'ice'
 end
 

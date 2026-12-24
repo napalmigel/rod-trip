@@ -8,6 +8,10 @@ M.REACH = 1.7               -- m from the eyes to the car's side: near enough to
 M.SELL_M = 14               -- m: a car parked this close to a market's stall sells from its boot
 M.HERE_M = 60               -- m: a car this close is one you can walk to
 M.SKIP = { unicycle = true, bfish_item = true, bfish_boat = true }
+M.keys = nil                -- fn(id): the key of a car that isn't one of its model's like any other (a trip's: its record's), or nil
+
+-- A car's key in p.cars: its model, or its own.
+function M.keyOf(o) return M.keys and M.keys(o:getId()) or o:getJBeamFilename() end
 
 local names = {}            -- vehicle id -> { key, name, room }
 
@@ -23,13 +27,14 @@ end
 function M.usable(o)
   local model = o and o.getJBeamFilename and o:getJBeamFilename()
   return model ~= nil and not M.SKIP[model] and o.getSpawnWorldOOBB ~= nil and o.playerUsable ~= false
+    and not (o.getActive and not o:getActive())        -- (put away: a trip's on, traffic's spare ones)
     and not theirs(o:getId())
 end
 
 -- A car: { id, key (its model), name ('Burnside Special'), room (litres) }.
 function M.car(o)
   local id = o:getId()
-  local key = o:getJBeamFilename()
+  local key = M.keyOf(o)
   local c = names[id]
   if c and c.key == key then return c end
   local name
@@ -45,8 +50,8 @@ function M.car(o)
   return c
 end
 
--- The car the view rests on, from camPos along camFwd, within REACH of its box: M.car's, or nil.
-function M.lookAt(camPos, camFwd)
+-- The car the view rests on, from camPos along camFwd, within REACH of its box (reach: m, else): M.car's, or nil.
+function M.lookAt(camPos, camFwd, reach)
   if not (be and be.getObjectCount) then return nil end
   local best, bestT
   for i = 0, be:getObjectCount() - 1 do
@@ -54,7 +59,7 @@ function M.lookAt(camPos, camFwd)
     if M.usable(o) then
       local bb = o:getSpawnWorldOOBB()
       local d, h = camPos - bb:getCenter(), bb:getHalfExtents()
-      local t0, t1 = 0, M.REACH
+      local t0, t1 = 0, reach or M.REACH
       for a, half in ipairs({ h.x, h.y, h.z }) do
         local ax = bb:getAxis(a - 1)
         local s, v = d:dot(ax), camFwd:dot(ax)
@@ -99,7 +104,7 @@ function M.find(key, pos)
   local best, bestD, bestV, bestOwn
   for i = 0, be:getObjectCount() - 1 do
     local o = be:getObject(i)
-    if o and o.getJBeamFilename and o:getJBeamFilename() == key and M.usable(o) then
+    if o and o.getJBeamFilename and M.keyOf(o) == key and M.usable(o) then
       local v = vec3(o:getPosition()) - pos
       local own = not M.own or M.own(o:getId())
       if not bestD or (own and not bestOwn) or (own == bestOwn and v:length() < bestD) then best, bestD, bestV, bestOwn = o, v:length(), v, own end

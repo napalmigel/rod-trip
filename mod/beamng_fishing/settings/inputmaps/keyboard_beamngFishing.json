@@ -46,12 +46,32 @@
    "action": "beamngFishing_phone"
   },
   {
+   "control": "n",
+   "action": "beamngFishing_lamp"
+  },
+  {
+   "control": "u",
+   "action": "beamngFishing_plug"
+  },
+  {
+   "control": "o",
+   "action": "beamngFishing_radio"
+  },
+  {
+   "control": "y",
+   "action": "beamngFishing_door"
+  },
+  {
    "control": "q",
    "action": "beamngFishing_cancel"
   },
   {
    "control": "e",
    "action": "beamngFishing_take"
+  },
+  {
+   "control": "z",
+   "action": "beamngFishing_away"
   },
   {
    "control": "g",

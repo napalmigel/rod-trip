@@ -1058,7 +1058,9 @@ def game_meshes():
     out.update(reels.meshes())
     import camp_shapes
     import hands                                       # (needs numpy)
-    out.update({k: fn() for k, fn in camp_shapes.EXTRA.items()})
+    import trip
+    import workshop_shapes
+    out.update({k: fn() for k, fn in {**camp_shapes.EXTRA, **workshop_shapes.EXTRA, **trip.extra()}.items()})
     import ducks
     out.update(hands.meshes())
     out.update(ducks.meshes())

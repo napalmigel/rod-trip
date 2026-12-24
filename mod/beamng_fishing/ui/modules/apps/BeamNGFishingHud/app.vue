@@ -6,15 +6,23 @@ parts: the crosshair and its card are the vehicle triggers' (VehicleTriggerCross
 toasts (ToastItem.vue), the keys its BngBinding (whatever they're bound to), the colours its --bng-* ones.
 Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
 <template>
-  <div class="fh" v-if="s && s.walking && !s.menuOpen">
-    <!-- (asleep in the tent: dark, and light again) -->
-    <Teleport to="body"><Transition name="bf-night"><div v-if="s.asleep" class="bf-night"></div></Transition></Teleport>
+  <div class="fh" v-if="s && (s.walking || s.gauges || s.panel || s.asleep) && !s.menuOpen">
+    <!-- (asleep in the tent: dark, and light again; at the road's beginning the self-test, while the world is made) -->
+    <Teleport to="body"><Transition name="bf-night"><div v-if="s.asleep" class="bf-night"><div v-if="list(s.night).length" class="bf-boot"><div v-for="(l, i) in list(s.night)" :key="i"><span>{{ l.what }}</span><i></i><b>{{ l.says }}</b></div></div></div></Transition></Teleport>
+    <!-- (trip mode, trip/robot.lua: you're a machine. Nearly out of charge, your sight flickers; out, it goes dark, and the self-test
+         scrolls by as you come to) -->
+    <Teleport to="body">
+      <div v-if="s.robot && s.robot.flicker && !s.robot.dark" class="bf-flicker" :style="{ '--k': s.robot.flicker }"><i></i></div>
+      <div v-if="s.robot && s.robot.storm" class="bf-storm" :style="{ opacity: 0.25 + 0.75 * s.robot.storm }"></div>
+      <Transition name="bf-out"><div v-if="s.robot && s.robot.dark" class="bf-out"><div class="bf-crt"></div>
+        <div class="bf-boot"><div v-for="(l, i) in list(s.robot.lines)" :key="i"><span>{{ l.what }}</span><i></i><b>{{ l.says }}</b></div></div></div></Transition>
+    </Teleport>
     <!-- (the app's box is the bottom strip and clips what is outside it: the crosshair goes over the whole screen) -->
     <Teleport to="body">
       <div class="bf-aim" v-if="aimShown">
         <div class="dot" :class="{ on: !!target }"></div>
         <!-- the item, under the crosshair: its name, grade and weight; then a row a key, the lesser ones dimmer -->
-        <div class="aim-pill" v-if="target">
+        <div class="aim-pill" v-if="target && !s.tool">
           <div class="aim-head">
             <span class="aim-name">{{ target.name }}</span>
             <span v-if="target.grade" class="grade" :class="'g-' + target.grade.toLowerCase()">{{ target.grade }}</span>
@@ -140,7 +148,42 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
       <template v-if="s.boat.anchor"><span class="sep" /><span class="amber">Anchor down</span></template>
     </div>
 
-    <div class="bar" ref="barEl">
+    <!-- a tool in hand (the debender): its card down here, not over the metal you work on: what it's at, how much of the
+         bend is out, the keys in one row -->
+    <div v-if="s.tool && target" class="bt-strip">
+      <div class="bt-head">
+        <b>{{ target.name }}</b><span class="dim">{{ target.detail }}</span>
+        <b v-if="s.tool.hot" class="bt-hot">{{ s.tool.hot }}</b>
+        <span v-if="s.tool.out != null" class="bt-track"><i :style="{ width: Math.round(100 * s.tool.out) + '%' }" :class="{ done: s.tool.out >= 1 }"></i></span>
+      </div>
+      <div class="bt-keys">
+        <span v-for="(k, i) in keys" :key="i" class="key" :class="{ less: k.extra }"><BngBinding v-if="k.key || k.act" :action="k.act || ACTIONS[k.key]" show-unassigned />{{ k.text }}</span>
+      </div>
+    </div>
+
+    <!-- trip mode (trip/mode.lua's hud): small bars, on foot and in a car; a list of what is looked into (under a bonnet) at the right -->
+    <div v-if="bars.length || (!s.walking && chips.length)" class="tg-strip">
+      <template v-if="!s.walking">
+        <span v-for="g in chips" :key="g.id" class="chip" :class="[g.tone, { on: g.on }]" :title="g.label">
+          <svg viewBox="0 0 24 24"><path :d="CHIPS[g.icon].line" class="c-line" /><g :clip-path="'url(#tgc-' + g.icon + ')'"><rect x="0" :y="chipTop(g)" width="24" height="24" class="c-fill" /></g><path v-if="g.on" d="M13.300 7.500 9.300 13.200h2.500l-1.100 4.300 4.200-5.900h-2.600Z" class="c-bolt" /></svg>{{ g.text }}
+          <span v-if="g.key" class="key less"><BngBinding :action="g.key" show-unassigned />{{ g.keyText }}</span>
+        </span>
+      </template>
+      <span v-for="g in bars" :key="g.id" class="tg" :class="g.tone">
+        <span class="tg-name">{{ g.label }}</span><span class="tg-track"><i :style="{ width: Math.round(100 * Math.max(0, Math.min(1, g.value))) + '%' }"></i></span>
+        <span v-if="g.text" class="tg-text">{{ g.text }}</span>
+      </span>
+    </div>
+    <Teleport to="body"><div v-if="s.build" class="tg-build">{{ s.build }}</div></Teleport>
+    <Teleport to="body"><div v-if="s.panel" class="tg-panel">
+      <div class="tg-title">{{ s.panel.title }}</div>
+      <div v-for="(r, i) in list(s.panel.rows)" :key="i" class="tg-row" :class="[r.tone, { sel: r.sel }]">
+        <span class="tg-what">{{ r.name }}</span><span class="tg-detail">{{ r.detail }}</span>
+        <span v-if="r.value != null" class="tg-track"><i :style="{ width: Math.round(100 * Math.max(0, Math.min(1, r.value))) + '%' }"></i></span>
+      </div>
+    </div></Teleport>
+
+    <div class="bar" ref="barEl" v-if="s.walking">
       <div class="money">${{ s.money }}</div>
       <div class="slots">
         <div v-for="(it, k) in s.slots" :key="k" class="slot" :class="[slotClass(it), { open: s.carrying && it.empty }]">
@@ -160,6 +203,14 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
         <span v-for="c in comfort" :key="c.id" :class="c.id"><svg viewBox="0 0 24 24"><path :d="COMFORT[c.id]" /></svg>{{ c.min }}</span>
       </div>
     </div>
+    <!-- what you run on, in a trip: your battery; your joints' oil and rust when there's something to say of them (beside the keys: in the
+         bar they would make it wider than the app) -->
+    <div class="below" v-if="s.walking">
+    <div v-if="chips.length" class="vitals">
+      <span v-for="g in chips" :key="g.id" class="chip" :class="[g.tone, { on: g.on }]">
+        <svg viewBox="0 0 24 24"><path :d="CHIPS[g.icon].line" class="c-line" /><g :clip-path="'url(#tgc-' + g.icon + ')'"><rect x="0" :y="chipTop(g)" width="24" height="24" class="c-fill" /></g><path v-if="g.on" d="M13.300 7.500 9.300 13.200h2.500l-1.100 4.300 4.200-5.900h-2.600Z" class="c-bolt" /></svg>{{ g.text }}
+      </span>
+    </div>
     <div class="under">
       <template v-if="s.rest">
         <span class="dim">{{ s.rest.rod }} in its rest<template v-if="s.rest.dist != null"> · {{ s.rest.dist }} m</template></span>
@@ -170,6 +221,8 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
         <span v-for="(k, i) in lineKeys" :key="i" class="key"><BngBinding :action="k.a" show-unassigned />{{ k.t }}</span>
       </template>
     </div>
+    </div>
+    <svg width="0" height="0" class="tg-clips"><defs><clipPath v-for="(c, k) in CHIPS" :key="k" :id="'tgc-' + k"><path :d="c.fill" /></clipPath></defs></svg>
   </div>
 </template>
 
@@ -189,8 +242,9 @@ function lua(cmd) {
 const icon = name => ICONS + name + ".png"
 const cap = t => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "")
 const tierName = c => (c.gold ? "Golden" : TIERS[c.tier] || "")
-// a slot: empty (nothing, or what you don't have now), the rod in hand (a light frame), the bait on the hook (an amber line)
+// a slot: empty (nothing, or what you don't have now), what's in your hands (a light frame), the bait on the hook (an amber line)
 function slotClass(it) {
+  if (it.held) return "held"
   if (it.empty) return "empty"
   return it.active ? (it.kind === "rod" ? "held" : "hooked") : ""
 }
@@ -209,19 +263,30 @@ const keys = computed(() => {
 })
 // the actions behind the keys core.lua names (k.act: another one)
 const F = "beamngFishing_"
-const ACTIONS = { LMB: F + "grab", RMB: F + "throw", MW: F + "reach", E: F + "take", R: F + "rotate", F: "toggleWalkingMode" }
+const ACTIONS = { LMB: F + "grab", RMB: F + "throw", MW: F + "reach", E: F + "take", Z: F + "away", R: F + "rotate", F: "toggleWalkingMode" }
 // a flame, a fish on a plate, a moon
 const COMFORT = {
   warm: "M12 2C13 6 18 8.5 18 14a6 6 0 0 1-12 0c0-2.4 1.1-4 2.3-5.3.2 1.6.9 2.5 1.8 2.9C9.800 8 10.500 4.500 12 2Z",
   fed: "M3 12c3.200-4.600 9-5.200 13.500-1.300L21 7.500v9l-4.500-3.200C12 17.200 6.200 16.600 3 12Zm4.200-.6a1 1 0 1 0 0-.1Z",
   rested: "M20 14.500A8.500 8.500 0 1 1 9.500 4 7 7 0 0 0 20 14.500Z",
 }
+// trip mode's gauges: those with a picture are chips beside the comforts (a battery, a drop of oil, a rusty nut), filled as far as
+// they are; the rest small bars. line: the outline, fill: what is filled, from (y) bottom to top
+const CHIPS = {
+  charge: { line: "M9.500 2.500h5v2h2.200a1.600 1.600 0 0 1 1.600 1.600v13.800a1.600 1.600 0 0 1-1.600 1.600H7.300a1.600 1.600 0 0 1-1.600-1.600V6.100a1.600 1.600 0 0 1 1.600-1.600h2.200Z", fill: "M7.400 6.200h9.200v13.600H7.400Z", bottom: 19.8, top: 6.2 },
+  oil: { line: "M12 2.500c3.600 4.900 6.300 8.200 6.300 12a6.300 6.300 0 0 1-12.600 0c0-3.800 2.700-7.100 6.300-12Z", fill: "M12 5.300c2.800 3.900 4.700 6.400 4.700 9.200a4.700 4.700 0 0 1-9.400 0c0-2.800 1.900-5.300 4.700-9.200Z", bottom: 19.2, top: 5.3 },
+  rust: { line: "M7.300 3.800h9.400L21.400 12l-4.700 8.200H7.300L2.600 12Z M12 8.600a3.400 3.400 0 1 0 0 6.800 3.400 3.400 0 0 0 0-6.800Z", fill: "M8.200 5.400h7.600l3.800 6.600-3.800 6.600H8.200L4.400 12Z", bottom: 18.6, top: 5.4 },
+}
+const gauges = computed(() => list(s.value && s.value.gauges))
+const chips = computed(() => gauges.value.filter(g => CHIPS[g.icon]))
+const bars = computed(() => gauges.value.filter(g => !CHIPS[g.icon]))
+const chipTop = g => { const c = CHIPS[g.icon]; return c.bottom - (c.bottom - c.top) * Math.max(0, Math.min(1, g.value)) }
 const comfort = computed(() => list(s.value && s.value.comfort))
 // the key line under the hotbar
 const lineKeys = computed(() => {
   const v = s.value
   if (!v) return []
-  const menus = [...(v.seated ? [{ a: F + "stand", t: "stand up" }] : []), { a: F + "menu", t: "backpack" }, { a: F + "phone", t: "phone" }]
+  const menus = [...(v.seated ? [{ a: F + "stand", t: "stand up" }] : []), { a: F + "menu", t: "backpack" }, { a: F + "phone", t: "phone" }, ...(v.dark ? [{ a: F + "lamp", t: v.lamp ? "lamp off" : "lamp" }] : [])]
   if (v.phase === "off") {
     return v.boat ? [{ a: F + "toggleRod", t: "rod" }, { a: "parkingbrake_toggle", t: "anchor" }, { a: F + "boatOut", t: "step out" }, ...menus]
       : [{ a: F + "toggleRod", t: "rod" }, ...menus]
@@ -233,7 +298,7 @@ const lineKeys = computed(() => {
     return out
   }
   const up = v.seated ? [{ a: F + "stand", t: "stand up" }] : []
-  if (v.phase === "ready") return [...out, { a: F + "wheel", t: "bait" }, { a: F + "toggleRod", t: "put away" }, ...up]
+  if (v.phase === "ready") return [...out, { a: F + "wheel", t: "bait" }, { a: F + "away", t: "put away" }, ...up]
   return [...out, { a: F + "cancel", t: "reel in" }, ...up]
 })
 
@@ -374,7 +439,25 @@ $head: Overpass, var(--fnt-defs);
 .dim { color: $muted; }
 .stage { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.5rem; padding-bottom: 0.6rem; }
 
-.bf-night { position: fixed; inset: 0; background: #000; z-index: 5; pointer-events: none; }
+/* a machine's sight, its charge nearly gone: a dip in the picture now and then, a line rolling through it (--k: 0..1, how bad) */
+.bf-flicker { position: fixed; inset: 0; pointer-events: none; z-index: 2; background: #05080a; opacity: 0; animation: bf-dip calc(9s - 6s * var(--k)) linear infinite;
+  i { position: absolute; left: 0; right: 0; height: 14%; top: -20%; background: linear-gradient(transparent, rgba(190, 215, 220, 0.5), transparent); animation: bf-roll 3.700s linear infinite; } }
+@keyframes bf-dip { 0%, 61% { opacity: 0; } 61.500% { opacity: calc(0.20 + 0.45 * var(--k)); } 62.500% { opacity: 0.05; } 63.200% { opacity: calc(0.12 + 0.35 * var(--k)); } 64.500%, 88% { opacity: 0; }
+  88.400% { opacity: calc(0.35 * var(--k)); } 89%, 100% { opacity: 0; } }
+@keyframes bf-roll { from { top: -20%; } to { top: 110%; } }
+/* a solar storm, or a place that's bad for electronics: a grain over everything, a cold light at the edges */
+.bf-storm { position: fixed; inset: 0; pointer-events: none; z-index: 1; animation: bf-grain 0.23s steps(3) infinite; transition: opacity 0.5s linear;
+  background-image: repeating-linear-gradient(0deg, rgba(200, 235, 225, 0.07) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 45%, rgba(120, 200, 190, 0.22) 100%); }
+@keyframes bf-grain { 0% { background-position: 0 0, 0 0; } 33% { background-position: 0 2px, 0 0; } 66% { background-position: 0 -1px, 0 0; } 100% { background-position: 0 1px, 0 0; } }
+/* ... shut down: it falls in to a line, as an old screen's, and it's dark */
+.bf-out { position: fixed; inset: 0; background: #020303; z-index: 5; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.bf-out-enter-active { animation: bf-fall 1.500s ease-in both; } .bf-out-leave-active { animation: bf-fall 0.900s ease-out reverse both; }
+@keyframes bf-fall { 0% { opacity: 0; } 12% { opacity: 0.55; } 20% { opacity: 0.15; } 45% { opacity: 0.7; } 52% { opacity: 0.35; } 100% { opacity: 1; } }
+.bf-crt { position: absolute; left: 50%; top: 50%; width: 0; height: 2px; background: #dff; opacity: 0; animation: bf-line 1.300s 1.300s ease-out both; }
+@keyframes bf-line { 0% { left: 10%; width: 80%; opacity: 0; } 15% { opacity: 0.9; } 70% { left: 49.500%; width: 1%; opacity: 0.9; } 100% { left: 50%; width: 0; opacity: 0; } }
+.bf-boot { width: 32rem; font: 500 1.250rem/1.9 "Consolas", monospace; color: #b8c7bd; letter-spacing: 0.06em;
+  div { display: flex; align-items: baseline; gap: 0.6rem; } i { flex: 1; border-bottom: 2px dotted rgba(184, 199, 189, 0.28); transform: translateY(-0.250rem); } b { font-weight: 700; color: #e8efe9; } }
+.bf-night { position: fixed; inset: 0; background: #000; z-index: 5; pointer-events: none; display: flex; align-items: center; justify-content: center; }
 .bf-night-enter-active { transition: opacity 1.1s ease-in; } .bf-night-leave-active { transition: opacity 2.2s ease-out; }
 .bf-night-enter-from, .bf-night-leave-to { opacity: 0; }
 
@@ -400,6 +483,28 @@ $head: Overpass, var(--fnt-defs);
   &.g-alive, &.g-fresh { background: $green; } &.g-good { background: var(--bng-ter-yellow-200); }
   &.g-stale { background: $accent; } &.g-spoiled { background: $red; color: #fff; }
 }
+
+/* a tool's card, over the hotbar */
+.bt-strip { @extend %plate; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.3rem 0.9rem 0.35rem; margin-bottom: 0.4rem; }
+.bt-head { display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; }
+.bt-track { display: inline-block; width: 9rem; height: 0.35rem; border-radius: 0.2rem; background: rgba(var(--bng-off-white-rgb), 0.18); overflow: hidden;
+  i { display: block; height: 100%; background: $accent; transition: width 0.12s linear; &.done { background: $green; } } }
+.bt-hot { color: $red; }
+.bt-keys { display: flex; align-items: center; gap: 0.9rem; font-size: 0.9rem; white-space: nowrap; .less { color: $muted; font-size: 0.85rem; } }
+
+/* trip mode's small bars, and its list */
+.tg-strip { @extend %plate; display: flex; align-items: center; gap: 1rem; padding: 0.25rem 0.8rem; margin-bottom: 0.35rem; font-size: 0.85rem; }
+.tg { display: inline-flex; align-items: center; gap: 0.4rem; } .tg-name { color: $muted; } .tg-text { font-weight: 700; }
+.tg-track { display: inline-block; width: 4.5rem; height: 0.35rem; border-radius: 0.2rem; background: rgba(var(--bng-off-white-rgb), 0.18); overflow: hidden;
+  i { display: block; height: 100%; background: var(--bng-off-white); transition: width 0.3s linear; } }
+.good .tg-track i { background: $green; } .low .tg-track i { background: $accent; } .bad .tg-track i { background: $red; } .bad .tg-text, .bad .tg-detail { color: $red; }
+.tg-panel { position: fixed; right: 2.5rem; top: 38%; width: 17rem; padding: 0.5rem 0.8rem 0.6rem; pointer-events: none; z-index: 1; font-family: var(--fnt-defs); color: $text;
+  background: $panel; border-radius: var(--bng-corners-2); }
+.tg-build { position: fixed; left: 50%; top: 0.4rem; transform: translateX(-50%); padding: 0.1rem 0.7rem; pointer-events: none; z-index: 1; font: 600 0.8rem var(--fnt-defs); color: $text;
+  background: $panel; border-radius: var(--bng-corners-1); }
+.tg-title { font-weight: 700; margin-bottom: 0.3rem; }
+.tg-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0.3rem; border-radius: var(--bng-corners-1); &.sel { background: rgba(var(--bng-off-white-rgb), 0.12); } }
+.tg-what { flex: 1; } .tg-detail { font-size: 0.85rem; color: $muted; }
 
 /* the angler's scale at the hotbar's left end (teleported: over the whole screen; left: the bar's edge, set in px) */
 .bf-scale {
@@ -491,11 +596,20 @@ $head: Overpass, var(--fnt-defs);
 .comfort { display: flex; gap: 0.55rem; padding-left: 0.7rem; border-left: 1px solid rgba(var(--bng-off-white-rgb), 0.18); font-size: 0.9rem; font-weight: 600;
   span { display: inline-flex; align-items: center; gap: 0.2rem; } svg { width: 1.15rem; height: 1.15rem; fill: $text; }
   .warm svg { fill: $accent; } .fed svg { fill: $green; } .rested svg { fill: var(--bng-add-blue-400); } }
+.chip { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; .key { font-weight: 400; margin-left: 0.5rem; color: $muted; }
+  svg { width: 1.25rem; height: 1.25rem; } .c-line { fill: none; stroke: rgba(var(--bng-off-white-rgb), 0.75); stroke-width: 1.500; } .c-fill { fill: var(--bng-off-white); transition: y 0.4s linear; }
+  .c-bolt { fill: var(--bng-off-black); stroke: var(--bng-off-white); stroke-width: 0.700; }
+  &.low { color: $accent; .c-fill { fill: $accent; } .c-line { stroke: $accent; } } &.bad { color: $red; .c-fill { fill: $red; } .c-line { stroke: $red; } }
+  &.on .c-fill { fill: $green; animation: charging 1.6s ease-in-out infinite; } }
+.tg-clips { position: absolute; }
+.below { display: flex; align-items: stretch; gap: 0.35rem; margin-top: 0.3rem; .under { margin-top: 0; } }
+.vitals { @extend %plate; display: flex; align-items: center; gap: 0.8rem; padding: 0.2rem 0.8rem; font-size: 0.95rem; }
 .under { font-size: 0.9rem; margin-top: 0.3rem; display: flex; align-items: center; gap: 1rem; padding: 0.2rem 0.9rem;
   background: $panel; border-radius: var(--bng-corners-2); }
 .key { display: inline-flex; align-items: center; gap: 0.35rem; }
 
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes charging { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @keyframes blink { from { opacity: 1; } to { opacity: 0.35; } }
 @keyframes buzz { 0% { transform: translate(0.08rem, -0.06rem); } 33% { transform: translate(-0.09rem, 0.05rem); } 66% { transform: translate(0.05rem, 0.09rem); } 100% { transform: translate(-0.06rem, -0.08rem); } }
 @keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }

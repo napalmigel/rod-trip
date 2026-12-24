@@ -25,7 +25,16 @@
   "onDown": "if beamngFishing_core then beamngFishing_core.take() end",
   "actionMap": "BeamNGFishingGrab",
   "title": "Fishing: take / open / use",
-  "desc": "Looking at (or carrying) a rod, a bait pack or a bag of ice: put it in your bag; the cooler or the freezer: open it; the keepnet or the livewell: take a fish out; a bank stick: set your rod in it or take it out; a lantern: light it or put it out; a minnow trap: take the minnows out; the boat in its bag, by the water: pump it up; the boat: pack it up. Carrying something, looking at a car: put it in (E)."
+  "desc": "Looking at a rod, a bait pack or a bag of ice: take it; the cooler or the freezer: open it; the keepnet or the livewell: take a fish out; a bank stick: set your rod in it or take it out; a lantern: light it or put it out; a minnow trap: take the minnows out; the boat in its bag, by the water: pump it up; the boat: pack it up. Carrying something, looking at a car: put it in (E)."
+ },
+ "beamngFishing_away": {
+  "cat": "gameplay",
+  "order": 95.0305,
+  "ctx": "tlua",
+  "onDown": "if beamngFishing_core then beamngFishing_core.putAway() end",
+  "actionMap": "BeamNGFishingWalk",
+  "title": "Fishing: put away",
+  "desc": "On foot: puts what's in your hands back on its hotbar slot, or into your backpack; the rod too (Z)."
  },
  "beamngFishing_carUse": {
   "cat": "gameplay",
@@ -250,6 +259,43 @@
   "title": "Fishing: phone",
   "desc": "On foot or in the boat: your phone, with the markets and their orders, a depth chart of the water round you, when the fish bite, your goals, the species guide and the settings (K).",
   "actionMap": "BeamNGFishingBag"
+ },
+ "beamngFishing_plug": {
+  "cat": "gameplay",
+  "order": 96.56,
+  "ctx": "tlua",
+  "onDown": "if beamngFishing_core then beamngFishing_core.trip.key('robot', 'plug', true) end",
+  "onUp": "if beamngFishing_core then beamngFishing_core.trip.key('robot', 'plug', false) end",
+  "actionMap": "BeamNGFishingTrip",
+  "title": "Fishing: plug yourself in",
+  "desc": "On the road, sitting in a car or standing by one: your cord into its cigarette lighter, and out again; by the bioreactor: into its socket; by your car with a flat battery: some of your own charge into it. Held, sitting in a car that stands: doze till dawn or dusk (U)."
+ },
+ "beamngFishing_lamp": {
+  "cat": "gameplay",
+  "order": 96.555,
+  "ctx": "tlua",
+  "onDown": "if beamngFishing_core then beamngFishing_core.lamp() end",
+  "actionMap": "BeamNGFishingWalk",
+  "title": "Fishing: your lamp",
+  "desc": "On foot: the lamp you have in you, on and off (N, the headlights' key in a car)."
+ },
+ "beamngFishing_radio": {
+  "cat": "gameplay",
+  "order": 96.57,
+  "ctx": "tlua",
+  "onDown": "if beamngFishing_core then beamngFishing_core.trip.key('career', 'radio') end",
+  "actionMap": "BeamNGFishingTrip",
+  "title": "Fishing, life on the road: the car's radio",
+  "desc": "Sitting in your car or standing at it: the next station on its radio, and off after the last one (O)."
+ },
+ "beamngFishing_door": {
+  "cat": "gameplay",
+  "order": 96.57,
+  "ctx": "tlua",
+  "onDown": "if beamngFishing_core then beamngFishing_core.trip.key('fluids', 'door') end",
+  "actionMap": "BeamNGFishingTrip",
+  "title": "Fishing: the door beside you",
+  "desc": "On the road, sitting in a car: opens the door beside you, or shuts it (Y). From outside: the left mouse on its handle, or E anywhere on it."
  },
  "beamngFishing_lookX": {
   "cat": "gameplay",

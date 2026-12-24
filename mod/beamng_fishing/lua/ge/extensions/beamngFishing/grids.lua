@@ -1,6 +1,6 @@
 -- A car's room as Tarkov draws it: the boot, the back seat and the seat beside the driver are a grid of cells each, as
 -- big as that place really is, and every thing takes its own cells in one of them. The grid is the rule: what finds no
--- free cells doesn't go in, and a thing goes only where it would fit if the place were empty (no chest freezer on the
+-- free cells doesn't go in, unless there is room to be seen (squeeze), and a thing goes only where it would fit if the place were empty (no chest freezer on the
 -- front seat). places.lua gives the places and stands the things in them, to be seen; bag.lua shows the grids.
 -- A thing in a car keeps its cells: t.slot = { c = <the compartment's id>, x, y } (its top left cell, from 1).
 -- Pure (tests/test_grids.lua).
@@ -15,9 +15,10 @@ M.TALL = 8                  -- rows: a place higher than this on the screen is d
 
 -- the cells each thing takes (wide, high), in a car as in the backpack
 M.CELLS = { rod = { 3, 2 }, worm = { 1, 2 }, spinner = { 1, 2 }, sinker = { 1, 2 }, ice = { 2, 1 }, rest = { 1, 2 }, lantern = { 1, 2 }, trap = { 2, 2 },
-  chair = { 2, 3 }, fire = { 2, 2 }, wood = { 2, 1 }, tent = { 3, 1 },
+  chair = { 2, 3 }, fire = { 2, 2 }, wood = { 2, 1 }, tent = { 3, 1 }, debender = { 2, 2 },
   boat = { 3, 2 }, cooler = { 2, 2 }, keepnet = { 2, 1 }, livewell = { 2, 2 }, freezer = { 3, 3 }, boot = { 1, 1 },
   tyre = { 2, 2 } }
+for _, g in ipairs(require('beamngFishing/tripgear').LIST) do M.CELLS[g.id] = g.cells or { 1, 1 } end
 M.FISH_CELLS = { { 1.5, 2, 1 }, { 6, 3, 2 }, { math.huge, 4, 2 } }    -- (a fish: up to so many kg, wide, high)
 
 function M.cells(t)
@@ -25,6 +26,7 @@ function M.cells(t)
     for _, f in ipairs(M.FISH_CELLS) do if (t.c.kg or 0) <= f[1] then return f[2], f[3] end end
   end
   local r = t.rec
+  if r and type(r.cells) == 'table' then return r.cells[1], r.cells[2] end   -- (a thing of its own size)
   local c = M.CELLS[t.kind == 'fish' and t.c.id or r and ((r.kind == 'camp' or r.kind == 'bait') and r.id or r.kind) or t.kind]
     or { 1, 1 }
   return c[1], c[2]
@@ -72,7 +74,7 @@ local function free(car, c, x, y, w, h, but)
   if x < 1 or y < 1 or x + w - 1 > c.cols or y + h - 1 > c.rows then return false end
   for _, t in ipairs(car and car.things or {}) do
     local s = t ~= but and t.slot
-    if s and s.c == c.id then
+    if s and s.c == c.id and s.x then
       local a, b = M.cells(t)
       if x < s.x + a and s.x < x + w and y < s.y + b and s.y < y + h then return false end
     end
@@ -127,6 +129,13 @@ function M.find(car, comps, t, want)
   return nil, why or 'it does not go there'
 end
 
+-- No cells free, but there is room in it to be seen (places.lua): squeezed in between the others: { c, loose = true }, or nil. want: that compartment only.
+function M.squeeze(car, comps, t, want)
+  for _, c in ipairs(comps) do
+    if (not want or want.c == c.id) and #c.zones > 0 and not M.never(c, t) and places.fits(car, c.zones, t) then return { c = c.id, loose = true } end
+  end
+end
+
 local function whole(v) return type(v) == 'number' and v == math.floor(v) end
 
 -- Cells for every thing in a car that has none, or none that are there (another boot, an older save): true when one
@@ -140,14 +149,18 @@ function M.settle(car, comps)
     if s ~= nil then
       local c = type(s) == 'table' and byId[s.c]
       local w, h = M.cells(t)
-      if c and whole(s.x) and whole(s.y) and free(kept, c, s.x, s.y, w, h) then kept.things[#kept.things + 1] = t
+      if c and s.loose == true then kept.things[#kept.things + 1] = t      -- (squeezed in: below)
+      elseif c and whole(s.x) and whole(s.y) and free(kept, c, s.x, s.y, w, h) then kept.things[#kept.things + 1] = t
       else t.slot, t.at, changed = nil, nil, true end
     end
   end
   for _, t in ipairs(car.things) do
     if not t.slot then
-      t.slot = M.find(car, comps, t)
+      t.slot = M.find(car, comps, t) or M.squeeze(car, comps, t)
       changed = changed or t.slot ~= nil
+    elseif t.slot.loose then                             -- (something came out: it has cells of its own again)
+      local s = M.find(car, comps, t, { c = t.slot.c })
+      if s then t.slot, changed = s, true end
     end
   end
   return changed

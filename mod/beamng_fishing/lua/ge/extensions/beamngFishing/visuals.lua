@@ -83,10 +83,23 @@ function M.hide(key)
   o.hidden = true
 end
 
--- Hide every model whose key is not in keep (a set): what the current phase does not draw.
+-- Hide every model whose key is not in keep (a set): what the current phase does not draw. One hidden for long is deleted, one a frame (its key
+-- may never come again: many have the number of a thing in them that's gone).
+M.IDLE = 1800                   -- frames
 function M.hideAllBut(keep)
-  for key in pairs(objs) do
-    if not keep[key] then M.hide(key) end
+  local old
+  for key, o in pairs(objs) do
+    if keep[key] then o.idle = 0
+    else
+      M.hide(key)
+      o.idle = (o.idle or 0) + 1
+      if o.idle > M.IDLE then old = key end
+    end
+  end
+  if old then
+    local obj = scenetree.findObjectById(objs[old].id)
+    if obj then obj:delete() end
+    objs[old] = nil
   end
 end
 

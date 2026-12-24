@@ -103,8 +103,10 @@ methods were found.
   - It re-locked on every click. `Canvas:isLocked()` is the editor's object lock, not the mouse: it's always false.
 - **Releasing the right button unlocks the mouse even while the mod holds it.** Take it back on the next frame from
   `onMouseLocked`.
-- **The engine won't lock the mouse while the window isn't focused,** and Lua has no window-focus API. Take the lock
-  only on the player's own input, never by polling.
+- **The engine won't lock the mouse while the window isn't focused.** Take the lock only on the player's own input, never by polling.
+  `Engine.isProgramFocused()` says whether the game has the focus (the stock `gameplay/lowPerformance.lua` asks it too).
+- **A press may never get its release:** a menu takes the mouse, the window loses its focus. `core.lua`'s `unpress()` ends every press of ours then,
+  and `hands.lua` gives a tool its `release()` wherever it is by that time. Don't rely on a button coming up.
 - **Vehicle door and boot clicks still work** while the mouse is locked: they use crosshair mode.
 
 ## Particles (measured 23 December 2026)
@@ -251,6 +253,8 @@ methods were found.
   end up waiting on that cell, so no other place gets its roads, trees or water until the game is restarted. The sign is
   `plans still being made after 60 s` in `%LOCALAPPDATA%/beamng-earth/logs/server.log`, with *Loading* stuck short of
   100% in the game. Don't teleport there for a test.
+- **A solid `TSStatic` that's deleted or moved stays solid where it was, unseen, until `be:reloadCollision()`** (stock levels; done a frame later, some 70 ms on Utah).
+  A player drove into a market stand that was long gone. `castRayStatic` finds such a ghost: a grid of rays straight down shows its shape.
 - **A `TSStatic` collides only after `be:reloadCollision()`.** Earth rebuilds collision itself every few seconds as it
   streams and has quiet times, so don't call it there.
 - **A world label:** `debugDrawer:drawTextAdvanced(pos, String(text), ColorF, true, false, ColorI)` (it shows through
@@ -397,3 +401,146 @@ methods were found.
   **BeamNG.Earth's app remembers both folders** for its next start (`gameUserDir`, `cacheDir` in `%LOCALAPPDATA%/beamng-earth/app.json`):
   note them before, put them back after, or the real game gets no ground.
 - **The walker's origin is 0.62 m over the ground,** at its middle; its eyes are 0.8 m over that.
+
+## Cars: bending, parts, wear (0.41, tried on 23 December 2026 for the debender and a survival mode)
+
+- **Bent metal is beams with another rest length.** `obj:getBeamRestLength(cid)` against `obj:getBeamRefLength(cid)`: the reference is the
+  length the beam was made with, its preload in it, except beams with a `beamPrecompressionTime` (theirs: ref × `beamPrecompression`).
+  On a new car the two agree on every beam (covet, pickup, etk800, van, semi). `obj:setBeamLength(cid, l)` a little at a time and the
+  car's physics moves the metal back. Leave alone: wheel beams (`wheelID`), pressured ones (type 3), hydros (`v.data.hydros[i].beamCID`).
+- **Lengths aren't all of it: an arm can pop through** into a second position, its beams as long as ever, and the wheel stands 14 degrees
+  off on a "straight" car. `obj:getOriginalNodePositionRelative(cid) - obj:getNodePositionRelative(cid)` (the model's axes: left +x,
+  back +y) says where a node belongs. Pushes that cancel out, about 1 kN, bring it home; 5 kN on each node tore the car apart.
+- **How to tell a repair works:** roll the car hands-off at 40 km/h and measure how far it turns (`thrusters.applyVelocity`). New: 0 degrees in
+  15 m; a front corner into a wall at 60 km/h: 50 degrees; after 40 s of the debender: 2 degrees.
+- **A broken beam can't be joined again in a running car.** `obj:setBeam` un-breaks it, and the whole car flies to pieces a moment later,
+  even when it's called on a whole beam with its own values.
+- **Moving a wrecked car repairs it:** `setPositionRotation` and `setPositionNoPhysicsReset` both do. `setClusterPosRelRot(refNode, x, y, z,
+  0, 0, 0, 1)` doesn't.
+- **Any part can be a thing of its own:** `spawnNewVehicle(model, { config = { format = 3, model = m, mainPartName = 'covet_door_L', parts = {} } })`:
+  doors, bonnets, seats, bumpers, an engine with its exhaust (0.1 to 0.16 s each). A few don't come up (the radiator: no reference nodes).
+- **Changing a part respawns the car where it stands,** new again (0.35 to 0.5 s). Its shape can be put back by the nodes' names
+  (`obj:setNodePosition`, `setBeamLength`, `breakBeam`, `obj:commitLoad()`): the dents were back, but its doors had sprung open.
+- **Wear, without a crash:** `partCondition.initConditions(nil, odometer_m, integrity, visual)`; `beamstate.getPartDamageData()` tells what is damaged.
+- **A vehicle's own mesh hidden:** `o:setMeshAlpha(0, '')`, and `1` to show it; its physics go on (the debender in your hands is drawn in parts).
+- **Textures must be powers of two** on each side (1024 x 256, not 1024 x 300), or the model wears the words *COOK FAILED*.
+- **The game is silent while its window isn't the front one** (its title ends in *background*): record and judge sound with it in front.
+
+## Trip mode (0.41, measured 24 December 2026)
+
+- **Everything that repairs, turns upright or flies a car ends in `spawn.safeTeleport`:** the pause menu's *Repair vehicle*, the radial menu, the map's fast travel, the game's own catch of a car whose
+  physics blew up (that one with only three arguments). So does getting *out* of a car: the walker is put beside it with the same call. `doors.lua` tells them apart by the distance and the 8th argument.
+- **An action filter blocks silently.** To say why, bind the same controls in an action map of your own on top: `ActionMap(name .. 'ActionMap')` makes one at any time, `:bind(...)` as
+  `core/input/bindings.lua` does, the player's keys from `core_input_bindings.bindings`. The game empties every map when bindings change: bind again in `onInputBindingsChanged`.
+- **The pause menu's pages** are routes: `onUiChangedState(name)` tells of each, `ui_router.navigate('play')` leaves it at once.
+- **A car put away:** `veh:setActive(0)`: not drawn, not simulated, still there as it was with `setActive(1)`. It's still among `be:getObject(i)`: ask `getActive()`.
+- **A quaternion for `spawnNewVehicle`:** `quatFromDir(forward, up)` of a car gives it back facing the same way; its `q * vec3(0, 1, 0)` is forward. A spawn sphere's: `quat(o:getRotation()) * quat(0, 0, 1, 0)`.
+- **`spawn.safeTeleport(veh, pos, rot, nil, nil, nil, nil, false)`** moves a wreck as it is (118 torn joints before and after).
+- **The hour:** `core_environment.setTimeOfDay({ time, play = true, dayLength = s })`; `getTimeOfDay()` gives the same table every time: copy it.
+- **Utah's road graph** has 3502 nodes; a road over nine places takes 54 ms to plan (nine times all distances from one node).
+- **A car in the world costs** 0.4 to 0.8 s to spawn (jbeam about half of it, its meshes the rest; a second of the same model little less), 175 MB of memory, and standing still 0.45 ms of a frame (0.2 ms GPU). Put away with `setActive(0)` it
+  costs nothing but the memory, and `setActive(1)` takes 0.03 ms, dents and all: make cars early, show them late. `o:setMeshAlpha(0, '')` hides one while it settles.
+  **Moved as it is:** `o:setClusterPosRelRot(-1, x, y, z, qx, qy, qz, qw)` (all its pieces; the turn is relative: `quatFromDir(its forward, its up):inversed() * quatFromDir(forward, up)`), then
+  `o:applyClusterVelocityScaleAdd(-1, 0, 0, 0, 0)`: 0.004 ms, its nodes within 1 to 3 cm of where they were in its own frame (measured on a dented van). One that sleeps isn't moved, now or later: wake it first (unseen), move it a frame later.
+- **A dent without a crash:** `obj:setNodePosition` for the nodes in a ball, `obj:setBeamLength(cid, rest * new / old)` for their beams, `obj:breakBeam` for the worst, `obj:commitLoad()`; then `beamstate.triggerDeformGroup(beam.deformGroup)` breaks the
+  glass there. It looks as after a crash and holds still at once (`bfishWreck.lua`).
+- **A bonnet up:** the latches are controllers of the same names on every car (`hoodLatchCoupler`, `hoodCatchCoupler`; `trunkCoupler`, `tailgateCoupler`; `door_FL_coupler` or `door_L_coupler`): `controller.getController(n).detachGroup()`, then a push at its
+  free nodes, 2.4 times its weight for a second and 1.15 times after, holds it.
+- **Old cars are mint green:** the game's ageing of paint (`partCondition`, visual under 1) adds 0.2 to red and 0.3 to green and blue: take that off the colour first. Real old paint is in the parts: `paint_design` = `<model>_skin_old`, `_oldpaint`, `_rust`,
+  `_rusty`, `_beater` (twelve models).
+- **Raycasts are cheap:** `castRayStatic` and `be:getSurfaceHeightBelow` together about 2 us each: 75 000 looks at a whole level in 1.6 s. Small forest rocks and bushes are not in them.
+- **What a building is:** `scenetree.findClassObjects('TSStatic')`, each `shapeName` and `getWorldBox()` (6000 on Utah: 50 ms). Shapes under a folder of signs are signs, whatever they're called.
+- **BeamNG.Earth's road graph stops 450 m from you:** its last nodes look like ends of tracks.
+- **`gameplay_walk.setWalkingMode(true, pos, rot, true)` does nothing when you walk already:** move the walker with `setPositionRotation`.
+- **Seeded numbers need a stir that isn't linear.** `h * 33 + c` and a linear congruential step leave the rolls of one name a fixed step apart: a car's model and its year always agree. `spots.hash` (murmur's steps with `bit.bxor`).
+- **The walker's speed:** `debug.getupvalue` works in a car's Lua, `debug.setupvalue` is "not allowed by sandbox". `playerController`'s own functions can be replaced in its table, though (the input calls them by name). A run is slowed by its speed coefficient
+  (`setSpeedCoef`: how long the walk vector is makes no difference to it), a walk by a shorter walk vector. Measured: 1.5 m/s to 1.1, 0.65, 0.5; 4.7 to 3.5, 2.5, 1.5 (`bfishRobot.lua`).
+- **A walker put somewhere else** reports hundreds of m/s for a moment: leave out what no legs can do.
+- **What hangs in the way:** `core_vehicle_manager.getVehicleData(id).vdata.triangles` with `veh:getNodePosition(cid)` gives a car's panels as they are now, on the game engine's side: a ray against a LeGran's 1085 triangles takes 0.08 ms, reading its nodes 1.7 ms.
+  `beamstate.isTriangleBroken(cid)` (in the car) tells the torn ones, only for triangles with a `beamCount`; `beamstate.deformGroupsTriggerBeam[group]` the broken windows.
+  On the game engine's side a triangle has no `cid`: its key in the table is the one the car itself uses. A door may hold its window's triangles for its own, the pane none (Pessima, pickup, Miramar; not the Covet):
+  they're those between the pane's nodes, in the upper half (`bfishSight.lua`).
+- **Out of the main menu again** by script: `freeroam_freeroam.startFreeroam(level)`. `core_levels.startLevel` brings the level without what freeroam loads (`gameplay_walk`, `core_vehicleBridge`), so nobody can walk.
+- **Career's cargo boxes are higher than the boot's lid:** a zone's `top` is no place to look at from outside, 8 to 20 cm over its floor is.
+- **Colours in the game's light:** orange (#d9651a) comes out red and faded blue as navy: go lighter and yellower than the picture in your head. Metals over 0.6 reflect the ground and look black against the sun. A display's digits need some 2600 nits by day.
+- **`shapes.lathe` turns its faces away from the axis:** a bezel or a door's frame (a ring with an inside) gets holes. `trip_robot.py`'s `donut` turns them away from the ring's own middle.
+- **An engine's coolant and oil** are local tables of its thermals (`combustionEngineThermals.lua`): `debug.getupvalue(engine.thermals.reset, i)` finds `fluidReservoirs`, `fluidLeakRates` and
+  `constants` by name, and what you write there counts (`fluidReservoirs.oil.currentMass`, kg). Temperatures are plain fields (`thermals.coolantTemperature`). Under 1.5 kg of coolant the game
+  takes it for empty; filled to exactly the first mass it keeps the heat capacity of the empty one: stay a hair under.
+- **`partCondition.initConditions` fills a car up** and makes its engine good again: read fluids and faults before, set them after (`bfishFluids.lua` wraps it).
+- **A starter with less torque:** `engine.starterTorque` may be written any time. At 0.6 of it a covet starts as ever, at 0.52 it never catches; what feels like a tired battery is
+  `engine.starterThrottleKillTimer` made longer. `starterDisabled = true` ends the arcade mode's endless tries.
+- **Lights dim** by scaling `electrics.values` (`lowbeam`, `brakelights` ...) in an extension's `updateGFX`: it runs after the electrics and before the lamps are drawn.
+- **A lid's hinge** needs no knowledge of the car: of the nodes that hang together with the latch's own node (whole beams, not types 2 and 7), the edge farthest from the latch. Opened by a turn about
+  it, its weight taken (`applyForceVectorTime` on every node by its mass), it holds to 0.02 rad. Shut, draw the latch's node to its partner, all nodes alike: many bonnets (the Wendover's) and gas struts
+  are no plain hinge. The post a bonnet catches on is often a node of the bonnet's own part. A lid stops at whoever stands in its way, the walker too.
+- **Never name a global of a test `_tr`:** it's the game's translate function; its minimap dies of it and the window with it.
+
+### A car made anew in place (`trip/cars.lua`, `bfishShop.lua`; measured 24 December 2026)
+
+- **Two frames.** `setConfigOfVehicle(o, config, true)` returns in 1 ms; a command queued in the same frame still reaches the old Lua, one of the
+  next frame is lost, the one after reaches the new car before its first physics step. Send it every frame until it answers, with a token the old
+  car knows.
+- **Build hooks:** `onJbeamLoadingPhase1` (before the wheels are made: a wheel row with `numRays = 0` isn't, so one wheel of an axle can be missing) and
+  `onJbeamLoadingPhase2` (before the meshes: `vehicle.flexbodies` and `vehicle.directoriesLoaded` may be written, so any item can wear another car's
+  meshes) get the car's data and its config. The game caches a built car by its whole config: what a hook depends on must be in the config.
+- **Latches are asked for at birth,** by `advancedCouplerControl`'s init, before anything of ours runs; neither `detachCoupler` nor `stopLatching` calls that
+  off. A lid put back open is then tied to its catch over a metre and tears the car apart in 0.1 s. Take `couplingStartRadius` out of its `couplerNodes` in
+  phase 1. `commitLoad()` opens all latches and tells no controller: `attachLocalCoupler` again for the shut ones, in the same call.
+  The controllers go on saying 'attached': whether a lid is held shows only in a pull at it (`applyForceVectorTime` of 350 N on the catch's node for half a
+  second: held 0.000 m, let go up to 0.8).
+- **An unstable car is set back whole:** the game calls `onInstabilityDetected(vid, { instabilityHandled })`, then resets it. Set the flag and deal with it yourself; a reset in the middle
+  of our work comes as `onReset`. Seen once in a log, on a car made anew with a piece 376 m away and its hubcaps' names mixed up; which of the two did it wasn't found out.
+- **A part with a motor** (`v.data.hydros[i].partOrigin`: a spoiler that rises) put back where it stood is pulled to its motor's own place in one step, and may break what it hangs on.
+- **A springy car without its engine jumps:** hold it (`applyClusterLinearAngularAccel`) and let go over a second.
+- **A car has several slots of a kind, one of them filled** (an exhaust for each of its engines); `partsTree` lists them all, the empty ones with `chosenPartName = ''`.
+- **Hubcaps' nodes have neither a name nor a `wheelID`** (Pessima, Miramar), only the `node1`, `node2` of the axle they're on. Numbered over the whole car, their names move on with a wheel gone.
+- **A gearbox's wear is kept by the number of the gear** in `partCondition`'s tables: through JSON they come back as text, and the first gear ends the car's Lua. Make them numbers again.
+- **A rear wheel's `torqueArm` may be on the body:** where a hub hangs, ask `node1`, `node2`, `nodeArm`.
+- **`breakCollisionTriangle` can be undone** by `setTriangle` with its own number, but each one counts anew in `getTriangleCount()` (1045 became 1065): past what the car was made with. Left alone.
+- **`setMeshAlpha(0, mesh, false)`** hides one wheel alone: the second mesh of a name gets a D behind it (`ibishu_wheel_11a_13x5D`).
+- **How the arms of an axle hang is not in its beams' lengths.** Its nodes' places alone, taken in the air and put back as "dents", set its frame 4 cm too high:
+  its own six bolts tore.
+- **A node may belong to another part when its own is gone,** at another place (a pickup's front without its left light: 10 cm). Keep a shape as
+  distances from the model's places, not as places.
+- **Nodes stand at the edge of what the physics bears:** the sum of a node's beam springs times dt squared over its mass is 4 to 6 on a covet's hubs, strut
+  towers and roof. Any spring or damping of our own on them, however soft, shakes them to pieces. To hold or move a whole car use
+  `obj:applyClusterLinearAngularAccel(refNode, linear, angular)` in `onPhysicsStep`: 28 cm up, steady to 0.1 mm.
+- **A new axle with no wheel on it tears its arms off** when its springs start at full strength: bring `setBeamSpringDamp` up over a second or two.
+- **A shape on a car just spawned:** wait 0.35 s, the game is still moving it to its place (set at once, it exploded).
+- **Facing:** `quatFromDir(o:getDirectionVector(), o:getDirectionVectorUp())` spawns a car the way it stood.
+- **`partCondition.getConditions()` / `initConditions()`** carry each part's kilometres, paint and engine wear over it; the second `initConditions` on a car logs
+  "twice" for every part and is harmless.
+- **`be:getSurfaceHeightBelow` sees vehicles and items too,** `castRayStatic` only the ground.
+- **The handles on a car** (`core/vehicleTriggers.lua`): `core_vehicleTriggers.state.crosshairHasTarget` says one is under the screen's middle; the hook `onVehicleTriggersExecuteLink(lnk, value,
+  vehicleId, player)` tells of each use, and `vdata.inputActions[lnk.inputAction].onDown` names the latch's controller. In a window in the background they aim with the cursor: for a test let
+  `core_camera.getLastCameraMovementType` answer `'absolute'`, then `core_vehicleTriggers.onActionEvent(0, 1, 0)` is the left mouse. Put it back after.
+- **A latch holds for one more step.** `obj:detachCoupler(node, 0)` and moving its lid in the same frame costs glass and hinges (33 torn joints on a Miramar with a door open); with a frame between, none.
+- **`obj:commitLoad()` opens every latch and tells no controller:** `getGroupState()` goes on saying `attached`. Ask how far its two nodes are apart. Such a latch never catches again by itself: `obj:detachCoupler` for both nodes and the
+  controller's own `onCouplerDetached(node, objId, node2, 0)`, then `attachLocalCoupler`. Before letting go of a latch, `detachCoupler` too: one still being drawn together (`autoCoupling`) holds as well.
+- **A sliding door has one latch controller with two pairs** (front and back), on two pieces of metal of the same part. Its rails take a push along the car, backwards, at 6 m/s2; pushed outwards, or relieved of its weight, a bent one leaves them and
+  flies.
+- **Two cars on one rope** need no coupler (`attachExternalCoupler` exists, but the game then takes the pair for a car and its trailer): the game side works out one pull a frame from both hooks' places, each car puts it on
+  its own nodes with `applyForceVectorTime(node, force, dt)`. A frame or two of lag is fine as long as damping x lag stays well under the lighter car's mass; between light cars the spring has to be softer.
+- **A car steered from outside** (`input.event('steering', x, FILTER_DIRECT)`) by the angle to a point ahead snakes from 50 km/h on: halve the steering at 9 m/s and take off how fast its nose already turns.
+- **`obj:applyClusterLinearAngularAccel` lasts one step of the physics,** not the frame: to push a car from `updateGFX`, `applyForceVectorTime(node, a * mass, dt)` on every node.
+- **What a car's node ids belong to is one making of it.** The workshop makes a car anew under the same vehicle id, and the numbers mean other nodes: keep `getVehicleData(id).vdata` beside them and compare.
+- **One mesh of a car hidden:** `veh:setMeshAlpha(0, 'miramar_battery', false)`; `getMeshAlpha(name)` tells. It comes back with every new picture of the car: ask again now and then.
+
+### Tyres, the planet's Go, signs, paint (`trip/career.lua` and its own)
+
+- **A tyre let down by its pressure alone stays round** (`obj:setGroupPressure` to the game's flat 108 kPa: the hub sinks 2 cm): its rubber carries the car. `beamstate.deflateTire` also softens it: tread and periphery
+  beams to a tenth, side and reinforcement beams to 0 (hub down 10 cm). Going back the same way, it stands up again (`bfishTyre.lua`).
+- **BeamNG.Earth's map Go** (read in 1.11's code): in one frame the origin changes (`onBeamNGEarthRebased`, `info.purpose == 'teleport'`) and the player's vehicle is held over the new place; every other vehicle keeps its
+  numbers, so it would stand in the new place's ground or air: put it away in that event. Some frames later `spawn.safeTeleport(veh, pos, ..., true)` sets the player down, repaired; then `onBeamNGEarthTeleported`.
+  Whoever wraps `safeTeleport` must let that through (its caller is under `beamngEarth/`: `debug.traceback()`), or the player falls.
+- **The challenges' signs in the world** go away with `gameplay_markerInteraction.setMarkersVisibleTemporary(false)`, no setting touched; the game turns it on again after each thumbnail it renders. A challenge that's on:
+  `gameplay_missions_missionManager.getForegroundMissionId()`.
+- **Paint ages lighter:** `partCondition.initConditions(nil, m, 1, looks)` with `looks` 0.35 turns a pure dark red into salmon. A red that should look old wants some green and blue in it (about 0.30, 0.10, 0.07, linear).
+- **What stays behind** is counted by `tools/dev/tidy.py NAME [ending ...]`: vehicles, models, lights, sounds, action maps, blocked actions, wrapped functions, clock, camera, files, Lua memory, before and after rounds of every way the road, the mod or
+  the level can end. Found with it on 24 December 2026:
+  - **Never keep `getVehicleData(id)` (or its `vdata`) in a table of your own:** it's megabytes a car, and the car's deletion doesn't free what you hold: 10 MB every time the road went off and on. Hold it weakly (`setmetatable({ d }, { __mode = 'v' })`)
+    if you only compare it.
+  - A `TSStatic` that's only hidden is still in the scene. `visuals.lua` deletes what hasn't been drawn for 1800 frames.
+  - After `scenetree.findObjectById(id)` ask whether the id is really yours: for -1 the game gives an object of its own, and its deletion ends the game.
+- **A thing held by a spring takes the straight way** to where it should be: turned about at a run, through the player's body. Aim it round him (`items.round`), farther out than it's held, or it cuts the corner.

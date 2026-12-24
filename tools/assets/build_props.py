@@ -23,10 +23,13 @@ import camp_shapes  # noqa: E402
 import dae  # noqa: E402
 import reels  # noqa: E402
 import shapes  # noqa: E402
+import trip  # noqa: E402
+import workshop_shapes  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(ROOT, 'mod', 'beamng_fishing', 'vehicles', 'bfish_item')
 STOW = os.path.join(ROOT, 'mod', 'beamng_fishing', 'art', 'shapes', 'beamngFishing')
+TOOLS = os.path.join(ROOT, 'mod', 'beamng_fishing', 'lua', 'ge', 'extensions', 'beamngFishing', 'toolshapes.lua')
 PROPS = os.path.join(ROOT, 'mod', 'beamng_fishing', 'lua', 'ge', 'extensions', 'beamngFishing', 'props.lua')
 NS = uuid.UUID('1f0f3a1e-2b3c-4d5e-8f90-a1b2c3d4e5f6')
 GROUP = 'bfish_body'
@@ -37,7 +40,7 @@ MASS = {'cooler': 4.0, 'rod_starter': 0.49, 'rod_carbon': 0.38, 'rod_cat': 1.1, 
         'pack_bread': 0.4, 'pack_spinner': 0.1, 'pack_shrimp': 0.25, 'pack_sinker': 0.3, 'junk_boot': 0.7,
         'junk_tyre': 9.0, 'freezer': 45.0, 'keepnet': 1.5, 'livewell': 18.0, 'ice': 2.5, 'pack_minnow': 0.6,
         'rest': 0.35, 'lantern': 1.1, 'trap': 0.9, 'boat': 28.0, 'chair': 2.6, 'fire': 7.0, 'wood': 3.0, 'tent': 4.5,
-        'tentup': 4.6}
+        'tentup': 4.6, 'debender': 2.4, 'beer': 0.6, 'cigar': 0.05}
 
 
 def vmesh(mesh, name):
@@ -197,12 +200,42 @@ def part(name, title, mesh_name, cage, mass_default):
     }
 
 
+def sized_part():
+    """A part off a car (trip/cars.lua): a box as big as the part, sized at spawn ($hx, $hy, $hz: half its sides), as rigid as cage_box's. Its
+    meshes are the car's own, hung on it as the game loads it."""
+    pts = {f'c{i}{j}{k}': (i * 2 - 1, j * 2 - 1, k * 2 - 1) for i, j, k in itertools.product((0, 1), repeat=3)}
+    cube = shapes.Mesh('cube')
+    for q in pts.values():
+        cube.v(q)
+    cage = cage_box(cube)
+    p = part('bfish_part', 'Part off a car', 'none', cage, 5.0)
+    p['nodes'] = [n if not (isinstance(n, list) and n[0] in pts) else [n[0]] + [f"$={'-' if pts[n[0]][a] < 0 else ''}$h{'xyz'[a]}" for a in range(3)]
+                  for n in p['nodes']]
+    for n in p['nodes']:
+        if isinstance(n, dict) and 'nodeMaterial' in n:
+            n['nodeMaterial'] = '|NM_METAL'
+    p['flexbodies'] = [['mesh', '[group]:', 'nonFlexMaterials']]
+    return p
+
+
 def write_props(sizes):
     """props.lua: each item's model box, x0 y0 z0 x1 y1 z1 (m)."""
     rows = [f"  {k} = {{ {', '.join(f'{v:.3f}' for v in list(a) + list(b))} }}," for k, (a, b) in sorted(sizes.items())]
     with open(PROPS, 'w', newline='\n', encoding='utf-8') as f:
         f.write('-- The items\' models: their boxes, x0 y0 z0 x1 y1 z1 (m; a fish\'s is 1 m long). Written by\n'
                 '-- tools/assets/build_props.py: change that, not this.\nreturn {\n' + '\n'.join(rows) + '\n}\n')
+
+
+def write_tools(box):
+    """toolshapes.lua: where on the debender the game puts what moves, from the middle of its box (items.lua's frame)."""
+    mid = [(a + b) / 2 for a, b in zip(*box)]
+    rows = []
+    for k, p in workshop_shapes.ANCHORS.items():
+        q = p if k.endswith('Way') else [a - m for a, m in zip(p, mid)]
+        rows.append(f"  {k} = {{ {', '.join(f'{v:.4f}' for v in q)} }},")
+    with open(TOOLS, 'w', newline='\n', encoding='utf-8') as f:
+        f.write('-- The debender\'s places: x (right), y (to its bit), z (up), m from the middle of its box. Written by\n'
+                '-- tools/assets/build_props.py (workshop_shapes.py\'s ANCHORS): change that, not this.\nreturn {\n' + '\n'.join(rows) + '\n}\n')
 
 
 def main():
@@ -265,7 +298,19 @@ def main():
     add('tent', 'Tent (packed)', camp_shapes.tent(), cage_box, MASS['tent'], 0.0)
     add('tentup', 'Tent', camp_shapes.tentup(), cage_open, MASS['tentup'])
 
+    # the workshop's (beamngFishing/bodywork.lua)
+    add('debender', 'Debender', workshop_shapes.debender(), cage_box, MASS['debender'], 0.0, 0.03)
+    add('beer', 'Bottle of beer', workshop_shapes.beer(), cage_box, MASS['beer'], 0.0, 0.02)
+    add('cigar', 'Cigar', workshop_shapes.cigar(), cage_box, MASS['cigar'], 0.0, 0.012)
+
+    parts['bfish_part'] = sized_part()
+
+    # trip mode's, from every trip_<area>.py
+    for tid, t in trip.items().items():
+        add(tid, t.get('title', tid), t['mesh'](), {'box': cage_box, 'open': cage_open}[t.get('cage', 'box')], t['mass'], *t.get('cage_args', (0.0,) if t.get('cage', 'box') == 'box' else ()))
+
     write_props(sizes)
+    write_tools(sizes['debender'])
 
     main_part = {
         'information': {'authors': 'Rod Trip', 'name': 'Fishing item', 'value': 0},
@@ -274,7 +319,8 @@ def main():
         'variables': [
             ['name', 'type', 'unit', 'category', 'default', 'min', 'max', 'title', 'description'],
             ['$len', 'range', 'm', 'Item', 0.4, 0.02, 4, 'Length', 'A fish\'s length (its mesh is 1 m long)'],
-            ['$mass', 'range', 'kg', 'Item', 1.0, 0.01, 250, 'Mass', 'The item\'s mass'],
+            ['$mass', 'range', 'kg', 'Item', 1.0, 0.01, 900, 'Mass', 'The item\'s mass'],
+            *[['$h' + a, 'range', 'm', 'Item', 0.2, 0.01, 3, 'Half ' + a, 'A part off a car: half its box'] for a in 'xyz'],
         ],
         'controller': [['fileName'], ['bfishItem']],
     }

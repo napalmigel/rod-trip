@@ -47,7 +47,7 @@ function M.new()
   for id, n in pairs(gear.START_BAITS) do baits[id] = n end
   local p = { format = M.FORMAT, money = gear.START_MONEY, rods = { starter = true }, rod = 'starter', baits = baits,
     reels = {}, mounted = {},
-    hotbar = emptyHotbar(), had = {}, drag = {},
+    hotbar = emptyHotbar(), had = {}, places = {}, drag = {},
     bait = 'worm', coolerLevel = 1, cooler = {}, boxes = newBoxes(), ice = 0, journal = {}, recent = {}, dropped = {},
     dropSeq = 0, camp = {}, pack = {}, market = {}, cars = {}, goals = { done = {}, n = {} }, totals = { fish = 0, kg = 0, junk = 0, lost = 0, earned = 0, gold = 0, trophy = 0 } }
   M.syncHotbar(p)
@@ -115,6 +115,9 @@ function M.normalize(p)
     hotbar[i] = type(s) == 'table' and gearExists(s.kind, s.id) and { kind = s.kind, id = s.id } or false
   end
   p.hotbar = hotbar
+  for key, n in pairs(p.places) do
+    if not (type(key) == 'string' and tonumber(n) and n >= 1 and n <= M.SLOTS) then p.places[key] = nil end
+  end
   M.syncHotbar(p)                                      -- (an old layout's places kept for what you have)
   for id, v in pairs(p.drag) do                        -- (each rod's drag: a number, for a rod that exists)
     if not (gear.rod(id) and tonumber(v)) then p.drag[id] = nil else p.drag[id] = tonumber(v) end
@@ -161,34 +164,42 @@ local function has(p, kind, id)
   return kind == 'packed' and pockets.get(p, id) ~= nil
 end
 
+-- The slot of what's in your hands (core.lua's M.home; nil: none): nothing else goes there by itself meanwhile.
+local kept = nil
+function M.keepSlot(n) kept = tonumber(n) end
+
 -- The hotbar kept to what you have, as Minecraft, Rust or Valheim keep theirs: what runs out or leaves the bag (set
--- down, used up) leaves its slot empty, and what is newly in the bag goes to the first empty slot (rods first, the
--- bare hook last). What you took off the bar yourself stays off while you have it (p.had: what the bag held last
--- time). Camp gear and ice take a slot only when you put them there: the bar keeps room for the fish and the cooler you
--- pick up. True if the bar changed.
+-- down, used up) leaves its slot empty, and what is newly in the bag goes to the slot it had last (p.places: a jack
+-- taken off the car is where you left it), else to the first empty one (rods first, the bare hook last). What you took
+-- off the bar yourself stays off while you have it (p.had: what the bag held last time). True if the bar changed.
 function M.syncHotbar(p)
   local changed = false
+  p.places = type(p.places) == 'table' and p.places or {}
   for i = 1, M.SLOTS do
     local s = p.hotbar[i]
-    if s and not has(p, s.kind, s.id) then p.hotbar[i], changed = false, true end
+    if s and not has(p, s.kind, s.id) then
+      if not (s.kind == 'packed' and s.id:match('^[fk]%d+$')) then p.places[s.kind .. ':' .. s.id] = i end   -- (a fish has no name of its own)
+      p.hotbar[i], changed = false, true
+    end
   end
-  local had, now = type(p.had) == 'table' and p.had or {}, {}
+  local had, now = type(p.had) == 'table' and p.had or {}, { camp = true }
   local function consider(kind, id)
     if not has(p, kind, id) then return end
     local key = kind .. ':' .. id
     now[key] = true
     if had[key] or M.slotOf(p, kind, id) then return end
-    for i = 1, M.SLOTS do
-      if not p.hotbar[i] then
-        p.hotbar[i], changed = { kind = kind, id = id }, true
-        return
-      end
-    end
+    if (kind == 'camp' or kind == 'ice') and not had.camp then return end    -- (a save from before they went there by themselves)
+    local to = p.places[key]
+    if to and (p.hotbar[to] or to == kept) then to = nil end
+    for i = 1, to and 0 or M.SLOTS do if not (to or p.hotbar[i] or i == kept) then to = i end end
+    if to then p.hotbar[to], p.places[key], changed = { kind = kind, id = id }, nil, true end
   end
   for _, r in ipairs(gear.RODS) do consider('rod', r.id) end
   for _, b in ipairs(gear.BAITS) do if b.id ~= 'none' then consider('bait', b.id) end end
   consider('bait', 'none')
   for _, e in ipairs(p.pack or {}) do consider('packed', e.id) end
+  for _, g in ipairs(require('beamngFishing/camp').GEAR) do consider('camp', g.id) end
+  consider('ice', 'ice')
   p.had = now
   return changed
 end
@@ -246,6 +257,8 @@ local function apply(p, rec)
     p.baits[rec.id] = (p.baits[rec.id] or 0) + (tonumber(rec.count) or 0)
   elseif rec.kind == 'ice' then
     p.ice = (tonumber(p.ice) or 0) + (tonumber(rec.count) or 1)
+  elseif require('beamngFishing/camp').keeps(rec) then           -- (a thing with a state of its own: itself, in the backpack)
+    require('beamngFishing/pockets').keep(p, rec)
   elseif rec.kind == 'camp' and type(rec.id) == 'string' then   -- (camp.lua's gear; a trap brings its minnows)
     p.camp = type(p.camp) == 'table' and p.camp or {}
     p.camp[rec.id] = (tonumber(p.camp[rec.id]) or 0) + 1
@@ -293,8 +306,19 @@ function M.drop(p, kind, id, n)
   return nil, 'Nothing to drop'
 end
 
+-- Things that lie in the world and are nobody's yet (trip/world.lua's finds): key -> record. Taken as dropped gear is; never saved, never given back by itself.
+M.finds = {}
+
 -- Pick up the dropped gear with that key: into the bag. Returns its record, or nil (not lying about).
 function M.take(p, key)
+  local found = key and M.finds[key]
+  if found then
+    M.finds[key] = nil
+    found.key, found.find = nil, nil
+    apply(p, found)
+    if found.kind == 'bait' and M.bait(p).id == 'none' then p.bait = found.id end
+    return found
+  end
   for i, rec in ipairs(p.dropped) do
     if rec.key == key then
       table.remove(p.dropped, i)
@@ -308,6 +332,8 @@ end
 -- Everything lying about back in the bag (its things in the world are gone: a new session, the level left).
 -- A record gone for good (a log burnt): not back in the bag.
 function M.forget(p, key)
+  local found = key and M.finds[key]
+  if found then M.finds[key] = nil return found end
   for i, rec in ipairs(p.dropped) do
     if rec.key == key then return table.remove(p.dropped, i) end
   end
@@ -429,6 +455,20 @@ function M.addIce(p, kind, key)
   if not ok then return false, why end
   if at then table.remove(p.dropped, at) elseif key == nil then p.ice = p.ice - 1 end
   return true
+end
+
+-- Why a fish (its record c) or a bag of ice, let go of over a container of kind, wouldn't go in (storeCatch's and addIce's word); nil: it would.
+function M.wontHold(p, kind, what, c)
+  if what == 'ice' then
+    if kind ~= 'cooler' then return 'noice' end
+    local box = {}
+    for k, v in pairs(p.boxes.cooler) do box[k] = v end  -- (tried on a copy)
+    local ok, why = containers.addIce(M.boxSpec(p, 'cooler'), p.cooler, box, gear.ICE.kg)
+    return not ok and (why or 'full') or nil
+  end
+  if not M.owns(p, kind) then return 'none' end
+  local ok, why = containers.fits(M.boxSpec(p, kind), M.contents(p, kind), kind == 'cooler' and p.boxes.cooler or nil, c)
+  return not ok and (why or 'full') or nil
 end
 
 -- Both at once (no physical fish: straight into the cooler).

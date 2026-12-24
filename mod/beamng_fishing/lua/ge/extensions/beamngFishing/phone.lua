@@ -1,5 +1,5 @@
--- The phone (K, on foot and in the boat): the fishing you look up rather than carry, as apps on its screen. Market (the
--- buyers you know, their orders today, what your catch would fetch there, the way), Forecast (what feeds now and when it
+-- The phone (K, on foot and in the boat): the fishing you look up rather than carry, as apps on its screen. Market (what
+-- you have to sell and what's to be had, with the prices here: bag.lua's trade; the buyers you know, their orders today, the way), Forecast (what feeds now and when it
 -- gets better), and your spots, the goals, the species guide and the settings, which the profile's view carries already;
 -- Map is the game's own. The screen is ui/ui-vue/mods/beamngFishing/Phone.vue; core.lua opens it and hands over what it
 -- knows (setup's cx).
@@ -82,7 +82,7 @@ end
 local cx                    -- core.lua's: { P, player, hour, air, earth (its api with a part, or nil), probe, event (what one does to
                             --   the bites at { lat, lon }), sites
                             --   (every market: { site, pos }), orders(site), quote(site), at (the market you stand at),
-                            --   dist (text), send (the profile's view again) }
+                            --   dist (text), send (the profile's view again), trade (bag.lua's) }
 local viewT = 0
 
 function M.setup(c) cx = c end
@@ -130,13 +130,13 @@ end
 
 local function markets(pos)
   local out, here = {}, cx.at()
-  local gps = cx.earth('gps') ~= nil
+  local gps, signs = cx.earth('gps') ~= nil, rawget(_G, 'core_groundMarkers') ~= nil and cx.earth('transform') == nil
   for _, e in ipairs(cx.sites()) do
     local s, dx, dy = e.site, e.pos.x - pos.x, e.pos.y - pos.y
     local d = math.sqrt(dx * dx + dy * dy)
     local orders, got = cx.orders(s)
     local m = { id = s.id, name = s.name, label = s.label, town = s.town, d = d, at = here == s,
-      where = here == s and 'You are here' or (cx.dist(d) .. ' ' .. market.compass(dx, dy)), gps = gps and s.lat ~= nil, orders = {} }
+      where = here == s and 'You are here' or (cx.dist(d) .. ' ' .. market.compass(dx, dy)), gps = signs or gps and s.lat ~= nil, orders = {} }
     for i, o in ipairs(orders) do
       m.orders[i] = { species = o.species, name = o.name, count = o.count, got = got[i] or 0, grade = o.grade, mult = o.mult }
     end
@@ -152,23 +152,27 @@ function M.view(app)
   local pl = cx.player()
   local pos = pl and pl.pos or core_camera.getPosition()
   local p = cx.P()
-  local out = { app = app, bites = bites(pos), markets = markets(pos), goals = {}, likes = {} }
+  local out = { app = app, bites = bites(pos), markets = markets(pos), goals = {}, likes = {}, trade = cx.trade and cx.trade() or nil }
   for i, g in ipairs(goals.LIST) do
     local n, of = goals.progress(p, g)
-    out.goals[i] = { title = g.title, text = g.text, pay = g.pay, n = math.floor(n * 10 + 0.5) / 10, of = of,
+    out.goals[i] = { title = g.title, text = g.text, pay = goals.pay(p, g), n = math.floor(n * 10 + 0.5) / 10, of = of,
       done = p.goals.done[g.id] == true }
   end
   for id in pairs(p.journal) do out.likes[id] = M.favourite(id) end
   return out
 end
 
--- The GPS to a market (its id): true, or false and why.
+-- The way to a market (its id): BeamNG.Earth's GPS, or the game's own signs on the road. True, or false and why.
 function M.gps(id)
   local api = cx.earth('gps')
   for _, e in ipairs(cx.sites()) do
     local s = e.site
     if s.id == id then
-      if not (api and s.lat) then return false, 'The GPS needs BeamNG.Earth' end
+      local signs = rawget(_G, 'core_groundMarkers')
+      if not (api and s.lat) and signs and signs.setPath and not cx.earth('transform') then
+        return pcall(signs.setPath, vec3(e.pos.x, e.pos.y, e.pos.z or 0), { clearPathOnReachingTarget = true }) == true, s.name
+      end
+      if not (api and s.lat) then return false, 'No way there is known' end
       local ok, why = api.gpsSet(s.slat or s.lat, s.slon or s.lon, s.name)
       return ok == true, ok and s.name or (why or 'The GPS has no route there')
     end

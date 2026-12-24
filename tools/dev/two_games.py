@@ -16,6 +16,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import mcp  # noqa: E402
+import unseen  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PORTS = {'a': 29301, 'b': 29302, 'c': 29303}
@@ -77,10 +78,16 @@ def ours_on(cur):
             db.write_text(json.dumps(d, indent=2), encoding='utf-8')
 
 
+UNSEEN = False                         # started where nobody sees it, nor loses the focus to it (unseen.py)
+
+
 def run(base, name):
     exe = game() / 'Bin64' / 'BeamNG.drive.x64.exe'
-    subprocess.Popen([str(exe), '-nosteam', '-userpath', str(base), '-enablemcp', '-mcpport', str(PORTS[name]),
-                      '-bngeport', str(EARTH[name])], cwd=game())
+    args = [str(exe), '-nosteam', '-userpath', str(base), '-enablemcp', '-mcpport', str(PORTS[name]), '-bngeport', str(EARTH[name])]
+    if UNSEEN:
+        unseen.run(args, game())
+    else:
+        subprocess.Popen(args, cwd=game())
     if not until(name, 'return freeroam_freeroam and "up" or "no"', 'up', 240):
         sys.exit(f'{name} did not come up')
     time.sleep(4)
@@ -129,7 +136,10 @@ def main():
     ap.add_argument('do', choices=['start', 'stop', 'sync'])
     ap.add_argument('names', nargs='+')
     ap.add_argument('--level', default='small_island')
+    ap.add_argument('--unseen', action='store_true')
     a = ap.parse_args()
+    global UNSEEN
+    UNSEEN = a.unseen
     if a.do == 'start':
         for n in a.names[1:]:
             start(a.names[0], n, a.level)

@@ -15,6 +15,8 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import camp_shapes  # noqa: E402
+import trip  # noqa: E402
+import workshop_shapes  # noqa: E402
 import dae  # noqa: E402
 import reels  # noqa: E402
 import shapes  # noqa: E402
@@ -162,8 +164,9 @@ def icon_meshes():
         out[kind] = fn()
     out['ice'] = shapes.pack_ice()
     out['bobber'] = shapes.bobber()
-    for cid, fn in {**shapes.CAMP, **camp_shapes.ITEMS}.items():
+    for cid, fn in {**shapes.CAMP, **camp_shapes.ITEMS, **workshop_shapes.ITEMS, **{k: t['mesh'] for k, t in trip.items().items()}}.items():
         out[f'camp_{cid}'] = fn()
+    out.update({k: fn() for k, fn in trip.icons().items()})
     return out
 
 

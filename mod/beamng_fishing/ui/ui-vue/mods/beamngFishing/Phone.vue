@@ -1,5 +1,5 @@
 <!-- The phone (K): what you look up rather than carry, as apps on its screen, held up at the screen's lower right with the
-game running on behind it. Market: the buyers you know, their orders today, what your catch would fetch there, the way.
+game running on behind it. Market: what you have to sell, the goods, the buyers' orders and the way (MarketApp.vue).
 Map: the game's own. Events: what's on near you and round the world (happenings.lua). Forecast: what feeds now, and the
 day's curve. Spots: where you caught and what you marked, and where your things are. Species, goals and settings.
 It looks like a phone, not like a menu: only the type and the orange are the game's.
@@ -38,14 +38,16 @@ functions. -->
             <svg v-if="bites.word" class="ph-spark" viewBox="0 0 240 60" preserveAspectRatio="none"><path :d="curve(240, 60).area" class="ar" /><path :d="curve(240, 60).line" class="ln" /></svg>
             <span class="ph-ws">{{ bites.turn || 'Walk to a shore to see what feeds there' }}</span>
           </button>
-          <button v-if="nextEvent" class="ph-w slim" @click="open('events')">
+          <button v-if="inNeed" class="ph-w slim need" @click="open('help')"><span class="ph-wt">Need help?</span><span class="ph-wn">{{ inNeed }}</span></button>
+          <button v-if="tripNow" class="ph-w slim" @click="open('road')"><span class="ph-wt">{{ tripNow[0] }}</span><span class="ph-wn">{{ tripNow[1] }}</span></button>
+          <button v-if="nextEvent && !tripNow" class="ph-w slim" @click="open('events')">
             <span class="ph-wt">{{ nextEvent.heat ? 'You are ' + nextEvent.my + ' · ' + nextEvent.heat + ' min left' : 'Event · ' + nextEvent.where }}</span><span class="ph-wn">{{ nextEvent.title }}</span>
           </button>
           <button v-if="nextGoal" class="ph-w slim" @click="open('goals')">
             <span class="ph-wt">Next goal · ${{ nextGoal.pay }}</span><span class="ph-wn">{{ nextGoal.title }}</span>
           </button>
           <div class="ph-grid">
-            <button v-for="a in GRID" :key="a.id" class="ph-app" @click="open(a.id)"><i :style="{ background: a.bg }"><BngIcon :type="a.icon" /></i>{{ a.name }}</button>
+            <button v-for="a in grid" :key="a.id" class="ph-app" @click="open(a.id)"><i :style="{ background: a.bg }"><BngIcon :type="a.icon" /><em v-if="a.id === 'help' && inNeed">!</em></i>{{ a.name }}</button>
           </div>
           <div class="ph-dock">
             <button v-for="a in DOCK" :key="a.id" class="ph-app" @click="open(a.id)"><i :style="{ background: a.bg }"><BngIcon :type="a.icon" /></i>{{ a.name }}</button>
@@ -57,20 +59,11 @@ functions. -->
           <button class="ph-back" @click="sub ? (sub = null) : open(null)"><svg viewBox="0 0 12 20"><path d="M10 2 L2 10 L10 18" /></svg>{{ sub ? title : 'Home' }}</button>
           <h1 v-if="!sub || sub === 'controls'">{{ sub ? 'Controls' : title }}</h1>
 
-          <template v-if="app === 'market'">
-            <div v-if="best" class="ph-hero"><span>Your catch is worth up to</span><b>${{ best.worth }}</b><span>{{ best.fish }} fish, at {{ best.name }}</span></div>
-            <p v-if="!markets.length" class="ph-note">{{ p.market && p.market.searching ? 'Looking for buyers near you…' : 'No buyers known yet. Fish somewhere and one turns up near you.' }}</p>
-            <div v-for="m in markets" :key="m.id" class="ph-card">
-              <div class="ph-row"><span class="ph-t">{{ m.name }}<small>{{ [m.label, m.town].filter(Boolean).join(' · ') }}</small></span><span class="ph-chip" :class="{ on: m.at }">{{ m.where }}</span></div>
-              <div v-if="m.orders.length" class="ph-lab">Wanted today</div>
-              <div v-for="(o, k) in m.orders" :key="k" class="ph-order" :class="{ done: o.got >= o.count }">
-                <img :src="fish(o.species)" /><span class="ph-t">{{ o.name }}<small>{{ o.grade }} or better · pays ×{{ o.mult.toFixed(1) }}</small></span>
-                <span class="ph-dots"><i v-for="n in o.count" :key="n" :class="{ on: n <= o.got }"></i></span>
-              </div>
-              <button v-if="m.gps && !m.at" class="ph-btn" @click="call(`uiGpsMarket(${quoted(m.id)})`)">Directions<template v-if="m.fish && m.worth > 0"> · sells for ${{ m.worth }}</template></button>
-            </div>
-            <p class="ph-note">Orders change at midnight. A fish caught 5 km or more away fetches 15 % more.</p>
-          </template>
+          <RoadApp v-if="app === 'road'" :trip="ph.trip" @settings="open('settings')" @do="(what, arg) => call(`uiTrip(${quoted(what)}${arg ? ', ' + quoted(arg) : ''})`)" />
+
+          <HelpApp v-else-if="app === 'help'" :trip="ph.trip" @do="(what, arg) => call(`uiTrip(${quoted(what)}${arg ? ', ' + quoted(arg) : ''})`)" />
+
+          <MarketApp v-else-if="app === 'market'" :phone="ph" :searching="!!(p.market && p.market.searching)" @settings="open('settings')" @call="call" />
 
           <template v-else-if="app === 'events'">
             <template v-if="!sub">
@@ -196,7 +189,8 @@ functions. -->
 
           <template v-else-if="app === 'settings'">
             <template v-if="!sub">
-              <div class="ph-lab out">Difficulty</div>
+              <div class="ph-list"><div class="ph-li tap" @click="call('first.ask()')"><span class="ph-t">Life on the road<small>{{ p.road ? cap(p.roadHard) + ": how much breaks, what there is to find, what things cost" : "Off: just fishing, with your own cars and money" }}</small></span><svg class="ph-go" viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div></div>
+              <div class="ph-lab out">Fishing</div>
               <div class="ph-seg"><button v-for="d in ['relaxed', 'normal', 'hard']" :key="d" :class="{ on: p.difficulty === d }" @click="option('difficulty', d)">{{ cap(d) }}</button></div>
               <p class="ph-note">How long the bites take, and how quick you must strike.</p>
               <div class="ph-list">
@@ -208,7 +202,7 @@ functions. -->
               <p class="ph-note">{{ (SHARE.find(d => d.id === p.share) || SHARE[1]).text }}</p>
             </template>
             <template v-else>
-              <div class="ph-list"><div v-for="(k, i) in KEYS" :key="i" class="ph-li"><span class="ph-t key">{{ k.t }}</span><span class="ph-binds"><BngBinding v-for="a in k.a" :key="a" :action="a" show-unassigned /></span></div></div>
+              <div class="ph-list"><div v-for="(k, i) in KEYS.filter(k => !k.road || p.road)" :key="i" class="ph-li"><span class="ph-t key">{{ k.t }}</span><span class="ph-binds"><BngBinding v-for="a in k.a" :key="a" :action="a" show-unassigned /></span></div></div>
               <p class="ph-note">Change them in Options › Controls › Gameplay.</p>
             </template>
           </template>
@@ -225,6 +219,9 @@ functions. -->
 import { ref, computed, onMounted, onUnmounted } from "vue"
 import { useEvents } from "@/services/events"
 import { BngBinding, BngIcon, icons } from "@/common/components/base"
+import RoadApp from "./RoadApp.vue"
+import HelpApp from "./HelpApp.vue"
+import MarketApp from "./MarketApp.vue"
 
 const ICONS = "/ui/modules/apps/BeamNGFishingHud/icons/"
 const DOCK = [
@@ -234,15 +231,18 @@ const DOCK = [
   { id: "spots", name: "Spots", icon: icons.mapPoint, bg: "linear-gradient(#f2705f, #c73a35)" },
 ]
 const GRID = [
+  { id: "road", name: "Road", icon: icons.road, bg: "linear-gradient(#b98253, #6e4427)" },
   { id: "events", name: "Events", icon: icons.cup, bg: "linear-gradient(#a884f3, #6a45c9)" },
   { id: "species", name: "Species", icon: icons.bookOpened, bg: "linear-gradient(#69c46f, #2f8a45)" },
   { id: "goals", name: "Goals", icon: icons.medal, bg: "linear-gradient(#f7ce55, #d69a13)" },
   { id: "settings", name: "Settings", icon: icons.cogSolid, bg: "linear-gradient(#9aa1aa, #5c636d)" },
 ]
+// (on the road only, and first: the way out of everything)
+const HELP = { id: "help", name: "Help", icon: icons.tow, bg: "linear-gradient(#ff7466, #c12f24)" }
 const OPTIONS = [
   { id: "hints", name: "Control hints", text: "Reminders when you take the rod out" },
   { id: "mouseLook", name: "Look with the mouse alone", text: "Off: hold the right button to look round, as when driving" },
-  { id: "remoteShop", name: "Sell and buy anywhere", text: "Off: at a market only, so the drive there counts" },
+  { id: "remoteShop", name: "Sell and buy anywhere", text: "In the phone's Market and beside your backpack. Off: only at a market or a petrol pump" },
   { id: "sounds", name: "Sounds", text: "Splashes, the reel and the chimes" },
 ]
 const SHARE = [
@@ -252,21 +252,25 @@ const SHARE = [
 ]
 const A = "beamngFishing_"
 const KEYS = [
-  { a: [A + "slot1", A + "slot8"], t: "Your slots: a rod or a bait to use, a fish or the cooler to hold. With something in your hands, that goes in the slot" },
+  { a: [A + "slot1", A + "slot8"], t: "Your slots: a rod or a bait to use, anything else into your hands. Its number again puts it away, another number changes them over" },
   { a: [A + "use"], t: "Hold to swing, let go to cast; click on a bite; hold to reel" },
   { a: [A + "wheel"], t: "The next bait; with a fish on, the drag" },
   { a: [A + "cancel"], t: "Reel the line back in" },
-  { a: [A + "toggleRod"], t: "Rod away, or out again" },
+  { a: [A + "toggleRod"], t: "Rod out, or away" },
   { a: [A + "grab"], t: "Hold to carry a thing, or to haul the boat; hands empty on a soft bank: dig for worms" },
   { a: [A + "throw"], t: "Throw what you carry" },
   { a: [A + "rotate"], t: "Hold: turn what you carry" },
-  { a: [A + "take"], t: "Take, open or use a thing; what you carry into your backpack, or into the car you look at; pump the boat up by the water, or pack it" },
+  { a: [A + "take"], t: "Take, open or use a thing; what you carry into the car you look at; pump the boat up by the water, or pack it" },
+  { a: [A + "away"], t: "Put away what's in your hands, the rod too" },
   { a: [A + "carUse", A + "carPick"], t: "At a car, hands empty: take a thing out; choose which" },
   { a: [A + "drop"], t: "Set down the rod, or the bait on the hook" },
   { a: ["toggleWalkingMode"], t: "Into the boat, and out at the bank; it drives with your car's keys" },
   { a: ["parkingbrake_toggle"], t: "The boat's anchor" },
   { a: [A + "menu"], t: "Your backpack, and what you stand at" },
   { a: [A + "phone"], t: "This phone" },
+  { a: [A + "lamp"], t: "Your own lamp, on foot" },
+  { a: [A + "plug"], t: "Your cord: into the lighter of your car or a reactor, and out; hold it in a car that stands: doze till dawn or dusk", road: true },
+  { a: [A + "radio"], t: "The car's radio: the next station, and off", road: true },
 ]
 
 const events = useEvents()
@@ -298,8 +302,6 @@ function open(id) {
 
 const ph = computed(() => (p.value && p.value.phone) || {})
 const bites = computed(() => ph.value.bites || {})
-const markets = computed(() => arr(ph.value.markets).map(m => ({ ...m, orders: arr(m.orders) })))
-const best = computed(() => markets.value.filter(m => m.fish && m.worth > 0).sort((a, b) => b.worth - a.worth)[0])
 const likes = id => (ph.value.likes || {})[id]
 // the events: one on now first, the near ones, those round the world
 const ev = computed(() => ph.value.events || {})
@@ -309,11 +311,21 @@ const running = computed(() => evs.value.find(e => e.heat))
 const evOne = computed(() => evs.value.find(e => e.id === sub.value))
 const eventGroups = computed(() => [{ name: "Near you", list: evs.value.filter(e => !e.world) }, { name: "Round the world", list: evs.value.filter(e => e.world) }].filter(g => g.list.length))
 const nextEvent = computed(() => running.value || evs.value.find(e => !e.world && !e.done))
+// the road you're on
+const tripNow = computed(() => {
+  const t = (ph.value.trip && ph.value.trip.career) || {}
+  if (t.goal) return [`On the road · ${t.log.km} km`, `${t.goal.name}, ${t.goal.d}`]
+  if (t.on) return ["The end of the road", "There is another one behind it"]
+  return null
+})
 const mineOf = e => (arr(e.table).find(r => r.me) || {}).score
 const nameOf = id => ((arr(p.value && p.value.journal).find(j => j.id === id) || {}).name || "").toLowerCase()
 const pinned = computed(() => arr(p.value && p.value.spots && p.value.spots.pinned))
 const recent = computed(() => arr(p.value && p.value.spots && p.value.spots.recent).slice(0, 12))
-const title = computed(() => ([...DOCK, ...GRID].find(a => a.id === app.value) || {}).name)
+const onRoad = computed(() => !!(ph.value.trip && ph.value.trip.career && ph.value.trip.career.on))
+const inNeed = computed(() => onRoad.value && (ph.value.trip.career.help || {}).why)
+const grid = computed(() => (onRoad.value ? [GRID[0], HELP, ...GRID.slice(1)] : GRID))
+const title = computed(() => ([...DOCK, ...GRID, HELP].find(a => a.id === app.value) || {}).name)
 // where your things are: the containers, the boat, the cars with things in them
 const mine = computed(() => {
   const v = p.value, out = []
@@ -443,10 +455,12 @@ small { display: block; font-size: 13.5px; line-height: 1.35; color: $dim; font-
 .ph-spark { width: 100%; height: 60px; margin: 8px 0; }
 .ar { fill: var(--bng-orange-500); opacity: 0.28; }
 .ln { fill: none; stroke: var(--bng-orange-b400); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.ph-w.need { background: rgba(165, 45, 34, 0.82); }
 .ph-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 8px; margin-top: 8px; }
 .ph-app { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
   > i { width: 62px; height: 62px; border-radius: 17px; display: flex; align-items: center; justify-content: center; font-size: 34px; text-shadow: none;
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); transition: transform 0.1s; }
+  > i { position: relative; } em { position: absolute; top: -6px; right: -6px; width: 23px; height: 23px; border-radius: 50%; background: #fff; color: #c12f24; font: 800 16px/23px $head; text-align: center; }
   &:hover > i { transform: scale(1.07); } &:active > i { transform: scale(0.95); } }
 .ph-dock { display: grid; grid-template-columns: repeat(4, 1fr); margin: auto -8px 0; padding: 13px 6px 10px; border-radius: 32px; background: rgba(255, 255, 255, 0.17); }
 
@@ -465,10 +479,6 @@ small { display: block; font-size: 13.5px; line-height: 1.35; color: $dim; font-
 .ph-row { display: flex; align-items: flex-start; gap: 10px; .ph-t { font-size: 18px; } }
 .ph-t { flex: 1; min-width: 0; font-weight: 600; line-height: 1.28; &.key { font-weight: 400; font-size: 14.5px; } }
 .ph-chip { flex: none; padding: 5px 11px; border-radius: 14px; font-size: 13.5px; font-weight: 600; background: rgba(255, 255, 255, 0.1); &.on { background: $orange; } }
-.ph-order { display: flex; align-items: center; gap: 12px; padding: 9px 0; img { width: 60px; height: 30px; object-fit: contain; }
-  &.done { opacity: 0.45; } & + & { border-top: 1px solid $rule; } }
-.ph-dots { display: flex; gap: 5px;
-  i { width: 11px; height: 11px; border-radius: 50%; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, 0.35); &.on { background: $green; border-color: $green; } } }
 .ph-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; padding: 13px; border-radius: 15px; text-align: center; font-weight: 600; background: rgba(255, 255, 255, 0.1);
   &:hover { background: rgba(255, 255, 255, 0.18); }
   &.main { background: $orange; margin-top: 0; &:hover { background: var(--bng-orange-b400); } } }

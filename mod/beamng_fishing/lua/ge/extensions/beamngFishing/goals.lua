@@ -81,6 +81,9 @@ local byId = {}
 for _, g in ipairs(M.LIST) do byId[g.id] = g end
 function M.goal(id) return byId[id] end
 
+-- What a goal pays this player: on the road (career.lua's purse: p.goalShare) a part of it. The whole list is $1360, and one begins there with $60.
+function M.pay(p, g) return math.max(1, math.floor(g.pay * (tonumber(p.goalShare) or 1) + 0.5)) end
+
 function M.normalize(p)
   local g = type(p.goals) == 'table' and p.goals or {}
   local done, n = {}, {}
@@ -108,7 +111,7 @@ function M.settle(p)
       local n, of = M.progress(p, g)
       if n >= of then
         p.goals.done[g.id], p.goals.n[g.id] = true, nil
-        out[#out + 1], sum = g, sum + g.pay
+        out[#out + 1], sum = g, sum + M.pay(p, g)
       end
     end
   end

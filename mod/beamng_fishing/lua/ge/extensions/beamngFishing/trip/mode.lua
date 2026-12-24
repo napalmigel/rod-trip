@@ -1,0 +1,373 @@
+-- Trip mode's middle (docs/trip/design.md): it loads the areas (workshop, fluids, robot, world, career: trip/<area>.lua), starts and ends a
+-- trip, keeps it in a file, and passes the frame, the HUD and the game's news on. An area that's missing or fails doesn't stop the
+-- others: its error is logged (five times at most). With no trip on, nothing here does anything.
+-- A trip: { v = 1, seed, level, played (s), began (os.time), how = { hard = 'fair', ... }, areas = { <area> = its own plain data } }.
+local M = {}
+
+M.AREAS = { 'workshop', 'fluids', 'robot', 'world', 'career' }
+M.HEARS = { 'onVehicleSpawned', 'onVehicleDestroyed', 'onVehicleResetted', 'onVehicleSwitched', 'onClientStartMission', 'onClientEndMission',
+  'onUiChangedState', 'onInputBindingsChanged',                    -- (a menu's page, the keys: doors.lua)
+  'onBeamNGEarthRebased', 'onBeamNGEarthTeleported',                -- (the world's origin moved: x, y, z kept from before are carried along)
+  'onInstabilityDetected',                                         -- (a car whose physics ran away: cars.lua)
+  'onVehicleTriggersExecuteLink',                                  -- (a door's own handle, a bonnet's: lids.lua)
+  'onJbeamLoadingPhase1', 'onJbeamLoadingPhase2' }                 -- (a car being built of its parts: cars.lua)
+M.DIR = '/settings/beamngFishing/road/'                  -- each map keeps its own road: <level>.json here ...
+M.OLD = '/settings/beamngFishing/trip.json'             -- ... and the one there was before that
+M.WAIT_S = 2.5              -- s a map must stand, you in it, before the road begins by itself
+M.DARK_S = 1.2              -- s till it's all dark (the HUD's .bf-night): then the world changes ...
+M.LIGHT_S = 0.8             -- ... and s it stays dark after that: what has just come has settled
+M.READY_S = 3               -- s it's waited for at most, what must be ready first
+M.SETTLE_S = 8              -- s more it stays dark, at most, for an area that isn't done (settling())
+M.AGAIN_S = 20              -- s till it's tried again when it couldn't
+M.SAVE_S = 60               -- s of play between saves ...
+M.SOON_S = 3                -- ... and after something was taken, bought, put down (touch)
+M.BEFORE_S = 600            -- s of play between the older ones kept
+M.dev = {}                  -- <area> -> its test functions
+
+local core                  -- core.lua's: P, save, st, send, player, hands, water, ...
+local ctx = nil
+local areas = {}            -- name -> module
+local trip = nil            -- the one going on
+local ears = {}             -- event -> { fn ... }
+local slowT, saveT = 0, 0
+local waited, tries = 0, 0    -- s this map stands; how often the road was tried on it
+local beforeAt = nil        -- the trip's clock when the older one was kept
+local dark = nil            -- it's dark, so that nobody sees the world change: { t (s to go), go, hold, ready }
+local failed = {}           -- area -> errors so far
+
+------------------------------------------------------------------------------------------
+-- the rules (pure)
+
+-- A trip as it was saved, put right: nil if it isn't one.
+function M.normalize(t)
+  if type(t) ~= 'table' or t.v ~= 1 or type(t.level) ~= 'string' then return nil end
+  t.seed = math.floor(tonumber(t.seed) or 1)
+  t.played = math.max(0, tonumber(t.played) or 0)
+  t.how = type(t.how) == 'table' and t.how or {}
+  t.areas = type(t.areas) == 'table' and t.areas or {}
+  t.director = type(t.director) == 'table' and t.director or {}
+  for _, a in ipairs(M.AREAS) do if type(t.areas[a]) ~= 'table' then t.areas[a] = {} end end
+  return t
+end
+
+-- A new one.
+function M.new(level, seed, how)
+  return M.normalize({ v = 1, level = level, seed = seed, how = how, began = os.time(), played = 0, areas = {} })
+end
+
+------------------------------------------------------------------------------------------
+-- the areas
+
+local function guard(name, fn, ...)
+  local ok, a, b = pcall(fn, ...)
+  if ok then return a, b end
+  failed[name] = (failed[name] or 0) + 1
+  if failed[name] <= 5 and log then log('E', 'beamngFishing', 'trip, ' .. name .. ': ' .. tostring(a)) end
+end
+
+local function each(what, ...)
+  for _, name in ipairs(M.AREAS) do
+    local m = areas[name]
+    if m and m[what] then guard(name, m[what], ...) end
+  end
+end
+
+function M.active() return trip ~= nil end
+function M.current() return trip end
+function M.area(name) return areas[name] end
+
+function M.on(event, fn)
+  ears[event] = ears[event] or {}
+  table.insert(ears[event], fn)
+end
+function M.emit(event, ...)
+  for _, fn in ipairs(ears[event] or {}) do guard('event ' .. event, fn, ...) end
+end
+
+-- Once, from core.lua.
+function M.setup(c)
+  core = c
+  ears = {}
+  local items, sfx, visuals = require('beamngFishing/items'), require('beamngFishing/sfx'), require('beamngFishing/visuals')
+  ctx = setmetatable({ items = items, sfx = sfx, visuals = visuals, motes = visuals.motes, active = M.active, area = M.area, on = M.on, emit = M.emit,
+    start = M.start, stop = M.stop, save = M.save, saved = M.saved, resume = M.resume, touch = M.touch, gone = function() return M.gone == true end,
+    state = function(name) return trip and trip.areas[name] or {} end,
+    trip = function() return trip end,
+    inDark = M.inDark, boot = M.boot, dark = function() return dark ~= nil and dark.go ~= nil end, black = function() return dark ~= nil end,
+    clock = function() return trip and trip.played or 0 end,
+    folder = function() return M.DIR .. tostring(trip and trip.level or level()):lower():gsub('[^%w_%-]', '_') .. '/' end,   -- (files of an area's own, this map's)
+    rand = function() return math.random() end,
+    banner = function(text, sound)
+      c.st().banner = text
+      if sound then sfx.play(sound) end
+      c.send()
+    end,
+    tell = function(id, lua)
+      local o = be:getObjectByID(id)
+      if o then o:queueLuaCommand(lua) end
+      return o ~= nil
+    end,
+    saveProfile = c.save }, { __index = c })
+  local cars = require('beamngFishing/trip/cars')
+  ctx.cars = cars
+  ctx.director = require('beamngFishing/trip/director')   -- (what happens next, in what words; its memory: ctx.mem())
+  ctx.mem = function() return trip and trip.director or {} end
+  if cars.setup then guard('cars', cars.setup, ctx) end
+  areas = {}
+  for _, name in ipairs(M.AREAS) do
+    local ok, m = pcall(require, 'beamngFishing/trip/' .. name)
+    if ok and type(m) == 'table' then
+      areas[name], M.dev[name] = m, m.dev
+    elseif not tostring(m):find('not found') and log then
+      log('E', 'beamngFishing', 'trip area ' .. name .. ': ' .. tostring(m))
+    end
+  end
+  each('setup', ctx)
+end
+
+------------------------------------------------------------------------------------------
+-- a trip
+
+local function level() return getCurrentLevelIdentifier and getCurrentLevelIdentifier() or nil end
+
+local function begin(t)
+  trip = t
+  slowT, saveT, beforeAt = 0, 0, t.played
+  M.emit('beginning', t)                               -- (its purse and gear in place of yours, before anybody looks at them)
+  for _, name in ipairs(M.AREAS) do
+    local m = areas[name]
+    if m and m.start then guard(name, m.start, t.areas[name], t.how) end
+  end
+  if core.setMap then core.setMap(M.MAP, true) end
+  M.emit('started', t)
+  core.send()
+end
+
+-- A new trip here (how: career.lua's choices). True, or false and why.
+function M.start(how)
+  if trip then return false, 'You are on the road already' end
+  local l = level()
+  if not l then return false, 'Not here' end
+  begin(M.new(l, os.time() % 2147483647, how or {}))
+  M.save()
+  return true
+end
+
+-- Where a map's road is kept (before: as it was some time ago, to go back to when something went badly wrong).
+function M.path(l, before) return M.DIR .. tostring(l or level()):lower():gsub('[^%w_%-]', '_') .. (before and '_before' or '') .. '.json' end
+
+-- This map's saved one (nil: none), without starting it. before: the older one.
+function M.saved(before)
+  if not jsonReadFile or not level() then return nil end
+  local ok, t = pcall(jsonReadFile, M.path(nil, before))
+  t = ok and M.normalize(t) or nil
+  if not t and not before then
+    ok, t = pcall(jsonReadFile, M.OLD)
+    t = ok and M.normalize(t) or nil
+    if t and t.level ~= level() then t = nil end
+  end
+  return t
+end
+
+-- Go on with the saved one (before: with the older one). True, or false and why.
+function M.resume(before)
+  if trip then return false, 'You are on the road already' end
+  local t = M.saved(before)
+  if not t then return false, 'No road to go on with' end
+  if t.level ~= level() then return false, 'It is on another map: ' .. t.level end
+  begin(t)
+  return true
+end
+
+-- Every area may put its things into its state first (save()).
+function M.save()
+  if not trip then return end
+  each('save', trip)
+  saveT = 0
+  if jsonWriteFile then
+    if trip.played - (beforeAt or 0) >= M.BEFORE_S then
+      beforeAt = trip.played
+      local older = deepcopy(trip)
+      M.emit('older', older)                           -- (whoever has files of his own beside it copies them: the cars' shapes)
+      pcall(jsonWriteFile, M.path(trip.level, true), older, false, nil, true)
+    end
+    -- (written beside it and put in its place: a crash in the middle leaves the one before whole)
+    local ok, err = pcall(jsonWriteFile, M.path(trip.level), trip, false, nil, true)
+    if not ok and log then log('E', 'beamngFishing', 'the trip was not saved: ' .. tostring(err)) end
+  end
+end
+
+-- Something changed that would be missed: saved within SOON_S.
+function M.touch() saveT = math.max(saveT, M.SAVE_S - M.SOON_S) end
+
+-- It ends: everything of it out of the world. keep: it can be gone on with (else its files are emptied). gone: the level went, and
+-- everything in it.
+function M.stop(keep, gone)
+  if not trip then return end
+  local was = trip.level
+  M.gone = gone == true
+  if keep then
+    beforeAt = trip.played                             -- (the older one stays as it is: it may be what's gone back to)
+    M.save()
+  end
+  M.emit('stopping', keep, gone)
+  each('stop')
+  trip = nil
+  if core.setMap then core.setMap(M.MAP, false) end
+  M.emit('stopped', keep, gone)                        -- (your own purse and gear again)
+  if not keep and jsonWriteFile then
+    for _, p in ipairs({ M.path(was, false), M.path(was, true), M.OLD }) do pcall(jsonWriteFile, p, {}, true) end
+  end
+  M.gone = false
+  core.send()
+end
+
+-- The level goes, or the mod: the trip is kept, its things are gone with the level.
+function M.levelGone()
+  M.stop(true, true)
+  dark = nil
+  waited, tries = 0, 0
+end
+
+-- The road is the game: with the switch on (core.lua's cfg.road) it begins by itself on every map, or goes on where it was left. dt: s, the
+-- player there. (career.lua says whether it can be here: free roam, no server; and what beginning takes.)
+function M.auto(dt, pl)
+  if trip or dark or not (core and core.road and core.road()) then waited = 0 return end
+  if not pl then waited = 0 return end
+  waited = waited + dt
+  if waited < (tries == 0 and M.WAIT_S or M.AGAIN_S) then return end
+  waited, tries = 0, tries + 1
+  local c = areas.career
+  if not (c and c.ui and c.can) then return end
+  local ok = guard('auto', c.can)
+  if not ok then return end
+  guard('auto', c.ui, M.saved() and 'resume' or 'start', core.roadHard())
+end
+
+-- The switch turned: on, the road is there at once; off, all of it is kept and your own things are back.
+function M.switched(on)
+  waited, tries = on and M.WAIT_S or 0, 0
+  if on or not trip then return end
+  local c = areas.career
+  if not (c and c.ui and guard('switched', c.ui, 'pause')) then M.stop(true) end      -- (its cars are read first: a second, in the dark)
+end
+
+-- It gets dark, then go() is done (once ready() is true, or it took too long), and it's light again as soon as hold() isn't true. False: it's dark already.
+function M.inDark(go, hold, ready)
+  if dark and dark.go then return false, 'A moment' end
+  dark = { t = dark and 0 or M.DARK_S, go = go, hold = hold, ready = ready }
+  if core.ensureHud then core.ensureHud() end
+  core.send()
+  return true
+end
+
+-- A line of the self-test while it's dark (you're a machine that looks about before it opens its eyes): what, and what of it. ctx.boot.
+function M.boot(what, says)
+  if not dark then return end
+  dark.lines = dark.lines or {}
+  dark.lines[#dark.lines + 1] = { what = tostring(what), says = tostring(says) }
+  core.send()
+end
+
+-- Has an area something to do yet that's better not seen (world.lua: the map looked over, the first wrecks made)? Its settling() says so; SETTLE_S at most.
+local function settling()
+  if not trip then return false end
+  for _, name in ipairs(M.AREAS) do
+    local m = areas[name]
+    if m and m.settling and guard(name, m.settling) then return true end
+  end
+  return false
+end
+
+local function darkness(dt)
+  dark.t = dark.t - dt
+  if dark.t > 0 then return end
+  local d = dark
+  if d.go then
+    if d.ready and d.t > -M.READY_S and not d.ready() then return end
+    dark = { t = M.LIGHT_S, hold = d.hold, lines = d.lines }
+    guard('in the dark', d.go)
+  elseif not (d.hold and d.hold()) and not (d.t > -M.SETTLE_S and settling()) then
+    dark = nil
+    core.send()
+  end
+end
+
+-- Easier or harder on the way (how: career.lua's choice(name)): the areas have this very table.
+function M.setHow(how)
+  if not trip then return end
+  for k in pairs(trip.how) do trip.how[k] = nil end
+  for k, v in pairs(how) do trip.how[k] = v end
+  M.emit('how', trip.how)
+  M.touch()
+end
+
+------------------------------------------------------------------------------------------
+-- the frame, the HUD, the news
+
+function M.update(dtReal, dt, pl)
+  if dark then darkness(dtReal) end
+  if not trip then M.auto(dtReal, pl) return end
+  trip.played = trip.played + dt
+  each('update', dt, pl, dtReal)
+  if dt <= 0 then return end
+  slowT, saveT = slowT + dt, saveT + dt
+  if slowT >= 1 then
+    each('slow', slowT, pl)
+    slowT = 0
+  end
+  if saveT >= M.SAVE_S then
+    saveT = 0
+    M.save()
+  end
+end
+
+-- Into the HUD's state: s.gauges = { { id, label, value (0..1), text, tone ('good', 'low', 'bad') } ... }, s.panel = { title, rows = { { name,
+-- detail, value, tone, sel } ... } }: whatever the areas put there.
+function M.hud(s)
+  if dark then s.asleep, s.night = true, dark.lines end
+  if not trip then return end
+  s.trip, s.gauges = true, {}
+  each('hud', s)
+  if #s.gauges == 0 then s.gauges = nil end            -- (an empty table would reach the HUD as an object)
+end
+
+function M.says(name, id, data)
+  local m = trip and areas[name] or areas[name]
+  if m and m.says then guard(name, m.says, id, data) end
+end
+
+-- The game's own news (HEARS), to whoever has a function of that name.
+function M.heard(name, ...)
+  if trip then each(name, ...) end
+end
+
+-- A key of trip mode's own (the action map MAP, on while a trip is: core/input/actions/beamngFishing.json): an area's key(what).
+M.MAP = 'BeamNGFishingTrip'
+-- on: pressed (false: let go of).
+function M.key(name, what, on)
+  local m = trip and areas[name]
+  if m and m.key and (on == false or not core.menuOpen()) then guard(name, m.key, what, on ~= false) end   -- (let go of, always told)
+end
+
+-- A key of an area's that's held counts as let go of (core.lua's unpress): its cut().
+function M.cut() if trip then each('cut') end end
+
+-- You see nothing now: it's dark while the world changes, or you're shut down.
+function M.blind()
+  local r = trip and areas.robot
+  return dark ~= nil or (r ~= nil and r.busy ~= nil and r.busy() == true)
+end
+
+-- What the phone's Road app shows: { active, saved, <area> = its view() }.
+function M.view()
+  local t = not trip and M.saved() or nil
+  local out = { active = trip ~= nil, saved = t and { level = t.level, played = t.played } or nil, played = trip and trip.played or nil }
+  for _, name in ipairs(M.AREAS) do
+    local m = areas[name]
+    if m and m.view then out[name] = guard(name, m.view) end
+  end
+  return out
+end
+
+return M

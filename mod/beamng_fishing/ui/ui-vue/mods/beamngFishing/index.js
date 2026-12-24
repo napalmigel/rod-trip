@@ -1,9 +1,10 @@
-// Rod Trip: the inventory and the phone, each a screen of its own (a route, ui/ui-vue/mods/README.md
+// Rod Trip: the inventory, the phone and the first start's window, each a screen of its own (a route, ui/ui-vue/mods/README.md
 // "Standalone routes"), opened by its key through beamngFishing_core.toggleMenu and togglePhone
 // (lua/ge/extensions/beamngFishing/core.lua MENU_ROUTE, PHONE_ROUTE).
 import { useBridge } from "@/bridge"
 import TackleBox from "./TackleBox.vue"
 import Phone from "./Phone.vue"
+import Start from "./Start.vue"
 
 const SOURCE = "beamngFishing.routes"
 const routes = [
@@ -29,6 +30,19 @@ const routes = [
       infoBar: { visible: false },
       luaRoute: {
         title: "Phone",
+        backTarget: "play",
+      },
+    },
+  },
+  {
+    path: "/beamng-fishing-start",
+    name: "beamngFishingStart",         // (first.lua ROUTE)
+    component: Start,
+    meta: {
+      topBar: { visible: false },
+      infoBar: { visible: false },
+      luaRoute: {
+        title: "How do you want to play?",
         backTarget: "play",
       },
     },

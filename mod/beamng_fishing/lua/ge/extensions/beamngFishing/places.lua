@@ -8,6 +8,7 @@
 local M = {}
 local gear = require('beamngFishing/gear')
 local props = require('beamngFishing/props')
+local tripgear = require('beamngFishing/tripgear')
 
 M.CELL = 0.05               -- m: the grid a floor is packed on
 M.BOX = { S = { 0.24, 0.30, 0.12 }, M = { 0.59, 0.25, 0.25 }, L = { 0.59, 0.50, 0.50 }, XL = { 1.18, 1.00, 1.00 } }
@@ -30,13 +31,24 @@ M.BED_UP = 0.24             -- (radians) ... so steep
 M.LONG_UP, M.LONG_BACK, M.LONG_STEP = 0.36, 0.50, 0.07 -- ... this much over the back seat, its butt this far behind it,
                             -- the next one beside it
 M.LONG_MAX = 5              -- as many
-M.ON_SIDE = { rod_starter = true, rod_carbon = true, rod_cat = true } -- (folded rods, their reels flat)
+M.ON_SIDE = { rod_starter = true, rod_carbon = true, rod_cat = true, unbolter = true, stitcher = true, debender = true } -- (folded rods, their reels flat; the guns: standing they'd stick out through a low boot's lid)
 M.FOLD = { keepnet = 0.2, chair = 0.2 } -- of its length: how short a thing folds up
 M.LAID = { rest = true, chair = true }  -- (on their backs: a bank stick; a folding chair, folded)
-M.PACKING = 2               -- (another number when things take other places than before: cars packed by an older version are packed anew)
+M.TIPS = 1.45               -- a thing this many times as high as it is wide falls over in a car that moves: it lies on its flattest side from the start ...
+M.UPRIGHT = { freezer = true, livewell = true, cooler = true, reactor = true, childseat = true }   -- ... but not these: they'd spill, or stand on a broad foot
+M.PART_TIPS = 1.2           -- (a part off a car: laid flat a little sooner)
+M.SQUISH = { 0.88, 0.75, 0.6 }   -- no place for it, though there are cells: so much smaller it's looked for once more: squeezed in between the others, a little into them
+M.PACKING = 4               -- (another number when things take other places than before: cars packed by an older version are packed anew)
 
 ------------------------------------------------------------------------------------------
 -- the things' models
+
+-- How a thing lies that would stand like this box (b) but fall over: 'side' (its left side down), 'lay' (its back), or 'up': it stands well.
+function M.lies(b, tips)
+  local x, y, z = b[4] - b[1], b[5] - b[2], b[6] - b[3]
+  if z <= (tips or M.TIPS) * math.min(x, y) then return 'up' end
+  return x <= y and 'side' or 'lay'
+end
 
 -- What a thing (stow.lua's) looks like packed: { shape, scale, fold (its length's), box = its model's (props.lua),
 -- pose = 'up' (as it stands), 'side' (on its side: a fish, a tyre, a folded rod) or 'lay' (a bank stick), also = a second
@@ -47,7 +59,7 @@ function M.look(t)
     local c = t.c or {}
     if c.junk then
       local id = 'junk_' .. tostring(c.id)
-      return props[id] and { shape = 'stow_' .. id, scale = 1, box = props[id], pose = c.id == 'tyre' and 'side' or 'up' }
+      return props[id] and { shape = 'stow_' .. id, scale = 1, box = props[id], pose = M.lies(props[id]) }
     end
     local id = 'fish_' .. tostring(c.id) .. (c.gold and '_gold' or '')
     return props[id] and { shape = id, scale = tonumber(c.len) or 0.4, box = props[id], pose = 'side' }
@@ -57,6 +69,11 @@ function M.look(t)
     id = (r.kind == 'rod' or r.kind == 'reel') and (r.kind .. '_' .. tostring(r.id)) or r.kind == 'bait' and ('pack_' .. tostring(r.id))
       or r.kind == 'camp' and r.id or r.kind
   end
+  if r.half and r.id == 'part' then                    -- (a part off a car: as big as it is, on its flattest side)
+    local h = r.half
+    return { shape = require('beamngFishing/trip/parts').packOf(r), scale = 1, stretch = { 2 * h[1], 2 * h[2], 2 * h[3] }, box = { -h[1], -h[2], -h[3], h[1], h[2], h[3] },
+      pose = M.lies({ -h[1], -h[2], -h[3], h[1], h[2], h[3] }, M.PART_TIPS) }
+  end
   if not props[id] then return nil end
   local reel = r.kind == 'rod' and t.kind == 'gear' and gear.rod(r.id) and 'reel_' .. (r.reel or gear.rod(r.id).comes)
   if reel and props[reel] then                          -- (as big as the two of them)
@@ -64,8 +81,9 @@ function M.look(t)
     for k = 1, 3 do box[k], box[k + 3] = math.min(a[k], b[k]), math.max(a[k + 3], b[k + 3]) end
     return { shape = 'stow_' .. id, also = 'stow_' .. reel, scale = 1, box = box, pose = M.ON_SIDE[id] and 'side' or 'up' }
   end
-  return { shape = id == 'cooler' and '/vehicles/bfish_item/cooler.dae' or ('stow_' .. id), scale = 1, fold = M.FOLD[id],
-    box = props[id], pose = M.LAID[id] and 'lay' or M.ON_SIDE[id] and 'side' or 'up' }
+  local g = r.kind == 'camp' and tripgear.byId[id] or {}
+  return { shape = id == 'cooler' and '/vehicles/bfish_item/cooler.dae' or ('stow_' .. id), scale = 1, fold = M.FOLD[id], also = g.also and g.also(r) or nil,
+    box = props[id], pose = M.LAID[id] and 'lay' or M.ON_SIDE[id] and 'side' or g.pose or M.UPRIGHT[id] and 'up' or M.lies(props[id]) }
 end
 
 -- its size as it lies: across, along, high.
@@ -336,6 +354,12 @@ function M.arrange(car, zones, zonesOf)
         for _, o in ipairs(car.things) do o.at = all[o] or false end
         return true
       end
+      if look and not at then
+        local w, l, h = M.size(look)
+        for _, k in ipairs(M.SQUISH) do
+          at = at or M.find(zonesOf and zonesOf(t) or zones, taken, w * k, l * k, h * k)
+        end
+      end
       t.at, changed = at or false, true                 -- (false: nowhere it can be seen: it is in the car all the same)
       if at then taken[#taken + 1] = at end
     end
@@ -375,7 +399,7 @@ function M.pose(look, at)
   return pos, ey, ez
 end
 
--- Which of the places a ray from o along d ({ x, y, z }, the car's frame) meets first within reach (m), or nil.
+-- Which of the places a ray from o along d ({ x, y, z }, the car's frame) meets first within reach (m), and how far off; or nil.
 function M.hit(places, o, d, reach)
   local best, bestT
   for i, at in pairs(places) do
@@ -395,7 +419,7 @@ function M.hit(places, o, d, reach)
       if t0 <= t1 and (not bestT or t0 < bestT) then best, bestT = i, t0 end
     end
   end
-  return best
+  return best, bestT
 end
 
 ------------------------------------------------------------------------------------------
@@ -440,7 +464,10 @@ local function carBoxes(d)
   local function walk(node, x, y, z)
     local part = node.chosenPartName and node.chosenPartName ~= '' and io.getPart(d.ioCtx, node.chosenPartName) or nil
     local moved = {}
-    for _, s in ipairs(part and part.slots2 or {}) do moved[s.name] = vec(s.nodeOffset or s.nodeMove) end
+    for _, s in ipairs(part and part.slots2 or {}) do                   -- (an older slot has a type and no name)
+      local n = s.name or s.type
+      if n then moved[n] = vec(s.nodeOffset or s.nodeMove) end
+    end
     for id, c in pairs(node.children or {}) do
       local m = moved[c.id or id] or {}
       local cx, cy, cz = x + (tonumber(m.x) or 0), y + (tonumber(m.y) or 0), z + (tonumber(m.z) or 0)
@@ -467,7 +494,7 @@ function M.zones(o)
   local d = vehicleData(o)
   if not (d and d.vdata) then return {} end
   local c = cache[o:getId()]
-  if c and c.data == d then return c.zones end
+  if c and c.data[1] == d then return c.zones end
   local ok, boxes = pcall(carBoxes, d)
   if not ok and log then log('W', 'beamngFishing', 'the car\'s load places: ' .. tostring(boxes)) end
   local zones = M.boxZones(ok and boxes or {})
@@ -489,7 +516,9 @@ function M.zones(o)
   local ref = d.vdata.refNodes and d.vdata.refNodes[0]
   local node = ref and d.vdata.nodes and d.vdata.nodes[ref.ref]
   local p = node and (node.pos or node)
-  cache[o:getId()] = { data = d, zones = zones, ref = p and vec3(p.x or 0, p.y or 0, p.z or 0) or vec3(0, 0, 0) }
+  -- (the car's data held weakly, and cars that are gone dropped: it's megabytes a car, and kept here they stayed for good)
+  for id in pairs(cache) do if not be:getObjectByID(id) then cache[id] = nil end end
+  cache[o:getId()] = { data = setmetatable({ d }, { __mode = 'v' }), zones = zones, ref = p and vec3(p.x or 0, p.y or 0, p.z or 0) or vec3(0, 0, 0) }
   return zones
 end
 

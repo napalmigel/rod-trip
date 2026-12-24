@@ -82,7 +82,11 @@ function T.itsView()
   h.eq(#v.goals, #goals.LIST, 'every goal')
   local ok, why = phone.gps('a')
   h.eq(ok, false)
-  assert(why:find('BeamNG.Earth'), 'and why')
+  assert(#why > 5, 'and why')
+  core_groundMarkers = { setPath = function(at) h.eq(at.x, 200) end }
+  ok, why = phone.gps('a')
+  h.eq(ok, true, 'the game\'s own signs on a stock map') h.eq(why, 'Near')
+  core_groundMarkers = nil
 end
 
 function T.awayFromWater()

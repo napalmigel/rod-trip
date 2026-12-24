@@ -225,10 +225,10 @@ function T.nobodyThere()
   begin()
   hold(ann, spawn(ann, 'fish', catch('perch', 0.62), vec3(0, 1, 1.2)))
   look(ann, vec3(0, 5, 1))
-  h.eq(key(ann, 'E'), 'Into your backpack')
+  h.eq(key(ann, 'E'), nil) h.eq(key(ann, 'Z'), 'Put it away')
   put(bo, 5) run(1.5)
   lookAt(ann, bo)
-  h.eq(key(ann, 'E'), 'Into your backpack', 'too far to reach it out')
+  h.eq(key(ann, 'E'), nil, 'too far to reach it out')
   fine()
 end
 
@@ -265,7 +265,7 @@ function T.aRodIntoTheBag()
   rec.reel = 'brass'
   hold(ann, id) lookAt(ann, bo) press(ann, 'take') run(0.5)
   look(bo, vec3(2, 9, 1.4))
-  press(bo, 'take') run(0.2)
+  press(bo, 'putAway') run(0.2)
   h.eq(prof(bo).rods.cat, true) h.eq(prof(bo).mounted.cat, 'brass') h.eq(#things(bo), 0) h.eq(#prof(bo).dropped, 0)
   -- a second one: he has it already
   hold(ann, (gearItem(ann, 'rod', 'cat'))) lookAt(ann, bo) press(ann, 'take') run(0.5)
@@ -286,7 +286,7 @@ function T.baitWoodAndTheRest()
   h.eq(prof(bo).baits.worm, 17) h.eq(prof(bo).reels.ox, 1) h.eq(prof(bo).camp.chair, 1) h.eq(prof(bo).camp.wood, 1) h.eq(prof(bo).ice, 1)
   -- not a cooler
   hold(ann, spawn(ann, 'cooler', {}, vec3(0, 1, 1))) lookAt(ann, bo)
-  h.eq(key(ann, 'E'), 'Into your backpack')
+  h.eq(key(ann, 'E'), nil)
   fine()
 end
 
@@ -521,7 +521,7 @@ function T.herCooler()
     hold(bo, spawn(bo, 'fish', catch(id, kg), vec3(2, 1, 1.2)))
     look(bo, vec3(1, 1, 0.15))
     h.eq(key(bo, 'LMB'), "Let go: into Ann's cool box")
-    press(bo, 'grabUp') run(0.5)
+    press(bo, 'grabDown') press(bo, 'grabUp') run(0.5)
   end
   throwIn('perch', 0.5)
   h.eq(#prof(ann).cooler, 1) h.eq(prof(ann).cooler[1].by, 'Bo') h.eq(#things(bo), 0) h.eq(ann.core.state().banner, 'Bo: European perch in your cool box')
@@ -550,7 +550,7 @@ function T.aFireForTwo()
   -- his fish on her fire: turned and eaten by him
   hold(bo, spawn(bo, 'fish', catch('perch', 0.5), vec3(2, 1, 1.2))) look(bo, at)
   h.eq(key(bo, 'LMB'), "Let go: onto Ann's fire bowl")
-  press(bo, 'grabUp') run(0.5)
+  press(bo, 'grabDown') press(bo, 'grabUp') run(0.5)
   h.eq(rec.grill.c.id, 'perch') h.eq(#things(bo), 0)
   local all = require('beamngFishing/hearth').cookTime(0.5)
   run(all * 0.5)

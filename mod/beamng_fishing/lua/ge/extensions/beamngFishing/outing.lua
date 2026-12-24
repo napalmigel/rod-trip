@@ -6,6 +6,7 @@ local gear = require('beamngFishing/gear')
 local items = require('beamngFishing/items')
 local boat = require('beamngFishing/boat')
 local trunk = require('beamngFishing/trunk')
+local sight = require('beamngFishing/sight')
 local places = require('beamngFishing/places')
 local grids = require('beamngFishing/grids')
 local visuals = require('beamngFishing/visuals')
@@ -102,7 +103,7 @@ function M.goalsView()
   local out = { done = done, all = all, next = {} }
   for i, g in ipairs(list) do
     local n, of = goals.progress(p, g)
-    out.next[i] = { title = g.title, text = g.text, pay = g.pay, n = math.floor(n * 10 + 0.5) / 10, of = of }
+    out.next[i] = { title = g.title, text = g.text, pay = goals.pay(cx.P(), g), n = math.floor(n * 10 + 0.5) / 10, of = of }
   end
   return out
 end
@@ -129,13 +130,21 @@ end
 local function picked(car)
   local n = #stow.things(cx.P(), car.key)
   local i = math.max(1, math.min(n, pickAt[car.key] or n))
-  return i, n
+  local open = n > 0 and M.open(car) or nil
+  if open then                                           -- (a trip's: only what lies where you can reach in)
+    local can = {}
+    for k, t in ipairs(stow.things(cx.P(), car.key)) do if (t.slot and open[t.slot.c]) or (not t.slot and next(open)) then can[#can + 1] = k end end
+    local at = #can
+    for k, idx in ipairs(can) do if idx == i then at = k end end
+    return can[at] or 0, #can, at, can
+  end
+  return i, n, i
 end
 
 -- The vehicle a car's things (key) are in, or nil: not in the world.
 local function vehicleOf(key, pos)
   local o = carIds[key] and be:getObjectByID(carIds[key])
-  if o and o.getJBeamFilename and o:getJBeamFilename() == key then return o end
+  if o and o.getJBeamFilename and trunk.keyOf(o) == key then return o end
   o = trunk.find(key, pos)
   carIds[key] = o and o:getId() or nil
   return o
@@ -156,6 +165,23 @@ end
 function M.compartments(o)
   return grids.compartments(places.zones(o), trunk.car(o).room)
 end
+
+-- Which of a car's compartments you can reach into now ({ boot = true, ... }; nil: all: sight.lua, in a trip).
+function M.open(car)
+  if not sight.on() then return nil end
+  local o = be:getObjectByID(car.id)
+  return o and sight.open(car, M.compartments(o), stow.things(cx.P(), car.key)) or nil
+end
+-- (those of them you can, of a list)
+local function reachable(car, comps)
+  local open = M.open(car)
+  if not open then return comps end
+  local out = {}
+  for _, c in ipairs(comps) do if open[c.id] then out[#out + 1] = c end end
+  return out
+end
+M.SHUT = 'It is shut: open a door or a lid first'
+M.WORKS = { unbolter = true, stitcher = true, jack = true, part = true }      -- what's held at a car to work on it, not to pack it
 
 -- Is one of your cars where you look, within reach?
 function M.carAhead(camPos, camFwd) return trunk.lookAt(camPos, camFwd) ~= nil end
@@ -180,6 +206,7 @@ function M.shift(car, i, want)
   local t = own and own.things[tonumber(i) or 0]
   if not (o and t) then return false, 'It is not there any more' end
   local slot, why = grids.find(own, M.compartments(o), t, want)
+  if not slot and want and t.slot and t.slot.c ~= want.c then slot = grids.squeeze(own, M.compartments(o), t, want) end
   if not slot then return false, stow.name(cx.P(), t) .. ': ' .. why end
   if not (t.slot and t.slot.c == slot.c) then t.at = nil end
   t.slot = slot
@@ -195,8 +222,11 @@ function M.store(car, thing, want)
   if thing.rec then thing.rec.lit = nil end            -- (a lantern in a boot is out)
   local o = be:getObjectByID(car.id)
   if not o then return false, 'It is not there any more' end
-  local slot, why = grids.find((p.cars or {})[car.key], M.compartments(o), thing, want)
+  local comps = reachable(car, M.compartments(o))
+  if #comps == 0 then return false, M.SHUT end
+  local slot, why = grids.find((p.cars or {})[car.key], comps, thing, want)
   local joins = stow.joins(p, car.key, thing) and not (want and thing.kind == 'fish')
+  slot = slot or not joins and grids.squeeze((p.cars or {})[car.key], comps, thing, want) or nil
   if not (slot or joins) then return false, name .. ': ' .. why end
   local _, box = stow.put(p, car.key, car.name, thing, math.huge, want ~= nil)
   thing.slot = not joins and slot or nil
@@ -314,7 +344,8 @@ function M.draw(keep)
           local pos, y, z = places.pose(look, t.at)
           local k = 'packed_' .. key .. '_' .. i
           local at = { pos = places.toWorld(f, pos), fwd = places.dir(f, y), up = places.dir(f, z) }
-          visuals.place(k, look.shape, at, vec3(look.scale, look.scale * (look.fold or 1), look.scale))
+          visuals.place(k, look.shape, at, look.stretch and vec3(look.stretch[1], look.stretch[2], look.stretch[3])
+            or vec3(look.scale, look.scale * (look.fold or 1), look.scale))
           keep[k] = true
           if look.also then
             visuals.place(k .. '_on', look.also, at, 1)
@@ -357,6 +388,33 @@ local function seen(car, camPos, camFwd)
   return places.hit(list, places.toCar(f, camPos), places.dirToCar(f, camFwd), M.PICK_M)
 end
 
+-- Do your eyes, hands empty, rest in an open boot (or on a seat) where something of yours lies, no panel between? Then the car's own cards (its end to be
+-- pushed, a flap, a hook) wait: E takes out what you see. (At a player's own car 'hold: push it' stood there in place of it, 24 December 2026.)
+function M.sees(camPos, camFwd)
+  if items.carried() then return false end
+  local car = trunk.lookAt(camPos, camFwd)
+  local things = car and stow.things(cx.P(), car.key) or {}
+  local o = things[1] and be:getObjectByID(car.id)
+  if not o then return false end
+  local open, list = M.open(car), {}
+  if open and not next(open) then return false end
+  for _, t in ipairs(things) do
+    if t.at and (not open or t.slot and open[t.slot.c]) then list[#list + 1] = t.at end
+  end
+  for _, c in ipairs(list[1] and M.compartments(o) or {}) do
+    if not open or open[c.id] then
+      for _, z in ipairs(c.zones) do
+        for _, r in ipairs(z.rects) do
+          list[#list + 1] = { x = (r[1] + r[2]) / 2, y = (r[3] + r[4]) / 2, z = z.floor, w = r[2] - r[1], l = r[4] - r[3], h = z.top - z.floor }
+        end
+      end
+    end
+  end
+  local f = places.frame(o)
+  local i, far = places.hit(list, places.toCar(f, camPos), places.dirToCar(f, camFwd), M.PICK_M)
+  return i ~= nil and not sight.blocked(camPos, camPos + camFwd * (far + 0.05))
+end
+
 -- E while a car is looked at: true if it was the car's.
 function M.carUse()
   local car = cx.st().lookCar
@@ -371,9 +429,10 @@ function M.carPick(v)
   local car = cx.st().lookCar
   v = tonumber(v) or 0
   if not car or v == 0 or items.carried() then return end
-  local i, n = picked(car)
+  local _, n, at, can = picked(car)
   if n < 2 then return end
-  pickAt[car.key] = (i - 1 + (v < 0 and 1 or -1)) % n + 1
+  local to = (at - 1 + (v < 0 and 1 or -1)) % n + 1
+  pickAt[car.key] = can and can[to] or to
   sfx.play('tick', 0.4)
   cx.send()
 end
@@ -395,7 +454,7 @@ function M.carsAt(distTo)
   for _, car in ipairs(stow.list(cx.P())) do
     for i = 0, be:getObjectCount() - 1 do
       local o = be:getObject(i)
-      if o and o.getJBeamFilename and o:getJBeamFilename() == car.key and trunk.usable(o)
+      if o and o.getJBeamFilename and trunk.keyOf(o) == car.key and trunk.usable(o)
         and distTo(vec3(o:getPosition())) <= trunk.SELL_M then
         out[#out + 1] = car
         break
@@ -677,6 +736,10 @@ function M.look(pl, camPos, camFwd, free, laden)
   local changed = (car and car.id) ~= (st.lookCar and st.lookCar.id) or (onBoat or false) ~= (st.lookBoat or false)
   -- (the thing the eyes come to rest on is the one E takes; the wheel still goes through them all)
   local at = car and not items.carried() and seen(car, camPos, camFwd) or nil
+  if at and car then                                     -- (behind a panel: not that one)
+    local open, t = M.open(car), stow.things(cx.P(), car.key)[at]
+    if open and t and not (t.slot and open[t.slot.c] or not t.slot and next(open)) then at = nil end
+  end
   if at ~= M.seenAt then
     M.seenAt = at
     if at then pickAt[car.key], changed = at, true end
@@ -749,8 +812,21 @@ function M.hud(s, pl)
   local car = st.lookCar
   if car then
     local id = items.carried()
-    local i, n = picked(car)
-    if id then
+    local i, n, at = picked(car)
+    local open = M.open(car)
+    if open and not next(open) then
+      -- (shut: what could be done, and nothing taken through a panel)
+      if id then
+        s.itemKeys = s.itemKeys or {}
+        for k = #s.itemKeys, 1, -1 do if s.itemKeys[k].key == 'E' then table.remove(s.itemKeys, k) end end
+        -- (not with a tool for the car's outside in hand: it has something to say of its own)
+        local it = items.get(id)
+        if not (it and M.WORKS[it.kind]) then table.insert(s.itemKeys, 2, { key = '', text = 'The ' .. car.name .. ' is shut: open a door or a lid' }) end
+      else
+        local all = #stow.things(p, car.key)
+        s.look, s.target, s.itemKeys = car.name, { name = car.name, detail = all > 0 and string.format('%d thing%s in it · shut', all, all == 1 and '' or 's') or 'Shut' }, nil
+      end
+    elseif id then
       -- (what's in your hands: its card stays, with the car's key)
       s.itemKeys = s.itemKeys or {}
       table.insert(s.itemKeys, 2, { key = 'E', text = 'Into the ' .. car.name })
@@ -761,7 +837,7 @@ function M.hud(s, pl)
       s.look = car.name
       s.target = { name = car.name, detail = string.format('%d thing%s · %d %% full', n, n == 1 and '' or 's', M.fullness(car)) }
       s.itemKeys = { { key = 'E', act = 'beamngFishing_carUse', text = 'Take out: ' .. stow.name(p, t) .. (d and (' (' .. d .. ')') or '') } }
-      if n > 1 then s.itemKeys[2] = { key = 'MW', act = 'beamngFishing_carPick', text = string.format('choose (%d of %d)', i, n), extra = true } end
+      if n > 1 then s.itemKeys[2] = { key = 'MW', act = 'beamngFishing_carPick', text = string.format('choose (%d of %d)', at, n), extra = true } end
     end
   elseif st.lookBoat then
     local _, n = aboard()

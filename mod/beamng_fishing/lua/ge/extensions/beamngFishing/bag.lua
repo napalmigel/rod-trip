@@ -3,10 +3,11 @@
 -- gear, ice, and pockets.lua's fish and containers), the containers and cars within reach, what lies on the ground
 -- round you, and at a market the trader. Everything goes from one to another by one function, move(from, id, to), and
 -- what can't go stays where it was. A place is a string: 'bag', 'box:<a container's kind>', 'car:<its key>' (or cells of
--- them, grids.lua's: 'car:<its key>#<compartment>.<column>.<row>', 'box:cooler#tray.<column>.<row>'), 'ground', 'shop', or
--- 'reel': onto the rod you use. core.lua gives what it knows in setup's cx and calls gather, view, move and hold.
+-- them, grids.lua's: 'car:<its key>#<compartment>.<column>.<row>', 'box:cooler#tray.<column>.<row>'), 'ground', 'held' (your
+-- hands), 'shop', or 'reel': onto the rod you use. core.lua gives what it knows in setup's cx and calls gather, view, move and hold.
 local M = {}
 local gear = require('beamngFishing/gear')
+local labels = require('beamngFishing/trip/labels')
 local camp = require('beamngFishing/camp')
 local containers = require('beamngFishing/containers')
 local profile = require('beamngFishing/profile')
@@ -18,14 +19,18 @@ local freshness = require('beamngFishing/freshness')
 local items = require('beamngFishing/items')
 local outing = require('beamngFishing/outing')
 local trunk = require('beamngFishing/trunk')
+local sight = require('beamngFishing/sight')
 local locate = require('beamngFishing/locate')
+local trade = require('beamngFishing/trade')
 
 M.REACH_M = 4               -- m: a container or a thing this near is one you can reach into
 M.CAR_M = 2.2               -- m from a car's side: near enough to load it
 M.CARS = 3                  -- cars shown at most
 
-local cx                    -- core.lua's: { P, save, st, player, weightText, loadText, lineOut, stowRod, weighBox, air,
-                            --   sellables, sellOne, shop (how you can trade here), marketName, distText }
+local stateOf               -- (below)
+local cx                    -- core.lua's: { pocket, homeAt, letGo, P, save, st, player, weightText, loadText, lineOut, stowRod, weighBox, air,
+                            --   sellables, sellOne, shop (how you can trade here), marketName, distText, prices, sold, pump,
+                            --   marketBrief, searching, where }
 function M.setup(c) cx = c end
 
 local function kgOf(p, t)
@@ -93,7 +98,7 @@ local function cars()
     return out
   end
   for _, car in ipairs(trunk.near(pos, M.CAR_M)) do
-    if #out < M.CARS and not seen[car.key] then out[#out + 1], seen[car.key] = car, true end
+    if #out < M.CARS and not seen[car.key] and sight.any(outing.open(car)) then out[#out + 1], seen[car.key] = car, true end
   end
   for _, c in ipairs(cx.parked()) do
     local o = not seen[c.key] and trunk.find(c.key, pos)
@@ -133,6 +138,32 @@ local function onGround()
   return out
 end
 
+-- The catch within reach, as core.lua's sellables has it: in the containers you can reach into, loose in the cars, round you, in the backpack.
+function M.catches()
+  M.gather()
+  local p, near, out = cx.P(), cars(), {}
+  for _, kind in ipairs(containers.KINDS) do
+    local l = profile.contents(p, kind)
+    if #l > 0 and (not items.canSpawn() or reach(kind, near)) then
+      for i, c in ipairs(l) do out[#out + 1] = { src = kind, index = i, c = c } end
+    end
+  end
+  for _, car in ipairs(near) do
+    local open = outing.open(car)
+    for i, t in ipairs(stow.things(p, car.key)) do
+      if t.kind == 'fish' and (not open or not t.slot or open[t.slot.c]) then
+        out[#out + 1] = { src = 'car', id = 'car:' .. car.key .. ':' .. i, key = car.key, index = i, c = t.c, carName = car.name }
+      end
+    end
+  end
+  for _, g in ipairs(onGround()) do
+    local it = items.get(g.id)
+    if it.kind == 'fish' then out[#out + 1] = { src = 'item', id = g.id, c = it.data } end
+  end
+  for _, e in ipairs(pockets.fish(p)) do out[#out + 1] = { src = 'pack', id = 'pack:' .. e.id, index = e.id, c = e.t.c } end
+  return out
+end
+
 ------------------------------------------------------------------------------------------
 -- from here to there
 
@@ -169,7 +200,7 @@ local function takeFrom(from, id, n)
     if kind == 'rod' and inUse and st.phase ~= 'off' then cx.stowRod() end
     return { kind = 'gear', rec = rec }, function() profile.take(p, rec.key) end
   end
-  if from == 'ground' then
+  if from == 'ground' or from == 'held' then
     local it = items.get(tonumber(id))
     if not it or it.hanging then return nil, 'It is not there any more' end
     if not here() then return nil, 'Out of reach' end    -- (from a car's seat)
@@ -205,6 +236,10 @@ local function takeFrom(from, id, n)
     for _, c in ipairs(cars()) do ok = ok or c.key == key end
     if not ok then return nil, 'Out of reach' end
     local whole = car.things[tonumber(id) or 0]
+    for _, c in ipairs(cars()) do
+      local open = c.key == key and outing.open(c)
+      if open and whole and not (whole.slot and open[whole.slot.c] or not whole.slot and next(open)) then return nil, outing.SHUT end
+    end
     local part, back = split(p, whole and whole.rec, n)
     if part then return part, back end
     local name, was = car.name, whole and whole.slot
@@ -238,9 +273,9 @@ local function giveTo(to, t)
       return ok and true or false, why
     end
     local kg = pockets.load(p) + M.gearKg(p)
-    if kg + kgOf(p, t) > pockets.CARRY_KG and kgOf(p, t) > 1 then
-      return false, string.format('Too heavy: you carry %d of %d kg', math.floor(kg + 0.5), pockets.CARRY_KG)
-    end
+    local no = pockets.full(kg, kgOf(p, t))
+    if no then return false, no end
+    if t.rec.big and camp.keeps(t.rec) then return false, 'Too big for your backpack' end
     t.rec.lit = nil
     profile.take(p, t.rec.key)
     return true
@@ -287,8 +322,9 @@ local function peek(from, id)
   local p = cx.P()
   if from == 'bag' then
     local e = pockets.get(p, tostring(id):match('^packed:(.+)$'))
-    return e and e.t
-  elseif from == 'ground' then
+    if e then return e.t end
+    for _, g in ipairs(tackle(p)) do if g.kind .. ':' .. g.id == id then return { kind = 'gear', rec = g } end end
+  elseif from == 'ground' or from == 'held' then
     local it = items.get(tonumber(id))
     return it and outing.thingOf(it)
   end
@@ -300,14 +336,39 @@ local function peek(from, id)
   return where == 'car' and stow.things(p, key)[tonumber(id)] or nil
 end
 
--- Sell what's there: true, or false and why.
+-- (what trade.price must know of a thing at a place)
+function stateOf(from, t)
+  local p, n = cx.P(), 0
+  for _ in pairs(from == 'bag' and t.rec and t.rec.kind == 'rod' and p.rods or {}) do n = n + 1 end
+  return { last = n == 1, full = containers.isBox(t.kind) and #profile.contents(p, t.kind) > 0 }
+end
+
+-- The name of who buys here.
+local function buyer(how)
+  local pos = here()
+  return how == 'market' and cx.marketName() or how == 'pump' and pos and (cx.pump(pos)) or nil
+end
+
+-- Sell what's there: true, or false and why. (The same price and the same sale as by hand: trade.lua, trip/till.lua.)
 local function sell(from, id)
-  local t = peek(from, id)
-  if not (t and t.kind == 'fish') then return false, 'The market only buys fish' end
-  for _, s in ipairs(cx.sellables()) do
-    if s.c == t.c then return cx.sellOne(s) ~= nil, 'Nothing to sell' end
+  local t, how = peek(from, id), cx.shop()
+  if not t then return false, 'It is not there any more' end
+  if t.kind == 'fish' then
+    for _, s in ipairs(cx.sellables()) do
+      if s.c == t.c then return cx.sellOne(s) ~= nil, 'Nothing to sell' end
+    end
+    return false, how == 'pump' and 'Fish goes at a market' or how and 'Bring it to the stall' or 'Sell at a market'
   end
-  return false, cx.shop() and 'Bring it to the stall' or 'Sell at a market'
+  local v, why = trade.price(t, nil, cx.prices(), stateOf(from, t))
+  if v <= 0 then return false, 'Nobody buys that' end
+  if why then return false, why == 'your last' and 'Your last rod stays with you' or 'Empty it first' end
+  if not trade.takes('gear', how) then return false, 'Sell it at a market or a petrol pump' end
+  local got, back, done = takeFrom(from, id)
+  if not got then return false, back end
+  if done then done() end
+  if containers.isBox(t.kind) then cx.P().boxes[t.kind].owned = false end
+  cx.sold(got.rec or { kind = 'box', id = t.kind }, v, buyer(how) or 'anywhere')
+  return true
 end
 
 -- A reel onto the rod you use, from wherever it is; the one that was on it into the backpack: true, or false and why.
@@ -331,6 +392,9 @@ function M.move(from, id, to, n)
   if from == to then return true end
   if to == 'shop' then return sell(from, id) end
   if to == 'reel' then return fit(from, id) end
+  if from == 'held' and tonumber(id) ~= items.carried() then return false, 'It is not there any more' end
+  if from == 'held' and to == 'ground' then cx.letGo() return true end
+  if from == 'held' and to == 'bag' then return cx.pocket(), cx.st().banner end
   local where, key = tostring(to):match('^(%a+):(.+)$')
   local want
   key, want = cellsOf(key)
@@ -361,12 +425,15 @@ end
 function M.hold(from, id)
   local pos = here()
   if not (pos and items.canSpawn()) then return false, 'On foot only: get out first (F)' end
-  if items.carried() then return false, 'Your hands are full' end
+  if from == 'held' then return true end
   if cx.lineOut() and not cx.st().rest then return false, 'Reel in first' end
   local t = peek(from, id)
   if t and containers.isBox(t.kind) and not containers.liftable(pockets.mass(cx.P(), t)) then
     return false, 'Too heavy to lift: empty it first'
   end
+  if items.carried() and not cx.pocket() then return false, 'Your hands are full: ' .. tostring(cx.st().banner) end
+  local kind, gid = tostring(id):match('^(%a+):(.+)$')
+  local slot = from == 'bag' and profile.slotOf(cx.P(), kind, gid)
   local back, done
   t, back, done = takeFrom(from, id)
   if not t then return false, back end
@@ -375,6 +442,7 @@ function M.hold(from, id)
     if not done or not giveTo('bag', t) then back() end
     return false, 'It can not be taken out here'
   end
+  if slot then cx.homeAt(slot) end
   if cx.st().phase == 'ready' then cx.stowRod() end    -- (both hands for it)
   return true
 end
@@ -431,12 +499,19 @@ local function descOf(t)
   return g and g.desc
 end
 
+-- (a car's name, for a part that fits it)
+local function carName(model)
+  local info = core_vehicles and core_vehicles.getModel and core_vehicles.getModel(model)
+  local m = info and info.model
+  return m and ((m.Brand and m.Brand .. ' ' or '') .. (m.Name or model)) or model
+end
+
 local whole = {}             -- what each item of the view being made is (stow.lua's thing)
 -- One item for the screen. quotes: what the market pays for each catch ({ [c] = q }).
 local function entry(p, src, id, t, quotes, more)
   local w, h = grids.cells(t)
   local r = t.rec
-  local plain = r and { kind = 'gear', rec = { kind = r.kind, id = r.id } } or t
+  local plain = r and { kind = 'gear', rec = { kind = r.kind, id = r.id, name = r.name } } or t
   local e = { src = src, id = tostring(id), kind = r and r.kind or t.kind, name = stow.name(p, plain), icon = stow.icon(t),
     w = w, h = h, weight = cx.weightText(kgOf(p, t)), desc = descOf(t), facts = facts(p, t),
     count = r and r.kind == 'bait' and (tonumber(r.count or r.n) or 1) or -1, small = tray.takes(t) }
@@ -450,14 +525,26 @@ local function entry(p, src, id, t, quotes, more)
     e.count = #profile.contents(p, t.kind)
     if e.count == 0 then e.count = -1 end
   end
+  if t.kind ~= 'fish' and src ~= 'shop' and src ~= 'rod' then
+    local v, why = trade.price(t, nil, cx.prices(), stateOf(src, t))
+    if v > 0 then e.price, e.why, e.sell = v, why, not why and trade.takes('gear', cx.shop()) end
+  end
+  e.group = trade.group(t)
+  local says = r and labels.of(r, carName)               -- (the road's things: how full, how charged, how worn)
+  if says then
+    e.level, e.tone = says.level, says.tone
+    for i, f in ipairs(says.facts) do table.insert(e.facts, i, f) end
+  end
   for k, v in pairs(more or {}) do e[k] = v end
   whole[e] = t
   return e
 end
 
-local function goods(p)
+-- What's sold (how: at this kind of place; nil: all of it).
+local function goods(p, how)
   local out = {}
   local function add(kind, id, t, price, more)
+    if how and not trade.stocks(kind, how) then return end
     local e = entry(p, 'shop', kind .. ':' .. tostring(id), t, {}, more)
     e.buyKind, e.buyId, e.price, e.poor, e.count = kind, id, price, p.money < price, more and more.count or -1
     e.facts = more and more.facts or e.facts
@@ -477,7 +564,7 @@ local function goods(p)
   for _, r in ipairs(gear.REELS) do
     if r.price > 0 then add('reel', r.id, { kind = 'gear', rec = { kind = 'reel', id = r.id } }, r.price) end
   end
-  for _, g in ipairs(camp.GEAR) do add('camp', g.id, { kind = 'gear', rec = { kind = 'camp', id = g.id } }, g.price) end
+  for _, g in ipairs(camp.GEAR) do if camp.sold(g, cx.tripOn and cx.tripOn()) then add('camp', g.id, { kind = 'gear', rec = { kind = 'camp', id = g.id } }, g.price) end end
   for _, c in ipairs(gear.COOLERS) do
     if c.level == p.coolerLevel + 1 then
       add('cooler', c.level, { kind = 'cooler' }, c.price, { name = c.name, desc = 'In place of your ' .. profile.boxSpec(p, 'cooler').name:lower()
@@ -516,7 +603,7 @@ function M.view()
   local p, st, near = cx.P(), cx.st(), cars()
   local quotes = {}
   for _, s in ipairs(cx.sellables()) do quotes[s.c] = s.q end
-  local out = { kg = r1(pockets.load(p) + M.gearKg(p)), cap = pockets.CARRY_KG, pack = {}, sides = {}, far = {} }
+  local out = { kg = r1(pockets.load(p) + M.gearKg(p)), cap = pockets.CARRY_KG, most = pockets.MOST_KG, pack = {}, sides = {}, far = {} }
   out.weight = cx.loadText(out.kg, out.cap)
   for _, g in ipairs(tackle(p)) do
     local more = { refKind = g.kind, ref = g.id, slot = profile.slotOf(p, g.kind, g.id) }
@@ -541,7 +628,10 @@ function M.view()
     return x.at < y.at
   end)
   if cx.shop() then
-    out.sides[1] = { id = 'shop', kind = 'shop', name = cx.marketName() or 'The shop', items = goods(p) }
+    local how = cx.shop()
+    local brief = how == 'market' and cx.marketBrief()
+    out.sides[1] = { id = 'shop', kind = 'shop', name = buyer(how) or 'The shop', items = goods(p, how),
+      note = brief and brief.label or how == 'pump' and 'buys parts and finds; fish goes at a market' or how == 'remote' and 'anywhere: your setting' or '' }
   end
   for _, kind in ipairs(containers.KINDS) do
     local at = profile.owns(p, kind) and reach(kind, near)
@@ -566,13 +656,18 @@ function M.view()
   local function carSide(key, name, note, car)
     shown[key] = true
     local s = { id = 'car:' .. key, kind = 'car', name = name, note = note, icon = 'car', items = {} }
+    local open = car and outing.open(car) or nil         -- (a trip's: only where you can reach in)
     for _, c in ipairs(car and outing.gridsOf(car) or {}) do
-      s.comps = s.comps or {}
-      s.comps[#s.comps + 1] = { id = c.id, name = c.name, cols = c.cols, rows = c.rows }
-      rooms[#rooms + 1] = { name = s.id .. '#' .. c.id, c = c }
+      if not open or open[c.id] then
+        s.comps = s.comps or {}
+        s.comps[#s.comps + 1] = { id = c.id, name = c.name, cols = c.cols, rows = c.rows }
+        rooms[#rooms + 1] = { name = s.id .. '#' .. c.id, c = c }
+      end
     end
     for i, t in ipairs(stow.things(p, key)) do
-      s.items[i] = entry(p, s.id, i, t, quotes, s.comps and t.slot and { comp = t.slot.c, x = t.slot.x, y = t.slot.y })
+      if not open or not t.slot or open[t.slot.c] then
+        s.items[#s.items + 1] = entry(p, s.id, i, t, quotes, s.comps and t.slot and t.slot.x and { comp = t.slot.c, x = t.slot.x, y = t.slot.y })
+      end
     end
     out.sides[#out.sides + 1] = s
   end
@@ -580,9 +675,10 @@ function M.view()
   for _, car in ipairs(near) do carSide(car.key, car.name, afoot and 'beside you' or 'you sit in it', car) end
   local ground = { id = 'ground', kind = 'ground', name = 'On the ground', note = 'round you', items = {} }
   for _, g in ipairs(onGround()) do
-    ground.items[#ground.items + 1] = entry(p, 'ground', g.id, outing.thingOf(items.get(g.id)), quotes,
-      { held = items.carried() == g.id })
+    if g.id ~= items.carried() then ground.items[#ground.items + 1] = entry(p, 'ground', g.id, outing.thingOf(items.get(g.id)), quotes) end
   end
+  local mine = afoot and items.carried() and items.get(items.carried())
+  if mine then out.held = entry(p, 'held', items.carried(), outing.thingOf(mine), quotes, { held = true }) end
   if afoot or pl and pl.boat then out.sides[#out.sides + 1] = ground end    -- (from a car's seat the ground is out of reach)
   local pos = here() or core_camera.getPosition()
   for _, car in ipairs(stow.list(p)) do
@@ -599,6 +695,41 @@ function M.view()
   end
   whole = {}
   return out
+end
+
+-- For the phone's Market: what you have to sell within reach and the goods, each with its price, and where you are with that:
+-- { line (trade.line), sell (trade.sort), shelves (trade.shelves) }.
+function M.trade()
+  local p, how, v = cx.P(), cx.shop(), M.view()
+  local list = {}
+  local function put(e)
+    list[#list + 1] = { src = e.src, id = e.id, kind = e.kind, group = e.group, why = e.why, name = e.name, icon = e.icon, price = e.price, sell = e.sell == true, count = e.count > 1 and e.count or nil, weight = e.weight,
+      grade = e.grade, gold = e.gold or nil, order = e.order or nil, away = e.away or nil, state = e.level and e.facts[1] and e.facts[1].v or nil }
+  end
+  local fish = trade.takes('fish', how)
+  local function look(l) for _, e in ipairs(l) do if e.price and not (fish and e.kind == 'fish') then put(e) end end end
+  for _, e in ipairs({ v.hand or false, v.hook or false, v.held or false }) do if e then look({ e }) end end
+  look(v.pack)
+  for _, s in ipairs(v.sides) do if s.kind ~= 'shop' then look(s.items) end end
+  -- (at a stall what stands by it counts, a step out of reach or not: the market's own list)
+  for _, s in ipairs(fish and cx.sellables() or {}) do
+    local src, id = 'box:' .. s.src, s.index
+    if s.src == 'item' then src, id = 'ground', s.id elseif s.src == 'car' then src = 'car:' .. s.key elseif s.src == 'pack' then src, id = 'bag', 'packed:' .. s.index end
+    put(entry(p, src, id, { kind = 'fish', c = s.c }, { [s.c] = s.q }))
+  end
+  whole = {}
+  local shelves = trade.shelves(goods(p), p.money, how)
+  for _, s in ipairs(shelves) do
+    for i, g in ipairs(s.items) do
+      s.items[i] = { kind = g.buyKind, id = g.buyId, name = g.name, icon = g.icon, price = g.price, short = g.short, shut = g.shut, desc = g.desc, weight = g.weight, count = g.count > 1 and g.count or nil }
+    end
+  end
+  local brief, c = cx.marketBrief() or {}, { searching = cx.searching() }
+  c.name, c.where = brief.name, brief.where
+  local pl = cx.player()
+  local name, d, dx, dy = cx.pump(pl and pl.pos)
+  if name then c.pump = { name = name, where = cx.where(d, dx, dy) } end
+  return { line = trade.line(how, c), sell = trade.sort(list), shelves = shelves, road = cx.prices() ~= nil }
 end
 
 return M

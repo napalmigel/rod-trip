@@ -106,7 +106,7 @@ Nothing here is needed to fish; each thing only helps a little, and its sign by 
   you the things of a car that isn't on the map. Things
   laid in a pickup's bed by hand still ride there as real objects, and now come along when the car is reset. Traffic and
   parked cars aren't yours.
-- **The backpack** carries up to 60 kg: tackle, camp gear, fish and even a container. Three of the rods fold to about
+- **The backpack** carries 60 kg without your noticing, and up to 130 kg if you take your time (each kilo over slows you): tackle, camp gear, fish and even a container. Three of the rods fold to about
   65 cm, so they fit a boot; the two boat rods lie between the seats. A reel takes one cell, in the tackle tray too.
 - **Containers save room.** The bucket and the coolers take 2 × 2 cells of a car, hold 10 to 60 kg of fish, and have a
   tackle tray of 12 to 16 cells over it for bait packs, lanterns and bank sticks.
@@ -129,6 +129,10 @@ Nothing here is needed to fish; each thing only helps a little, and its sign by 
   what you buy is set down in front of it. A fish sold 5 km or more from where it was caught fetches
   15 % more. Markets stay where they are between sessions. The phone's *Settings › Sell and buy anywhere* brings back selling and
   buying anywhere.
+- **Not only fish.** Whatever is within your reach sells there, in the inventory and in the phone's *Market*: your own gear for about a third of
+  what the shop asks, asked twice about ("Sure?"), a container when it's empty; never your last rod, nor the cooler. On the road parts off
+  cars and finds sell too, at a petrol pump as well (it takes no fish). The *Market*'s three pages are *Sell*, *Buy* and *Orders*; away
+  from a market they show the same things with their prices, and the way there.
 - **Orders.** Each market wants 2–3 kinds of fish a day ("2 × Brown trout, Fresh or fresher, ×1.6"). A matching fish
   pays the multiple until the order is filled. Orders change at the level's midnight, or every 2 hours of play when the
   clock stands still.
