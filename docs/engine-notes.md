@@ -525,6 +525,9 @@ methods were found.
 - **A car steered from outside** (`input.event('steering', x, FILTER_DIRECT)`) by the angle to a point ahead snakes from 50 km/h on: halve the steering at 9 m/s and take off how fast its nose already turns.
 - **`obj:applyClusterLinearAngularAccel` lasts one step of the physics,** not the frame: to push a car from `updateGFX`, `applyForceVectorTime(node, a * mass, dt)` on every node.
 - **What a car's node ids belong to is one making of it.** The workshop makes a car anew under the same vehicle id, and the numbers mean other nodes: keep `getVehicleData(id).vdata` beside them and compare.
+- **A beam said to be bent is a blow to what it belongs to:** `beamstate.onBeamDeformed` counts for its `deformGroup`, and `powertrain.lua` hands what's more than last time to each device's `applyDeformGroupDamage`
+  (friction of an engine, a leak in a radiator). Without that function on the device the count is taken as heard and nothing happens: taken away while a car's shape is put back, given back after.
+- **`partCondition.getConditions()` has the engine's friction in it,** whoever added it: wear of our own is taken out while it's written down (`bfishFluids.unfelt`), or it's added again in every car made from it.
 - **One mesh of a car hidden:** `veh:setMeshAlpha(0, 'miramar_battery', false)`; `getMeshAlpha(name)` tells. It comes back with every new picture of the car: ask again now and then.
 
 ### Tyres, the planet's Go, signs, paint (`trip/career.lua` and its own)

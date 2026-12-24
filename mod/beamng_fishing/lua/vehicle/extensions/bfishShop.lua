@@ -370,7 +370,7 @@ local function own(cut, name, places, s)
       list[#list + 1] = { n.pos.x, n.pos.y, n.pos.z, p[1], p[2], p[3], name[n.cid] }
     end
   end
-  local out = { nodes = {}, beams = {}, torn = {}, cond = {} }
+  local out = { nodes = {}, beams = {}, torn = {}, cond = {}, plain = true }
   local f = not cut.wheel and #list > 3 and M.fit(list)
   for _, e in ipairs(f and list or {}) do
     local x, y, z = toCar(f, e[4], e[5], e[6])
@@ -439,8 +439,9 @@ function M.shape(cut)
     local d = obj:getBeamDeformation(c)
     if d > 0 then s.bent[k] = d end
   end
-  local ok, cond = pcall(partCondition.getConditions)
-  s.cond = ok and cond or nil
+  local fluids = rawget(_G, 'bfishFluids')
+  local ok, cond = pcall(function() return fluids and fluids.unfelt and fluids.unfelt(partCondition.getConditions) or partCondition.getConditions() end)
+  s.cond, s.plain = ok and cond or nil, true             -- (plain: without the engine's wear, that's the fluids' to tell)
   local w, h = obj:getDirectionVector(), obj:getDirectionVectorUp()
   if held then w, h = held.f, held.u s.hold = { held.x, held.y, held.h } end
   s.f, s.u = { w.x, w.y, w.z }, { h.x, h.y, h.z }
@@ -582,6 +583,34 @@ function M.numbers(t)
   return out
 end
 
+-- The game takes every beam that bends, and every one that's said to be bent, for a blow to the engine, the gearbox, the turbo it belongs to (powertrain.lua: its applyDeformGroupDamage). A shape put back
+-- is no blow: what those had is in their parts' condition already. So they're deaf while it goes on, and a moment after: the count goes on, and is taken as heard. (Each time a road was gone on with, an engine
+-- had more friction, till a cold one died at once.)
+M.DEAF_S = 0.5
+local deaf = nil            -- { left (s), list = { { device, its function } ... } }
+local function hear()
+  for _, e in ipairs(deaf and deaf.list or {}) do e[1].applyDeformGroupDamage = e[2] end
+  deaf = nil
+end
+local function deafen()
+  if deaf then return end
+  deaf = { list = {} }
+  local pt = rawget(_G, 'powertrain')
+  for _, d in pairs(pt and pt.getDevices and pt.getDevices() or {}) do
+    if d.applyDeformGroupDamage then
+      deaf.list[#deaf.list + 1] = { d, d.applyDeformGroupDamage }
+      d.applyDeformGroupDamage = nil
+    end
+  end
+end
+
+function M.forgive()
+  local pt = rawget(_G, 'powertrain')
+  local e = pt and pt.getDevice and pt.getDevice('mainEngine')
+  if not (e and e.damageFrictionCoef) then return end
+  e.damageFrictionCoef, e.damageDynamicFrictionCoef, e.damageIdleAVReadErrorRangeCoef, e.fastIgnitionErrorChance, e.slowIgnitionErrorChance = 1, 1, 1, 0, 0
+end
+
 function M.restore(file, token, o)
   if M.old == token or M.done == token then return end    -- (still the old car; or done)
   o = o or {}
@@ -594,6 +623,7 @@ function M.restore(file, token, o)
     if release(s.latches or {}) then return end
   end
   M.done = token
+  deafen()
   answer(string.format('{begun=%q}', token))
   local name, cid = nameNodes()
   older(s, name)
@@ -623,6 +653,14 @@ function M.restore(file, token, o)
     end
   end
   if cond then pcall(partCondition.initConditions, M.numbers(cond), 0, 1, 1) end
+  -- (written down before that was so, the engine's wear and the blows of every time it was put back in it: forgiven, its wear comes from the fluids)
+  local old = not s.plain
+  for _, u in ipairs(o.add or {}) do if next(u.cond or {}) and not u.plain and u.engine then old = true end end
+  if old then
+    M.forgive()
+    local f = rawget(_G, 'bfishFluids')                  -- (the same false blows opened its oil pan)
+    if f and f.forgive then f.forgive() end
+  end
   M.rest(s.key, s.brake)
   -- every node to its place; one that wasn't there goes with those near it that were
   local places, fresh = {}, {}
@@ -892,6 +930,10 @@ function M.wear()
 end
 
 function M.updateGFX(dt)
+  if deaf and not (due or soft or springs) then
+    deaf.left = (deaf.left or M.DEAF_S) - dt
+    if deaf.left <= 0 then hear() end
+  end
   if springs then
     springs.t = springs.t + dt
     local k = math.min(1, springs.t / M.SPRING_S)
@@ -946,6 +988,7 @@ function M.onReset()
     M.done, M.loosed = nil, nil
   end
   springs, held, soft, due, tris, points = nil, nil, nil, nil, nil, nil
+  hear()
 end
 function M.onInit() M.onReset() end
 

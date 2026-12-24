@@ -414,4 +414,41 @@ function T.the_jack_lifts_it_and_holds_it()
   h.near(a.p('b1').x - x, 0.5, 1e-6)
 end
 
+-- A bent beam said again is no blow: the engine doesn't hear of it till the car stands still, and hears again after (Magpie, 24 December 2026: 1.125 to 1.35 of friction each time a road was gone on with).
+function T.a_shape_put_back_is_no_blow_to_the_engine()
+  local a = car()
+  a.M.save('s.json', 'tb')
+  local b = car()
+  local blow = function() end
+  local e = { applyDeformGroupDamage = blow }
+  powertrain = { getDevices = function() return { mainEngine = e, x = {} } end }
+  restore(b, 's.json', 'tb', { here = true })
+  h.eq(e.applyDeformGroupDamage, nil, 'deaf')
+  for _ = 1, 400 do b.M.updateGFX(0.02) end
+  h.eq(e.applyDeformGroupDamage, blow, 'and hears again')
+  b = car()
+  restore(b, 's.json', 'tb', { here = true }) h.eq(e.applyDeformGroupDamage, nil)
+  b.M.onReset() h.eq(e.applyDeformGroupDamage, blow, 'set back in the middle of it')
+  powertrain = nil
+end
+
+-- A shape written down before the wear was left out of it has the wear and the blows of every time in its engine: forgiven, once. One written down since is as it says.
+function T.an_old_shapes_engine_is_forgiven()
+  local a = car()
+  a.M.save('s.json', 'tq')
+  h.eq(stubs.files['s.json'].plain, true)
+  local e
+  powertrain = { getDevice = function() return e end, getDevices = function() return {} end }
+  for _, plain in ipairs({ true, false }) do
+    stubs.files['s.json'].plain = plain or nil
+    e = { damageFrictionCoef = 1.75, damageDynamicFrictionCoef = 2, damageIdleAVReadErrorRangeCoef = 22, fastIgnitionErrorChance = 0.2 }
+    local b, pan = car(), 0.35
+    bfishFluids = { forgive = function() pan = 0 end }
+    b.M.restore('s.json', 'tq', { here = true }) b.M.restore('s.json', 'tq', { here = true })
+    bfishFluids = nil
+    h.eq(pan, plain and 0.35 or 0, 'its oil pan too') h.eq(e.damageFrictionCoef, plain and 1.75 or 1) h.eq(e.fastIgnitionErrorChance, plain and 0.2 or 0)
+  end
+  powertrain = nil
+end
+
 return T

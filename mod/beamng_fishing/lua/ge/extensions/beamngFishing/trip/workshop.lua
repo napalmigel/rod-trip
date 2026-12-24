@@ -338,7 +338,7 @@ end
 local function brings(part, at)
   local own = type(part.own) == 'table' and part.own or {}
   local was, now = (units.byId[part.unit] or {}).wheel, at.wheel
-  local out = { path = at.path, wheel = now, nodes = {}, beams = {}, torn = {}, cond = {} }
+  local out = { path = at.path, wheel = now, nodes = {}, beams = {}, torn = {}, cond = {}, plain = own.plain, engine = part.unit == 'engine' or nil }
   local function key(k) return was and (k:gsub('([wc]:)' .. was .. ':', '%1' .. now .. ':')) or k end
   -- (an axle's arms hang when it comes off: taken for its dents, its frame stood 4 cm too high and tore its own bolts when it went on again. What's
   -- bent in it goes with it by its beams)

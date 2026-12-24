@@ -162,6 +162,17 @@ function T.withoutOilItWears()
   assert(s > 1800 and s < 6000, 's a litre: ' .. s)
 end
 
+-- (each time a car was made anew its engine had the wear in its condition and got it once more: 1.25 of friction, 1.5, 1.75. Seen in the game, 24 December 2026)
+function T.theWearIsNoPartOfItsCondition()
+  local V = carLua()
+  local e = { damageFrictionCoef = 1.1 + V.WEAR_FRICTION * 0.5, damageDynamicFrictionCoef = 1 + V.WEAR_DRAG * 0.5, damageIdleAVReadErrorRangeCoef = 1 + V.WEAR_ROUGH * 0.5, fastIgnitionErrorChance = V.WEAR_MISS * 0.5 }
+  local l = V.less(e, 0.5)
+  h.near(l.damageFrictionCoef, 1.1, 1e-9, 'what a crash did stays') h.near(l.damageDynamicFrictionCoef, 1, 1e-9) h.near(l.damageIdleAVReadErrorRangeCoef, 1, 1e-9) h.near(l.fastIgnitionErrorChance, 0, 1e-9)
+  h.eq(V.less(e, 9).damageFrictionCoef, 1, 'never better than new') h.eq(V.less({}, 0.5).damageFrictionCoef, nil, 'an electric one has none')
+  V.forgive()                                          -- (one without an engine: nothing to take back, and no error)
+  h.eq(V.unfelt(function() return 'its condition' end), 'its condition') h.eq(V.unfelt(function() error('no') end), nil)
+end
+
 function T.aHitOilPanIsADriveHome()
   local V = carLua()
   -- (a tree at walking pace: the game would have it empty in three minutes)

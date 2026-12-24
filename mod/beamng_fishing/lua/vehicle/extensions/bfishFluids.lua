@@ -71,6 +71,7 @@ local was = {}                  -- what a frame before was like: { cranking, boi
 -- What's this car's and not the game's: it stays through a reset.
 local st = { battery = 1, cells = 1, water = 0, wear = 0, pan = 0 }      -- (pan: l/min its oil pan drips)
 local panSet = 0                -- kg/s we gave the game's oil pan last
+local forgiven = 0              -- s in which an oil pan said to be hit is whole: the hit was the car's own shape put back (M.forgive)
 local trouble = 1               -- everything that wears, burns and drains, times this
 local keep = nil                -- the levels a moment ago, put back after the game has reset the car
 
@@ -268,6 +269,23 @@ local function wearTo(x)
   eng.fastIgnitionErrorChance = math.max(0, (eng.fastIgnitionErrorChance or 0) + M.WEAR_MISS * d)
 end
 
+-- What fn gives with the wear taken out of the engine for that moment: its parts' condition is written down so (bfishShop.lua). The wear is a number of its own and is felt again in the next car made; with it in the
+-- condition too it was felt once more each time (24 December 2026: 1.25 of friction, 1.5, 1.75).
+local FELT = { damageFrictionCoef = 'WEAR_FRICTION', damageDynamicFrictionCoef = 'WEAR_DRAG', damageIdleAVReadErrorRangeCoef = 'WEAR_ROUGH', fastIgnitionErrorChance = 'WEAR_MISS' }
+-- (e: an engine, x: the wear that's felt in it: what of its numbers is left without it)
+function M.less(e, x)
+  local out = {}
+  for k, by in pairs(FELT) do if e[k] then out[k] = math.max(k == 'fastIgnitionErrorChance' and 0 or 1, e[k] - M[by] * x) end end
+  return out
+end
+function M.unfelt(fn)
+  local x, was = st.felt or 0, {}
+  if eng and x > 0 and eng.damageFrictionCoef then for k, y in pairs(M.less(eng, x)) do was[k], eng[k] = eng[k], y end end
+  local ok, a = pcall(fn)
+  for k, y in pairs(was) do eng[k] = y end
+  return ok and a or nil
+end
+
 local FAULTS = { gasket = { 'headGasketBlown', 'headGasketDamaged', 'coolant', 'headGasket', 'engineBlockOverheatDamage' },
   rings = { 'pistonRingsDamaged', 'pistonRingsDamaged', 'oil', 'pistonRingDamage', 'cylinderWallOverheatDamage' },
   bearings = { 'connectingRodBearingsDamaged', 'rodBearingsDamaged', nil, nil, 'oilOverheatDamage' } }
@@ -347,7 +365,7 @@ function M.set(t)
   if e then
     for what in pairs(FAULTS) do if e[what] ~= nil then fault(what, e[what] == true) end end
     if e.wear then wearTo(e.wear) end
-    if e.pan then panTo(e.pan) end
+    if e.pan then panTo(forgiven > 0 and 0 or e.pan) end
     if e.tempC then heatTo(e.tempC) end
     if e.dead and eng and eng.lockUp and not eng.isDisabled then eng:lockUp() end
   end
@@ -408,6 +426,15 @@ local function lean(dt)
 end
 
 function M.draw(rate, s) drawn = drawn + rate * s end
+
+-- A car from a road that began before its own dents stopped counting as blows (bfishShop.lua, which has just made the engine as good as new): what
+-- they did to its oil pan is taken back as well, whether its levels come before that or after, and its honest wear is felt again.
+function M.forgive()
+  forgiven = 5
+  panTo(0)
+  st.felt = 0
+  wearTo(st.wear)
+end
 
 function M.mend(what)
   if what == 'leak' then leakTo(0) elseif what == 'pan' then panTo(0) else fault(what, false) end
@@ -581,6 +608,7 @@ end
 local again = nil              -- { s, levels }: what a reset by the game is to be given back, once the game is done with it
 
 function M.updateGFX(dt)
+  if forgiven > 0 then forgiven = forgiven - dt end
   if dt <= 0 then return end
   if again then
     again[1] = again[1] - dt
