@@ -20,7 +20,8 @@ import unseen  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PORTS = {'a': 29301, 'b': 29302, 'c': 29303}
-EARTH = {'a': 47613, 'b': 47614, 'c': 47615}         # each game's own BeamNG.Earth world server (docs/engine-notes.md, BeamMP)
+EARTH = {'a': 47613, 'b': 47614, 'c': 47617}         # each game's own BeamNG.Earth world server (docs/engine-notes.md, BeamMP)
+# (47615 is taken: every one of its servers opens a feed of its own there)
 SETTINGS = {'GraphicFullscreen': False, 'GraphicDisplayModes': 'Window', 'GraphicDisplayResolutions': '1280 720', 'GraphicBorderless': False,
             'GraphicOverallQuality': 'Low', 'GraphicMeshQuality': 'Low', 'GraphicTextureQuality': 'Low', 'GraphicShaderQuality': 'Low',
             'GraphicLightingQuality': 'Low', 'GraphicShadowsQuality': 'Low', 'GraphicPostfxQuality': 'Lowest', 'GraphicDynReflectionEnabled': False,

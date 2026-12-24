@@ -56,6 +56,15 @@ M.KINDS = {
   mist = { tex = '/art/shapes/beamngFishing/mist.png', size = { 9, 13, 17, 20 }, alpha = { 0.0, 0.07, 0.055, 0.0 },
     colour = { 0.90, 0.94, 1.0 }, life = 16000, vary = 3000, gravity = 0, drag = 0.2, speed = 0.2, dv = 0.12, spread = 90,
     every = 100, spin = 0, wind = 0.25, soft = 0.6 },   -- (a sheet, low and wide: mist_texture.py. It never turns)
+  want = { tex = 'firefly.png', add = true, size = { 0.012, 0.030, 0.024, 0.008 }, alpha = { 0.0, 0.85, 0.5, 0.0 },
+    colour = { 1, 0.52, 0.14 }, life = 2600, vary = 700, gravity = -0.012, drag = 0.4, speed = 0.12, dv = 0.07, spread = 85,
+    every = 260, spin = 0, offset = 0.16, wind = 0.1 },          -- (over a part you look for: trip/seeker.lua)
+  wantHalo = { tex = 'firefly.png', add = true, size = { 0.35, 0.85, 0.95, 0.60 }, alpha = { 0.0, 0.20, 0.14, 0.0 },
+    colour = { 1, 0.46, 0.10 }, life = 2600, vary = 300, gravity = 0, drag = 0.1, speed = 0.02, dv = 0.01, spread = 90,
+    every = 900, spin = 0, offset = 0.03, wind = 0, soft = 0.25 },      -- (its breath: behind a panel only the gaps show it)
+  wantGap = { tex = 'firefly.png', add = true, size = { 0.02, 0.055, 0.075, 0.03 }, alpha = { 0.0, 0.70, 0.38, 0.0 },
+    colour = { 1, 0.46, 0.10 }, life = 1900, vary = 500, gravity = -0.004, drag = 0.2, speed = 0.05, dv = 0.03, spread = 60,
+    every = 640, spin = 0, offset = 0.05, wind = 0.05, soft = 0.03 },
   firefly = { tex = 'firefly.png', add = true, size = { 0.02, 0.075, 0.06, 0.015 }, alpha = { 0.0, 1.0, 0.25, 0.0 },
     colour = { 0.72, 1.0, 0.30 }, life = 2300, vary = 900, gravity = 0, drag = 0.1, speed = 0.30, dv = 0.2, spread = 100,
     every = 60, spin = 0, wind = 0 },

@@ -4,11 +4,15 @@
 -- from as far as it stands off; where the latch is gone it's held shut all the same.
 -- A lid is what a latch (controller advancedCouplerControl) holds: the metal its own node hangs together with, and the glass and the mirrors on it. Its hinge is the edge farthest from the latch, its angle
 -- (0: shut) is taken against the node it latches on to, so nothing has to be known of the car, and a bent one works too.
+-- By force, whatever it meets, only one that is bent already, and it always shuts. A sound one that something holds up (you, an engine beside the car, a wall) stops there, goes back a little and
+-- says so: our hand must not bend it (a Moonhawk's sound door was crushed by it, 24 December 2026).
 --   use(id, open)        open (true) or shut it; nil: the other way
 --   handled(latch)       the game's own handle has just worked that latch: the lid it is on goes on the way it was meant to
---   state(id)            'shut', 'open', 'gone'; engine(): the state of the lid over the engine, and its id (nil: there is none)
+--   prop(id, rad)        something stands up out of the boot: shut, the lid comes down on that and is held there, so far open (0: nothing in its way any more)
+--   state(id)            'shut' (ajar over something, too), 'open', 'gone'; engine(): the state of the lid over the engine, and its id (nil: there is none)
 --   watch(on)            somebody is near: every change is told
 --   hold(s)              hands off for so many seconds: somebody is working on the car's metal (the workshop, putting its shape back)
+--   out(mine)            the workshop took one off, out of sight only (bfishShop.hide): gone to everybody, what's left of it in the physics is kept shut. mine(node): is it that one's?
 -- It answers beamngFishing_core.tripSays('fluids', id, { lids = { { id, kind, name, state, engine, tris = { a, b, c ... } } ... } }): the triangles (node ids)
 -- it is seen and hit by.
 local M = {}
@@ -22,6 +26,7 @@ M.KP, M.KD, M.KI = 150, 22, 60   -- how it's held to its angle: 1/s2, 1/s, 1/s3
 M.PULL = 70                  -- rad/s2: never harder than this ...
 M.LEAN = 8                   -- rad/s2: ... on a lid that has reached its stop
 M.HAND, M.HAND_LEAN = 45, 12 -- Nm: ... but never less than a hand gives: a light lid on stiff dampers wouldn't move
+M.ON_IT = 0.15               -- rad: standing open as far as what's under it asks for, or so little less, a lid lies on that
 M.HUNG = 1e5                 -- N/m: beams this stiff hold a lid by its hinge ...
 M.HINGE_M = 0.3              -- m: ... which is there, if the edge farthest from the latch is so far from it (a truck's bonnet, tipping on its foot)
 M.DRAW = 40                  -- m/s2: a lid is drawn shut no harder than this ...
@@ -31,13 +36,18 @@ M.CATCH_S = 0.45             -- s: ... and if the game's own latch hasn't by the
 M.CATCH_M = 0.35             -- m
 M.TOUCH_M = 0.05             -- m: nearer than this a latch's two halves are together
 M.GIVE_UP_S = 2.6            -- s: no latch any more: held shut without it
+M.HELD_M = 0.14              -- m: a sound one that is this far from shut by then isn't shut: something holds it up
 M.AJAR = 0.12                -- rad: farther open than this it's open ...
 M.AJAR_M = 0.2               -- m: ... or so far from its latch
 M.TIED = 0.45                -- rad: ... one that's held shut without a latch, bent as it is: than this
-M.LATE_S = 1.9               -- s: a lid that's told to shut and still isn't (something in its way, its own bent sill): it's taken there, whatever it meets, ...
-M.HOME_S = 0.35              -- ... in so long
-M.AGAIN_S = 8                -- s: told to a second time within this, it's taken there at once
-M.JAM_S, M.JAM = 1.5, 0.30   -- s: one that's told to open and is still in its frame by then is wrenched out of it, rad: so far
+M.LATE_S = 1.9               -- s: a bent lid that's told to shut and still isn't (its own metal in its way): it's taken there, ...
+M.HOME_S, M.HOME_RADS = 0.35, 1.2   -- ... in so long at least, and no faster than so many rad/s
+M.AGAIN_S = 8                -- s: a bent one told to a second time within this is taken there at once
+M.JAM_S, M.JAM = 1.5, 0.30   -- s: a bent one that's told to open and is still in its frame by then is wrenched out of it, rad: so far
+M.BENT, M.BENT_BY = 3, 0.012 -- so many joints of its metal, its hinge and what its latch sits on, each longer or shorter by such a share than it was made (or broken): it is bent
+M.STILL_S, M.STILL_MS = 0.25, 0.08  -- s it stands still on its way (slower than this, m/s): something holds it up
+M.UNDER_WAY_S = 0.35         -- s it may take to get going
+M.BACK = 0.15                -- m a sound one goes back from what holds it up
 M.FREE_MS = 4                -- m/s: faster than this doors flap as they like (a bonnet and a boot stay as they are)
 M.GONE = 0.15                -- of the beams that hold it to the car: fewer than this whole, and it is torn off
 M.SLIDE_MS, M.RAILS_M = 1.2, 1.3   -- m/s a sliding door is pushed to, no faster; m from its latch: it has left its rails
@@ -50,6 +60,8 @@ local lids = nil             -- { { id, kind, name, part, latches = { controller
 local lookIn, watched, told = 0, false, nil
 local hands = 0              -- s our hands are off it (hold)
 local clock = 0              -- s
+local touching = {}          -- node -> when it last touched something that isn't a car (a wall, the ground): kept only while a lid is on its way
+local hears = nil            -- the game's own function that is told of it, while ours is in its place
 
 local function name(cid) return v.data.nodes[cid] and v.data.nodes[cid].partOrigin or '' end
 local function first(p) return obj:getOriginalNodePositionRelative(p) end
@@ -272,6 +284,14 @@ local function learn()
       for _, b in pairs(v.data.beams) do
         if b.id1 and b.id2 and mine[b.id1] ~= mine[b.id2] and (b.beamType or 0) ~= 7 and not b.wheelID then l.holds[#l.holds + 1] = b.cid end
       end
+      -- (its metal, its hinge, what its latch sits on: is it bent?)
+      local seat = {}
+      for _, p in ipairs(l.pairs) do seat[p[2]] = true end
+      l.metal = {}
+      for _, b in pairs(v.data.beams) do
+        if b.id1 and b.id2 and (b.beamType or 0) == 0 and not b.wheelID and (tonumber(b.beamPrecompression) or 1) == 1 and (tonumber(b.beamSpring) or 0) > 0
+          and (mine[b.id1] or mine[b.id2] or seat[b.id1] or seat[b.id2]) then l.metal[#l.metal + 1] = b.cid end
+      end
       l.tris = {}
       for _, k in pairs(v.data.triangles or {}) do
         if k.id1 and mine[k.id1] and mine[k.id2] and mine[k.id3] then
@@ -372,11 +392,54 @@ local function look(l)                                 -- (torn off?)
   for _, b in ipairs(l.holds) do if not obj:beamIsBroken(b) then whole = whole + 1 end end
   l.off = l.lost or #l.holds > 0 and whole < M.GONE * #l.holds or obj:nodeLength(l.pairs[1][1], l.pairs[1][2]) > M.LOST_M
 end
-local function gone(l) return l.off == true end
+local function gone(l) return l.off == true or l.out == true end
+
+-- Is its metal bent?
+local function bent(l)
+  local n = 0
+  for _, b in ipairs(l.metal or {}) do
+    if obj:beamIsBroken(b) then n = n + 1
+    else
+      local made = obj:getBeamRefLength(b)
+      if made > 0.01 and math.abs(obj:getBeamRestLength(b) / made - 1) > M.BENT_BY then n = n + 1 end
+    end
+    if n >= M.BENT then return true end
+  end
+  return false
+end
+M._bent = bent
+
+-- What the car touches now: { [vehicle id] = true } (other cars, things, you).
+local function touched()
+  local ids, out = {}, {}
+  if obj.getObjectCollisionIds then obj:getObjectCollisionIds(ids) end
+  for k, x in pairs(ids) do out[(x == 1 or x == true) and k ~= 1 and k or x] = true end
+  return out
+end
+
+-- Something that isn't the car itself is at the lid: a thing, a car or you it didn't touch when it set off, or a wall at its metal. Returns their ids, or true, or nil.
+local function met(l)
+  local who
+  for id in pairs(touched()) do if not (l.had or {})[id] then who = who or {} who[#who + 1] = id end end
+  if who then return who end
+  for _, n in ipairs(l.nodes) do if touching[n] and clock - touching[n] < 0.12 then return true end end
+end
+
+-- The game tells of each touch of a node (main.lua's onNodeCollision): ours listens as long as a lid is on its way.
+local function listen(on)
+  local p = rawget(_G, 'particlefilter')
+  if on and not hears and p and p.nodeCollision then
+    hears = p.nodeCollision
+    p.nodeCollision = function(c) touching[c.id1] = clock return hears(c) end
+  elseif not on and hears then
+    p.nodeCollision, hears, touching = hears, nil, {}
+  end
+end
 
 -- (the metal says it, not the latch: one that stands off is open, whatever its latch believes)
 local function stateOf(l)
   if gone(l) then return 'gone' end
+  if l.mode == 'ajar' then return 'shut' end
   local a, off = math.abs((angle(l))), 0
   for _, p in ipairs(l.pairs) do off = math.max(off, obj:nodeLength(p[1], p[2])) end
   if off > M.AJAR_M and (l.slides or not l.tied) then return 'open' end      -- (a sliding door has no angle)
@@ -455,6 +518,26 @@ local function slide(l, dt, far)
   for _, n in ipairs(l.nodes) do obj:applyForceVectorTime(n, push * obj:getNodeMass(n), dt) end
 end
 
+-- One that's off the car and only out of sight: it swings shut as any does, and is held there, by no latch, so without a sound. (Its own latch may still hold it, and the lever inside let go of it.
+-- Put home in one step an open door tore 70 joints round it, a tail light's among them.)
+local function keepShut(l, dt)
+  if l.off or latched(l) then return end
+  l.t = (l.t or 0) + dt
+  if l.d and l.t > M.SWING_S and gap(l):length() > M.CATCH_M then l.t, l.d, l.d0 = 0, nil, nil end      -- (let go of again, by the lever inside: from where it is now)
+  draw(l, dt, l.t / M.SWING_S)
+end
+
+-- A sound one that something holds up: it goes back a little and stays there, and the game's side says what it is. (shut0: it wasn't out of its frame yet: it falls shut again.)
+local tell
+local function heldUp(l, a, who)
+  l.most = l.most or l.full
+  local far = gap(l):length()
+  l.mode, l.t, l.i, l.from, l.told, l.d, l.d0, l.home = 'open', 0, 0, a, nil, nil, nil, nil
+  l.full = math.min(l.most, math.max(M.AJAR + 0.02, a * (far + M.BACK) / math.max(0.05, far)))      -- (so many m at its latch)
+  l.shut0, l.still, l.back = false, 0, true
+  tell(false, l, type(who) == 'table' and who or nil)
+end
+
 local function step(l, dt)
   if gone(l) then l.mode = nil return end
   local a = angle(l)
@@ -468,7 +551,18 @@ local function step(l, dt)
     l.want = math.max(l.from or 0, to)
     -- (its own stop came first, or you stand in its way: leaned on gently, so that it goes on when you step aside)
     if l.t > M.SWING_S + 0.4 then l.want, l.i = l.full, 0 end
-    if l.shut0 and l.t > M.JAM_S and l.t < M.JAM_S + 0.5 and a < M.JAM and l.full > M.JAM + 0.1 and not l.slides then swing(l, math.min(M.JAM - a, M.JAM * dt / 0.25)) end
+    -- (a sound one that meets something is leaned on it gently at once; one that hasn't left its frame falls shut again)
+    l.still = l.t > M.UNDER_WAY_S and math.abs(l.w) < 0.1 and a < l.full - 0.1 and (l.still or 0) + dt or 0
+    local meets = not l.bent and not l.slides and l.still > M.STILL_S and met(l) or nil
+    if l.shut0 and l.t > M.JAM_S and l.t < M.JAM_S + 0.5 and a < M.JAM and l.full > M.JAM + 0.1 and not l.slides then
+      if l.bent then swing(l, math.min(M.JAM - a, M.JAM * dt / 0.25))
+      elseif a < M.AJAR then
+        l.shut0 = false
+        M.use(l.id, false, true)
+        tell(false, l, type(meets) == 'table' and meets or nil)
+        return
+      end
+    end
     -- (a van's side door goes along, not round: no angle to stop it by, so its way is watched; off its rails it's let go)
     local far = gap(l):length()
     local v = l.far and (far - l.far) / dt or 0
@@ -477,22 +571,37 @@ local function step(l, dt)
     if l.slides then
       if v < M.SLIDE_MS then slide(l, dt, far) end
     else
-      turn(l, dt, a, l.w, l.t > M.SWING_S + 0.4 and a < l.full - 0.04 and M.LEAN or nil)
+      turn(l, dt, a, l.w, (meets or l.t > M.SWING_S + 0.4) and a < l.full - 0.04 and M.LEAN or nil)
     end
+  elseif l.mode == 'ajar' then                         -- (tied down over what stands up out of the boot)
+    if latched(l) then letGo(l) end
+    l.want = l.from + (l.prop - l.from) * math.min(1, l.t / M.SWING_S)
+    turn(l, dt, a, l.w)
   elseif l.mode == 'shut' then
     local far = draw(l, dt, l.t / M.SWING_S)
+    l.still = l.t > M.UNDER_WAY_S and far > M.CLOSE_M and l.far and (l.far - far) / dt < M.STILL_MS and (l.still or 0) + dt or 0
+    l.far = far
+    -- (held up, and not by its own metal. A door goes by itself: one that stands still far from shut has met something; a lid may hang on struts that want a hard pull)
+    if l.still > M.STILL_S and not l.home and not l.slides then
+      local who = met(l)
+      if who or not l.bent and l.kind == 'door' and far > M.CATCH_M then return heldUp(l, a, who) end
+    end
     if (far < M.CLOSE_M and l.t > 0.2) or (far < M.CATCH_M and l.t > M.SWING_S + 0.6) then
       l.near0 = (l.near0 or 0) + dt
       if not l.tried then l.tried = true catch(l) end
       if l.near0 > M.CATCH_S and not l.hard and not latched(l) then l.hard = true catch(l, true) end
     end
     if latched(l) then
-      l.mode, l.shutAt = nil, clock
+      l.mode, l.shutAt, l.told = nil, clock, nil       -- (it shut: the next time is a first time again, not 'told to a second time'; else it was slammed home, sound as it was)
       for _, o in ipairs(l.rides or {}) do M.use(o.id, false, true) end
+    elseif l.t > M.GIVE_UP_S and far > M.HELD_M and not l.bent and not l.slides then       -- (near its latch and no nearer: it lies on something, pressed so slowly that it never stood still)
+      letGo(l)
+      return heldUp(l, a, met(l))
     elseif l.t > M.GIVE_UP_S and far < M.CATCH_M then l.mode, l.tied = 'tied', true
-    elseif l.t > M.LATE_S and not l.home and not l.slides then      -- (one on rails, pressed into its bent hole, would fly off them the next time)
+    elseif l.t > M.GIVE_UP_S and not l.bent and not l.slides then return heldUp(l, a, met(l))
+    elseif l.t > M.LATE_S and l.bent and not l.home and not l.slides then      -- (one on rails, pressed into its bent hole, would fly off them the next time)
       log('I', 'bfishLids', string.format('%s does not shut by itself: %.2f m to go, %.2f rad; taken home', l.id, far, a))
-      l.home, l.wasHome = M.HOME_S, true
+      l.home, l.wasHome = math.max(M.HOME_S, math.abs(a) / M.HOME_RADS), true
     end
     if l.home and l.mode == 'shut' then
       local k = math.min(1, dt / math.max(dt, l.home))
@@ -506,7 +615,7 @@ local function step(l, dt)
     end
   elseif l.mode == 'tied' then
     draw(l, dt, 1)
-    if l.t > M.LATE_S + 1 and math.abs(a) > M.AJAR and math.abs(a) < 0.6 and obj:getGroundSpeed() < 1 then swing(l, -a * math.min(1, dt * 4)) end      -- (it springs back)
+    if l.bent and l.t > M.LATE_S + 1 and math.abs(a) > M.AJAR and math.abs(a) < 0.6 and obj:getGroundSpeed() < 1 then swing(l, -a * math.min(1, dt * 4)) end      -- (it springs back)
   end
 end
 
@@ -526,14 +635,16 @@ function M.engine()
   for _, l in ipairs(lids or {}) do if l.engine then return stateOf(l), l.id end end
 end
 
-local function tell(all)
+-- all: with their triangles; held: a lid something holds up, who: { vehicle ids } (nil: a wall, or nobody knows).
+function tell(all, held, who)
   local out = {}
   for _, l in ipairs(lids) do
     l.state = stateOf(l)
-    out[#out + 1] = string.format('{id=%q,kind=%q,name=%q,state=%q,engine=%s,tied=%s%s}', l.id, l.kind, l.name, l.state, tostring(l.engine == true), tostring(l.tied == true),
-      all and ',tris={' .. table.concat(l.tris, ',') .. '}' or '')
+    out[#out + 1] = string.format('{id=%q,kind=%q,name=%q,state=%q,engine=%s,tied=%s,ajar=%s%s}', l.id, l.kind, l.name, l.state, tostring(l.engine == true), tostring(l.tied == true),
+      tostring(l.mode == 'ajar'), all and string.format(',hinge={%d,%d},tris={%s}', l.h1, l.h2, table.concat(l.tris, ',')) or '')
   end
-  obj:queueGameEngineLua(string.format("if beamngFishing_core and beamngFishing_core.tripSays then beamngFishing_core.tripSays('fluids',%d,{lids={%s}}) end", obj:getId(), table.concat(out, ',')))
+  obj:queueGameEngineLua(string.format("if beamngFishing_core and beamngFishing_core.tripSays then beamngFishing_core.tripSays('fluids',%d,{lids={%s}%s}) end", obj:getId(), table.concat(out, ','),
+    held and string.format(',held={id=%q,who={%s}}', held.id, table.concat(who or {}, ',')) or ''))
 end
 
 function M.use(id, open, quiet)
@@ -542,10 +653,12 @@ function M.use(id, open, quiet)
   local a = angle(l)
   if open == nil then open = stateOf(l) == 'shut' end
   l.t, l.i, l.a, l.w, l.from = 0, 0, a, 0, math.max(0, a)
-  l.far = nil
+  l.far, l.kept = nil, nil
   l.tried, l.hard, l.near0, l.d, l.d0, l.home, l.wasHome = nil, nil, nil, nil, nil, nil, nil
-  l.shutAt, l.redone = nil, nil
+  l.shutAt, l.redone, l.still, l.back = nil, nil, 0, nil
+  l.bent, l.had = bent(l), touched()
   if open then
+    l.told = nil
     l.full = l.most or l.full
     l.shut0 = a < M.JAM                                 -- (it was in its frame: bent, it may stick there)
     letGo(l)
@@ -554,11 +667,24 @@ function M.use(id, open, quiet)
     if l.kind ~= 'door' and not quiet then sounds.playSoundOnceFollowNode('event:>Vehicle>Latches>Hood>90s_03_open_lever', l.h1, 0.4) end
   else
     honest(l)
+    if l.prop then l.mode = 'ajar' tell() return end
     l.mode = 'shut'
-    if l.told and clock - l.told < M.AGAIN_S and stateOf(l) == 'open' and not l.slides then l.home, l.wasHome = M.HOME_S, true end
+    if l.bent and l.told and clock - l.told < M.AGAIN_S and stateOf(l) == 'open' and not l.slides then l.home, l.wasHome = math.max(M.HOME_S, math.abs(a) / M.HOME_RADS), true end
     l.told = clock
   end
   tell()
+end
+
+-- (one that stands open comes down on it when it's shut; one that's shut, or ajar, goes there now)
+function M.prop(id, rad)
+  local l = find(id)
+  if not l or gone(l) then return end
+  rad = tonumber(rad) or 0
+  local had = l.prop
+  l.prop = rad > 0.03 and math.min(rad, l.most or l.full) or nil
+  -- (stood open when we came to this car anew, over what holds it up: that's ajar, not open. A hatch's own struts have pushed it on by then)
+  local on = l.prop and l.kept and math.abs((angle(l))) > l.prop - M.ON_IT
+  if on or (l.prop or had) and l.mode ~= 'open' and stateOf(l) == 'shut' then M.use(id, false) end
 end
 
 -- (standing off, or on its way open: it's to shut; shut: to open. All its latches, the lever inside for a bonnet as well)
@@ -572,6 +698,16 @@ end
 
 function M.hold(s) hands = math.max(hands, tonumber(s) or 1) end
 
+function M.out(mine)
+  for _, l in ipairs(lids or {}) do
+    if not l.out and mine(l.own[1]) then
+      l.out, l.mode, l.tied, l.t, l.d, l.d0 = true, nil, nil, 0, nil, nil
+      honest(l)
+    end
+  end
+  if watched then tell() end
+end
+
 function M.watch(on)
   watched = on
   if on then tell(true) end
@@ -579,11 +715,12 @@ end
 
 -- One that stands open and nobody holds (a wreck's bonnet, a door left open as the workshop made the car anew, one that swung as you drove): held as it is.
 local function keepOpen(l)
-  if l.mode or l.off or (l.kind == 'door' and obj:getGroundSpeed() > 0.5) then return end
+  if l.mode or gone(l) or (l.kind == 'door' and obj:getGroundSpeed() > 0.5) then return end
   local a = angle(l)
   if a > 0.25 and not latched(l) then
     l.most = l.most or l.full
-    l.mode, l.t, l.from, l.full, l.a, l.w, l.i = 'open', 10, 0, math.min(a, 1.5), a, 0, 0
+    if l.prop and a > l.prop - M.ON_IT then return M.use(l.id, false) end      -- (it lies on what stands up out of the boot)
+    l.mode, l.t, l.from, l.full, l.a, l.w, l.i, l.kept = 'open', 10, 0, math.min(a, 1.5), a, 0, 0, true
   end
 end
 
@@ -591,14 +728,17 @@ function M.updateGFX(dt)
   if dt <= 0 or not lids then return end
   clock = clock + dt
   if hands > 0 then hands = hands - dt return end
-  for i = 1, #lids do if lids[i].mode then step(lids[i], dt) end end
+  local busy = false
+  for i = 1, #lids do local l = lids[i] busy = busy or not l.out and (l.mode == 'shut' or l.mode == 'open' and l.t < M.SWING_S + 1) end
+  listen(busy)
+  for i = 1, #lids do if lids[i].out then keepShut(lids[i], dt) elseif lids[i].mode then step(lids[i], dt) end end
   lookIn = lookIn - dt
   if lookIn <= 0 then
     lookIn = M.LOOK_S
     local s = {}
     for _, l in ipairs(lids) do
       look(l)
-      if not l.off and not l.mode then
+      if not gone(l) and not l.mode then
         honest(l)
         -- (shut a moment ago and it comes open: its latch hadn't caught)
         if l.shutAt and clock - l.shutAt < 3 and not latched(l) then
@@ -610,7 +750,7 @@ function M.updateGFX(dt)
       end
       keepOpen(l)
     end
-    for i, l in ipairs(lids) do s[i] = stateOf(l) .. tostring(l.tied) end
+    for i, l in ipairs(lids) do s[i] = stateOf(l) .. tostring(l.tied) .. tostring(l.mode == 'ajar') end
     s = table.concat(s, ' ')
     if s ~= told then told = s if watched then tell() end end
   end
@@ -624,9 +764,11 @@ local function begin()
     return
   end
   told, lookIn = nil, 0.6
+  if bfishShop and bfishShop.lidOff then M.out(bfishShop.lidOff) end
 end
 
-function M.onReset() begin() if watched then tell(true) end end
+function M.onExtensionUnloaded() listen(false) end
+function M.onReset() listen(false) begin() if watched then tell(true) end end
 M.onExtensionLoaded = begin
 M._lids = function() return lids end                  -- (tests)
 M._angle = angle

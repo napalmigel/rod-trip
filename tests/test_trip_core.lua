@@ -40,6 +40,10 @@ local function makeVehicle(model, pos)
   function o:getNodeCount() return 8 end
   function o:getNodePosition(i) return vec3((math.floor(i / 4) % 2 - 0.5) * size.x, (math.floor(i / 2) % 2 - 0.5) * size.y, (i % 2 - 0.5) * size.z) end
   function o:queueLuaCommand(s) self.cmds[#self.cmds + 1] = s end
+  function o:getRefNodeId() return 0 end
+  function o:setClusterPosRelRot(_, x, y, z) self.pos = vec3(x, y, z) end
+  function o:applyClusterVelocityScaleAdd() end
+  function o:setMeshAlpha() end
   function o:delete() vehicles[self.id] = nil if seat == self then seat = nil end end
   function o:getSpawnWorldOOBB()
     local me = self
@@ -66,7 +70,7 @@ local tod = { time = 0.15, play = false, dayLength = 1800 }
 core_environment = { getTimeOfDay = function() return { time = tod.time, play = tod.play, dayLength = tod.dayLength } end,
   setTimeOfDay = function(t) for k, v in pairs(t) do tod[k] = v end end }
 getObjectByClass = function() return tod end
-core_camera.getPosition = function() return vec3(seat.pos) + vec3(0, 0, 1.6) end
+core_camera.getPosition = function() return vec3((seat or walker).pos) + vec3(0, 0, 1.6) end
 local spheres = { s1 = vec3(0, 0, 0), s2 = vec3(2000, 0, 0), s3 = vec3(4000, 0, 0), s4 = vec3(6000, 0, 0) }
 local find = scenetree.findObject
 scenetree.findObject = function(n)
@@ -147,7 +151,7 @@ function T.a_begins()
   h.eq(mode.active(), true) h.eq(P().money, 60, 'the trip\'s purse') h.eq((P().camp or {}).chair or 0, 0)
   h.eq(core._hud().asleep, true) h.eq(mycar.awake, 0, 'your car sleeps') h.eq(seat, walker, 'on foot')
   local rec, o = mine()
-  assert(o, 'a car') assert((o.pos - walker.pos):length() < 3, 'by its door') h.eq(o:getActive(), true)
+  assert(o, 'a car') assert((o.pos - walker.pos):length() < 4.5, 'some steps from it') h.eq(o:getActive(), true)
   h.eq(tod.play, true) h.near(((tod.time + 0.5) % 1) * 24, career.BEGIN_H, 1e-6)
   assert(P().cars[rec.id], 'a boot of its own')
   h.eq(#state().road.stops, 3) h.eq(career.can(), false, 'one at a time')
@@ -186,6 +190,22 @@ function T.b_parkedAndGoneOnWith()
   run(2.5)
   h.eq(seat, o, 'in it again')
   h.near(state().log.km, 0.06, 1e-6)
+  -- (24 December 2026: the car was made once more, for what it had torn, with you in it already: you were left in nothing at all, no car, no feet)
+  local busy = true
+  cars.busy = function() return busy end
+  mode.switched(false) run(mode.DARK_S + 0.3)
+  h.eq(core.uiTrip('resume'), true)
+  run(mode.DARK_S + 6)
+  rec, o = mine()
+  assert(seat ~= o, 'not while it is still being put right') h.eq(core._hud().asleep, true, 'and dark till then')
+  busy = false
+  run(0.5)
+  h.eq(seat, o, 'then you sit in it')
+  run(3)
+  seat = nil
+  run(career.LOST_S + 0.5)
+  h.eq(seat, o, 'whatever took it from under you: back in it')
+  cars.busy = function() return false end
 end
 
 function T.c_aStopAndATow()
@@ -252,6 +272,55 @@ function T.c_needHelp()
   h.eq(career.view().help.why, 'It lies on its roof')
   o.getDirectionVectorUp = up
   h.eq(#errors, 0, errors[1])
+end
+
+function T.c_theBook()
+  -- the catalogue in the first car's boot, read with E, shut with the E that would open it again
+  local rec = mine()
+  local own
+  for _, t in ipairs(P().cars[rec.id].things) do if t.rec and t.rec.id == 'catalogue' then own = t.rec end end
+  assert(own, 'none in the boot') h.eq(own.model, rec.model)
+  seat = walker
+  run(1.2)
+  local gone, old = {}, ui_router.navigate
+  ui_router.navigate = function(r) gone[#gone + 1] = r return old and old(r) end
+  local cat, was, cars = require('beamngFishing/trip/catalogue'), nil, require('beamngFishing/trip/cars')
+  was = { cat.there, cars.configOf }
+  cat.there, cars.configOf = function() return true end, function() return nil end
+  local thing = require('beamngFishing/profile').record(P(), 'camp', 'catalogue')
+  thing.model = rec.model
+  local id = core._items.spawn('catalogue', thing, walker.pos + vec3(0, 1, 1), vec3(0, 1, 0))
+  core._items.pickUp(id, vec3(0, 1, 0))
+  h.eq(core._items.carried(), id)
+  run(0.3)
+  local keys = core.itemKeys(id, true)
+  h.eq(keys[1].key, 'E') h.eq(keys[1].text, 'Read it')
+  core.take()
+  h.eq(gone[#gone], core.BOOK_ROUTE)
+  core.bookOpened(true)
+  run(0.5)
+  local n = #gone
+  core.bookOpened(false)
+  core.take()
+  h.eq(#gone, n, 'the same E opened it again')
+  run(1)
+  core.take()
+  h.eq(#gone, n + 1)
+  core.bookOpened(false)
+  ui_router.navigate, cat.there, cars.configOf = old, was[1], was[2]
+  core._items.remove(id)
+  require('beamngFishing/profile').forget(P(), thing.key)
+  run(1)
+  h.eq(#errors, 0, errors[1])
+end
+
+-- A wreck you had looked into and walked away from: what lies in it is there, not in the inventory's list for ever ('not on this map: take your things out' is for your own cars, without a road).
+function T.c_farCarsAreNotInTheList()
+  local bag = require('beamngFishing/bag')
+  P().cars.wfar = { name = 'Bruckell Moonhawk', things = { { kind = 'gear', rec = { kind = 'camp', id = 'catalogue', model = 'moonhawk' } } } }
+  local v = bag.view()
+  for _, s in ipairs(v.sides) do assert(s.id ~= 'car:wfar', 'it is far off') end
+  P().cars.wfar = nil
 end
 
 function T.ca_oneWhoStopped()
@@ -323,11 +392,17 @@ end
 function T.e_startedOver()
   local was = mine()
   seat = walker
+  local to = 'nowhere'
+  core_groundMarkers = { setPath = function(at) to = at end }
+  core.uiTrip('gps')
+  assert(to and to.x, 'the arrows lead to the stop')
   h.eq(core.uiTrip('over'), true)
   run(0.5)
   h.eq(mine(), was, 'still there while it gets dark')
   run(mode.DARK_S + 0.3)
   h.eq(core._hud().asleep, true) h.eq(P().money, 60) h.eq(state().log.km, 0) h.eq(#P().dropped, 0, 'nothing lies about')
+  h.eq(to, nil, 'the old road\'s arrows are gone')
+  core_groundMarkers = nil
   assert(mine() ~= was, 'another car') h.eq(mycar.awake, 0) h.eq(count('bfish_item'), 0)
   local n = 0
   for _, m in ipairs({ 'covet', 'pessima', 'miramar', 'legran', 'moonhawk' }) do n = n + count(m) end
@@ -371,6 +446,11 @@ function T.ea_onThePlanet()
   h.near((walker.pos - vec3(12, 700, 3)):length(), 0, 1e-6, 'BeamNG.Earth sets you down')
   towns = {}
   core.onBeamNGEarthTeleported({ lat = 47, lon = 8 })
+  run(0.5)
+  h.eq(select(2, mine()), nil, 'the roads here are not made yet: it waits')
+  h.eq(mode.blind(), true, 'and you see nothing of it')
+  core.onNavgraphReloaded()
+  run(0.2)
   o = select(2, mine())
   assert(o and (o.pos - walker.pos):length() < 4, 'the car came along') h.eq(state().road, nil)
   for i = 1, 6 do towns[i] = { name = 'Dorf ' .. i, lat = 47 + i * 0.05, lon = 8, class = 'village', population = 900 } end
@@ -420,7 +500,11 @@ function T.ea_onThePlanet()
   run(mode.DARK_S + 0.3)
   o = select(2, mine())
   assert(o and (o.pos - seat.pos):length() < 6, 'there, where you are') h.eq(seat, walker)
+  -- it ends far from where it began: your own car, that waited there, stands beside you
+  local at = vec3(walker.pos)
   core.uiTrip('end')
+  h.eq(seat, mycar) assert((mycar.pos - at):length() < 8, 'your own car is with you: ' .. tostring(mycar.pos))
+  mycar.pos = vec3(50, 50, 0)
   getCurrentLevelIdentifier, beamngEarth_api, spheres = level, nil, names
   h.eq(#errors, 0, errors[1])
 end

@@ -114,6 +114,55 @@ local function same(A, B, eps)
   end
 end
 
+-- (24 December 2026, a road somebody played: the car had been left with its wheel turned, and from then on straight ahead was 17 degrees to the right)
+function T.a_turned_wheel_is_no_bent_rod()
+  local function rack(L, state) local c = L.beam('b1', 'b2') _G.hydros = { hydros = { { bcid = c, inputSource = 'steering_input', state = state }, { cid = 3, state = 0.2 } } } return c, hydros.hydros[1] end
+  local a = car()
+  local c = rack(a, 0.918)
+  a.rest[c] = a.ref[c] * 0.918
+  a.M.save('turn.json', 't1')
+  local s = jsonReadFile('turn.json')
+  h.near(s.turn['b1|b2'], 0.918, 1e-6) h.eq(s.beams['b1|b2'], nil, 'not bent')
+  local b = car()
+  local d, rod = rack(b, 1)
+  restore(b, 'turn.json', 't1', { here = true })
+  h.near(rod.state, 0.918, 1e-6, 'as far turned as it was: the game brings it home') h.near(b.rest[d], b.ref[d], 1e-6, 'its own length is its own')
+  -- a rod that is bent stays bent, whichever way the wheel was turned
+  a = car()
+  c = rack(a, 0.918)
+  a.rest[c] = a.ref[c] * 1.03 * 0.918
+  a.M.save('turn.json', 't1')
+  b = car()
+  d, rod = rack(b, 1)
+  restore(b, 'turn.json', 't1', { here = true })
+  h.near(rod.state, 0.918, 1e-6) h.near(b.rest[d], b.ref[d] * 1.03, 1e-6)
+  -- a file from before: the turn is in the length
+  s = jsonReadFile('turn.json')
+  s.turn, s.beams['b1|b2'] = nil, a.ref[c] * 0.918
+  jsonWriteFile('turn.json', s)
+  b = car()
+  d, rod = rack(b, 1)
+  restore(b, 'turn.json', 't1', { here = true })
+  h.near(rod.state, 0.918, 1e-6) h.near(b.rest[d], b.ref[d], 1e-6)
+  -- what goes much farther than a steering rack (lamps that come up), and is wanted just there: the engine hears it at once
+  a = car()
+  c, rod = rack(a, 2.1)
+  a.rest[c] = a.ref[c] * 2.1
+  a.M.save('turn.json', 't1')
+  b = car()
+  d, rod = rack(b, 2.1)
+  rod.inLimit, rod.outLimit, rod.fsetRelDeformedDisplacement = 0, 2.2, function(_, cid, to) b.rest[cid] = b.rest[cid] * to end
+  restore(b, 'turn.json', 't1', { here = true })
+  h.near(rod.state, 2.1, 1e-6) h.near(b.rest[d], b.ref[d] * 2.1, 1e-6)
+  a = car()
+  c, rod = rack(a, 0)                                  -- (drawn in altogether)
+  a.rest[c] = 0
+  a.M.save('turn.json', 't1')
+  s = jsonReadFile('turn.json')
+  h.eq(s.beams['b1|b2'], nil) h.eq(s.turn['b1|b2'], 0)
+  _G.hydros = nil
+end
+
 function T.a_dented_and_torn_car_comes_back_as_it_was()
   local a = car()
   a.tied[next(a.tied) or 'x'] = nil
@@ -412,6 +461,51 @@ function T.the_jack_lifts_it_and_holds_it()
   for c in pairs(a.vel) do a.vel[c] = vec3(0.5, 0, 0) end
   run(1)
   h.near(a.p('b1').x - x, 0.5, 1e-6)
+end
+
+-- A bonnet taken off out of sight: nothing stands on it, the eyes go through it, it's no lid any more; a bumper's metal stays as it was.
+function T.a_lid_out_of_sight_is_not_run_into()
+  local L = car()
+  local hc, b1 = L.byName.hc.cid, L.byName.b1.cid
+  v.data.triangles = { [0] = { cid = 0, id1 = b1, id2 = L.byName.b2.cid, id3 = L.byName.b3.cid }, { cid = 1, id1 = L.byName.h1.cid, id2 = L.byName.h2.cid, id3 = L.byName.h3.cid } }
+  local gone, asked = {}, nil
+  obj.breakCollisionTriangle = function(_, c) gone[#gone + 1] = c end
+  bfishLids = { out = function(f) asked = f end }
+  L.M.hide('/x_body/x_hood/', nil, true)
+  h.eq(#gone, 0, 'no lid') h.eq(asked, nil) h.eq(L.M.lidOff(hc), false)
+  L.M.hide('/x_body/x_hood/', nil, true, true)
+  h.eq(#gone, 1) h.eq(gone[1], 1, 'its own only') h.eq(asked(hc), true) h.eq(asked(b1), false) h.eq(L.M.away('/x_body/x_hood/x_glass/'), true)
+  bfishLids = nil
+end
+
+-- A harder spring in the old one's place: the same nodes, its own lengths. What stayed on it (an exhaust under a new manifold) keeps what it had.
+function T.a_small_part_in_anothers_place_has_its_own_lengths()
+  local function bent()
+    local a = car()
+    for _, k in ipairs({ 'h1|h2', 'b5|b6' }) do local c = a.beam(k:sub(1, 2), k:sub(4, 5)) a.rest[c] = a.rest[c] + 0.03 end
+    a.broken[a.beam('h2', 'h4')] = true
+    a.M.save('s.json', 'tn')
+    return a
+  end
+  local a = bent()
+  local b = car()
+  restore(b, 's.json', 'tn', { here = true, add = { { path = '/x_body/x_hood/', nodes = {}, beams = {}, torn = {}, cond = {}, new = true } } })
+  h.near(b.rest[b.beam('h1', 'h2')], b.ref[b.beam('h1', 'h2')], 1e-6, 'as it is made') h.eq(b.torn(), 0, 'and whole')
+  h.near(b.rest[b.beam('b5', 'b6')], a.rest[a.beam('b5', 'b6')], 1e-6, 'the car as it was')
+  a = bent()
+  b = car()
+  restore(b, 's.json', 'tn', { here = true, add = { { path = '/x_body/', nodes = {}, beams = {}, torn = {}, cond = {}, new = true, keep = { '/x_body/x_hood/' } } } })
+  h.near(b.rest[b.beam('h1', 'h2')], a.rest[a.beam('h1', 'h2')], 1e-6, 'what stayed on it') h.eq(b.torn(), 1)
+  h.near(b.rest[b.beam('b5', 'b6')], b.ref[b.beam('b5', 'b6')], 1e-6)
+end
+
+function T.an_engine_without_its_ecu_is_not_seized()
+  local L = car()
+  local e = { disable = function(self) self.isDisabled = true end }
+  powertrain = { getDevice = function() return e end }
+  L.M.dead() h.eq(e.isDisabled, true) h.eq(L.M.still, true)
+  L = car()                                              -- (one that had seized before is that still)
+  L.M.dead() h.eq(L.M.still, false)
 end
 
 -- A bent beam said again is no blow: the engine doesn't hear of it till the car stands still, and hears again after (Magpie, 24 December 2026: 1.125 to 1.35 of friction each time a road was gone on with).

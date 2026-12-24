@@ -429,6 +429,16 @@ function M.detail(id)
   end
 end
 
+-- Do you sit in your chair, or by a fire that burns? (Somebody is there, though no key is pressed: trip/rest.lua.)
+function M.watched(p)
+  if seat then return true end
+  for id, it in pairs(items.all()) do
+    local f = it.kind == 'fire' and it.data.lit and p and items.frame(id)
+    if f and (f.centre - p.pos):length() < hearth.WARM_M then return true end
+  end
+  return false
+end
+
 -- What the camp does for you now (hearth.helps). also(helps): what a trip makes of it (trip/robot.lua: a squeaky one scares the fish).
 M.also = nil
 function M.helps()

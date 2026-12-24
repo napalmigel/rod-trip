@@ -188,6 +188,8 @@ end
 -- looking (the engine's rays and heights)
 
 M.water = nil               -- fn(x, y) -> the surface's z there or nil (world.lua gives core.lua's)
+M.tree = nil                -- fn(x, y, z, dx, dy) -> does a tree stand where the car would? (BeamNG.Earth's: a ray goes past a thin trunk, or through one that isn't solid yet)
+M.house = nil               -- fn(x, y) -> is there a house that's drawn but has no walls yet? (BeamNG.Earth's: planet.lua)
 
 local function ground(x, y, z)
   local g = be:getSurfaceHeightBelow(vec3(x, y, z))
@@ -212,6 +214,7 @@ function M.carFits(x, y, z, dx, dy, wet)
   local rx, ry = dy, -dx
   local c = ground(x, y, z)
   if not c then return nil, 'no ground' end
+  if M.house and M.house(x, y) then return nil, 'house' end
   local f, b = ground(x + dx * L, y + dy * L, c + 1.6), ground(x - dx * L, y - dy * L, c + 1.6)
   local r, l = ground(x + rx * W, y + ry * W, c + 1), ground(x - rx * W, y - ry * W, c + 1)
   if not (f and b and r and l) then return nil, 'no ground' end
@@ -237,6 +240,7 @@ function M.carFits(x, y, z, dx, dy, wet)
     end
   end
   if ray(x, y, c + 0.4, 0, 0, 1, 2.2) < 2.2 then return nil, 'low' end
+  if M.tree and M.tree(x, y, c, dx, dy) then return nil, 'tree' end
   -- (up: over the ground's two slopes)
   local ux, uy, uz = -(along * dx + across * rx), -(along * dy + across * ry), 1
   local n = math.sqrt(ux * ux + uy * uy + 1)

@@ -1,10 +1,10 @@
 -- What you keep in your cars: a thing in your hands put in a car (E, looking at it), and taken out again. It leaves
 -- the world and is in the car: it can't fall out on a jump, a reset or a teleport don't lose it, and it is still there
--- the next time you play; places.lua says where in it, to be seen. (Set loose in a pickup's bed or an open boot it is an item like any other: items.lua ties
--- it there, and it can fly out.) A car has so much room, by its size.
+-- the next time you play. The big things lie where places.lua says, and are seen there; the small ones are on one page of squares (grids.lua).
+-- Nothing in a car pushes anything else in it: a small thing has no body in the world while it's in there, a big one is a ghost at most (outing.lua).
 -- The state is the profile's p.cars = { [key] = { name, things = { thing... } } }, a car known by its model. A thing:
 -- { kind = <a container's: its contents are the profile's>, or 'fish' (c: the catch), or 'gear' (rec: the dropped
--- record of a rod, a reel, a bait pack, ice, camp gear) }. Pure (tests/test_stow.lua); trunk.lua is the game side.
+-- record of a rod, a reel, a bait pack, ice, camp gear) }, and at, slot: where in the car it is (places.lua, grids.lua). Pure (tests/test_stow.lua); trunk.lua is the game side.
 local M = {}
 local gear = require('beamngFishing/gear')
 local camp = require('beamngFishing/camp')
@@ -148,6 +148,16 @@ function M.put(p, key, name, thing, room, loose)
   return true
 end
 
+-- A thing that came to rest in the car by itself: as it is, a pack of bait beside the one that's there. Its dropped record goes with it.
+function M.add(p, key, name, thing)
+  p.cars = type(p.cars) == 'table' and p.cars or {}
+  if thing.kind == 'gear' then M.unlist(p, thing.rec) end
+  local car = p.cars[key] or { things = {} }
+  p.cars[key] = car
+  car.name = name or car.name or key
+  car.things[#car.things + 1] = thing
+end
+
 -- Take the i-th thing out (nil: the last put in): it, or nil. Gear is on p.dropped again (it lies in the world, or is
 -- in your hands, from now on).
 function M.take(p, key, i)
@@ -157,7 +167,7 @@ function M.take(p, key, i)
   local t = car.things[i]
   if not t then return nil end
   table.remove(car.things, i)
-  t.at, t.slot = nil, nil                              -- (its place in the car: places.lua, grids.lua; there's room for another)
+  t.at, t.slot = nil, nil                              -- (its place in the car: places.lua; there's room for another)
   for _, o in ipairs(car.things) do if o.at == false then o.at = nil end end
   if #car.things == 0 then p.cars[key] = nil end
   if t.kind == 'gear' then

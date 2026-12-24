@@ -5,6 +5,7 @@
 -- The world's origin moves on BeamNG.Earth, so ids and what's kept are by latitude and longitude (world.lua keeps its records so: M.stamp, M.fresh).
 -- The pure part (what a place is, the cells, a footprint's box) is tested with a stand-in planet: tests/test_trip_earth.lua.
 local spots = require('beamngFishing/trip/spots')
+local planet = require('beamngFishing/trip/planet')
 
 local M = {}
 
@@ -21,6 +22,9 @@ M.BIG_M = 160               -- m: a footprint longer than this is left out
 M.SITES_AT_ONCE = 2
 M.KEEP = 800                -- places remembered for near()
 M.WAIT_S = 12               -- s an answer is waited for
+M.WALLS_S = 45              -- s the walls of a cell's houses are waited for before its roadsides are looked at ...
+M.AGAIN_S = 5               -- ... and how often it's asked
+M.WALLS_M = 60              -- m round its middle
 
 -- What to ask for (Overture's basic categories: coarse, market.lua has found), and what each is for us: { category, words in the name or nil, kind }, the first that fits.
 M.CATEGORIES = { 'gas_station*', 'fuel*', 'automotive*', 'auto_*', 'car_*', 'truck*', 'tire*', 'junk*', 'salvage*', 'scrap*', 'towing*', 'farm*', 'warehouse*', 'storage*', 'industrial*', 'campground*', 'rv_park*' }
@@ -97,6 +101,8 @@ local S = nil               -- { cells = { [id] = true }, sites = { [id] = { lat
 local seen, api_ = {}, nil  -- the places that came in sight, the last KEEP of them (near); BeamNG.Earth's API as it was last asked
 
 function M.forget() S, seen = nil, {} end
+-- These sites were forgotten (world.lua): looked at again if you come back.
+function M.anew(ids) for _, id in ipairs(S and ids or {}) do S.cells[id], S.sites[id] = nil, nil end end
 
 -- The origin moved: what is half looked at is looked at again (its points were the old origin's).
 function M.rebased()
@@ -170,6 +176,17 @@ local function askBuildings(api, lat, lon, radius, site)
   end)
 end
 
+-- Have the houses there got their walls? (Without them a wreck would be put into a kitchen.) If not, it's asked again soon, but not for ever.
+local function walls(api, id, lat, lon, r)
+  local x, y = api.toGame(lat, lon, 0)
+  if not x or planet.solid(api, x, y, r or M.WALLS_M) then return true end
+  local now = os.clockhp()
+  S.bare[id] = S.bare[id] or now
+  if now - S.bare[id] > M.WALLS_S then return true end
+  S.again = S.again or now + M.AGAIN_S
+  return false
+end
+
 -- The verges round pos: every cell near enough and not looked at yet, as steps that end with its site.
 local function lookAtRoads(api, pos)
   local m = map and map.getMap and map.getMap()
@@ -181,7 +198,7 @@ local function lookAtRoads(api, pos)
     -- (where the graph itself stops, far from you, every road looks like a track's end)
     if lat and not (c.kind == 'end' and (c.x - pos.x) ^ 2 + (c.y - pos.y) ^ 2 > M.END_NEAR_M ^ 2) then
       local id, mla, mlo = M.cellOf(lat, lon)
-      if open[id] == nil then open[id] = not S.cells[id] and geoDist(api, mla, mlo, pos) < M.CELL_NEAR_M end
+      if open[id] == nil then open[id] = not S.cells[id] and geoDist(api, mla, mlo, pos) < M.CELL_NEAR_M and walls(api, id, mla, mlo) end
       if open[id] then
         c.id, c.cell = M.key(c.kind == 'end' and 'e' or 'v', lat, lon), id
         cells[id] = cells[id] or {}
@@ -242,12 +259,12 @@ function M.work(ms, pos, api, known)
   api_ = api
   local lat, lon = api.toGeo(pos.x, pos.y, pos.z)
   if not lat then return nil end
-  S = S or { cells = {}, open = {}, sites = {}, queue = {}, at = 1, ready = {}, asks = {} }
+  S = S or { cells = {}, open = {}, sites = {}, queue = {}, at = 1, ready = {}, asks = {}, bare = {} }
   S.pos = pos
   local function far(from) return not from or geoDist(api, from[1], from[2], pos) end
   local v = far(S.vergeAt)
-  if v == true or v > M.VERGE_EVERY_M then
-    S.vergeAt = { lat, lon }
+  if (v == true or v > M.VERGE_EVERY_M or S.again and os.clockhp() > S.again) and planet.roads() then      -- (not the roads of the place before)
+    S.vergeAt, S.again = { lat, lon }, nil
     if known then for id in pairs(known) do S.cells[id] = true end end
     lookAtRoads(api, pos)
   end
@@ -263,7 +280,7 @@ function M.work(ms, pos, api, known)
       if #s.boxes == 0 and not s.asked then
         if not asking(id) then askBuildings(api, s.lat, s.lon, 60, s) end
       elseif #s.boxes == 0 then s.step = 'done'
-      else busy = busy + 1 lookAtSite(api, s) end
+      elseif walls(api, id, s.lat, s.lon, 10) then busy = busy + 1 lookAtSite(api, s) end
     end
   end
   local t0 = os.clockhp()

@@ -78,6 +78,50 @@ function M.lookAt(camPos, camFwd, reach)
   return best and M.car(best) or nil
 end
 
+-- How you stand to a car: d, your eyes from its box's middle, v, the way you look (both in the box's own axes: across, along, up), h: half its size. Returns m over the ground to its
+-- outside (0: you're over it, or in it), how squarely you look its way (1: straight at its nearest side; -1: away from it; looking down at your feet: 1), and m along your look, level,
+-- till it meets the box (nil: past it). Pure.
+function M.stand(d, v, h)
+  local x = math.max(-h[1], math.min(h[1], d[1])) - d[1]
+  local y = math.max(-h[2], math.min(h[2], d[2])) - d[2]
+  local m, l = math.sqrt(x * x + y * y), math.sqrt(v[1] * v[1] + v[2] * v[2])
+  if m < 1e-3 or l < 0.2 then return m, 1, m < 1e-3 and 0 or nil end
+  local t0, t1 = 0, math.huge
+  for i = 1, 2 do
+    local w = v[i] / l
+    if math.abs(w) < 1e-6 then
+      if math.abs(d[i]) > h[i] then t1 = -1 end
+    else
+      local a, b = (-h[i] - d[i]) / w, (h[i] - d[i]) / w
+      if a > b then a, b = b, a end
+      t0, t1 = math.max(t0, a), math.min(t1, b)
+    end
+  end
+  return m, (x * v[1] + y * v[2]) / (m * l), t0 <= t1 and t0 or nil
+end
+
+-- The car you stand at, whichever side of it: no farther than near m from its outside, and you look at it or roughly its way (turn: M.stand's). Of two the one you look at. M.car's and
+-- m to its outside, or nil.
+function M.beside(camPos, camFwd, near, turn)
+  if not (be and be.getObjectCount) then return nil end
+  local best, bestS, bestM
+  for i = 0, be:getObjectCount() - 1 do
+    local o = be:getObject(i)
+    if M.usable(o) then
+      local bb = o:getSpawnWorldOOBB()
+      local d, h, a = camPos - bb:getCenter(), bb:getHalfExtents(), { bb:getAxis(0), bb:getAxis(1), bb:getAxis(2) }
+      local up = math.abs(d:dot(a[3])) - h.z
+      if up < M.OVER_M then
+        local m, facing, t = M.stand({ d:dot(a[1]), d:dot(a[2]) }, { camFwd:dot(a[1]), camFwd:dot(a[2]) }, { h.x, h.y })
+        local s = m <= near and (t or facing >= turn and 10 + m - facing) or nil
+        if s and (not bestS or s < bestS) then best, bestS, bestM = o, s, m end
+      end
+    end
+  end
+  if best then return M.car(best), bestM end
+end
+M.OVER_M = 2.5              -- m your eyes may be over a car's roof (or under its floor) and you still stand at it
+
 -- The cars within m of pos by their sides, the nearest first (M.car's).
 function M.near(pos, within)
   local out = {}

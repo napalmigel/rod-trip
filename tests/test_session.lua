@@ -72,6 +72,26 @@ function T.theHudIsThereAtOnce()
   ui_appLayouts = nil
 end
 
+-- A map with a layout of its own (BeamNG.Earth): the bar is there once you're on foot, also if the layout comes late; taken out again, it stays out.
+function T.theHudIsThereOnFoot()
+  local added, layout, shown = {}, '/x/one.uilayout.json', nil
+  ui_appLayouts = { getCurrentLayout = function() return { filename = layout, type = 'x', apps = {} } end, addApp = function(file) added[#added + 1] = file return true end,
+    setCurrentLayout = function(file) shown = file end }
+  core.barThere(false) run(3)
+  local n = #added
+  core.barThere(true) run(0.5)
+  core.barThere(true) h.eq(#added, n, 'not in the first moment')
+  for _ = 1, 4 do run(0.5) core.barThere(true) end
+  h.eq(added[#added], '/x/one.uilayout.json')
+  h.eq(shown, '/x/one.uilayout.json', 'and on the screen')
+  n, layout = #added, '/x/late.uilayout.json'
+  for _ = 1, 20 do run(0.5) core.barThere(true) end
+  h.eq(#added, n + 1) h.eq(added[#added], '/x/late.uilayout.json')
+  core.barThere(false) for _ = 1, 24 do run(0.5) core.barThere(true) end
+  h.eq(#added, n + 1, 'once for each')
+  ui_appLayouts = nil
+end
+
 function T.aServerWithoutThePlugin()
   net.on, net.out = true, {}
   run(60)

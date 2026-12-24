@@ -44,7 +44,7 @@ On foot (press **F** to get out of the car):
 | **Looking off to the side** while a fish runs | Side strain: turn the rod the other way from its run (the arrows by *Let it run*) and it tires faster |
 | **Q** | Reel the line back in, or call off a swing |
 | **Mouse** | Look around (no button needed on foot; turn it off in the phone's settings) |
-| **Left mouse** on an item | Hold to carry a fish, a container, a rod, a reel, a bait pack, a bag of ice or camp gear; let go to drop it. **Right mouse** throws it, **R + mouse** turns it, the **wheel** holds it nearer or farther. |
+| **Left mouse** on an item | Hold to carry a fish, a container, a rod, a reel, a bait pack, a bag of ice or camp gear; let go to drop it; over an open boot, a bed or a seat it's in the car (a big thing at a good place in there, a small one among the small things). A big thing in an open boot or bed: it takes it out. **Right mouse** throws it, **R + mouse** turns it, the **wheel** holds it nearer or farther. |
 | **E** on an item | Take it: a fish, a rod, a reel, a bait pack, a bag of ice, gear, a part; onto the hotbar when there's room there, and with something in your hands too. Open the cooler or the freezer; take a fish out of the keepnet or the livewell. With a reel in your hands, looking at a rod that lies there: onto it, the old one in your hands. |
 | **Z** | Put away what's in your hands: back on its slot of the hotbar, or into your backpack; the rod too. (What's too big for a backpack can only be let go of.) |
 | **E** on a bank stick | With the rod in hand and the line in or out: set the rod in it, hands free; the bell on its tip rings at a bite. **E** again or the **left mouse** on it takes the rod back (on a bite: the strike). |
@@ -64,14 +64,19 @@ On foot (press **F** to get out of the car):
 | **H** | Take the last rod out again, or put it away |
 | **Q** with a fish on the line | Let it go |
 | **I** | The inventory: your backpack beside what you stand at (containers, cars, the ground, a market's trader with the day's orders). In a car too: your backpack beside its boot and seats. The game keeps running while it's open. |
-| In the inventory | **Drag** a thing to another grid, onto a number, a reel onto **Reel** (the rod you use), or outside the panels to drop it. **Double click** sends it across. **Right click** lists what can be done with it, and how many. **Shift** + drag asks how many, **Ctrl** + drag takes half. Pointed at a thing: **1 – 8** puts it on that slot, **G** or **Delete** drops it. |
+| In the inventory | **Drag** a thing to another place, onto a number, a reel onto **Reel** (the rod you use), or outside the panels to drop it. **Double click** sends it across. **Right click** lists what can be done with it, and how many. A car has two parts: the big things that lie in it, a card each, and squares for the small ones, with a button that sorts them. **Shift** + drag asks how many, **Ctrl** + drag takes half. Pointed at a thing: **1 – 8** puts it on that slot, **G** or **Delete** drops it. |
 | **N** | Your own lamp, on and off (on foot and in the boat; in a car N stays the headlights). |
 | **K** | The phone, on foot and in a car: the forecast, the market (sell, buy, its orders), the fishing events, your spots, the species, the goals, the settings and the controls. Its **Map** opens the game's own map (BeamNG.Earth's there). |
-| **U** | On the road: your cord into the cigarette lighter of the car you sit in or stand by, into the bioreactor beside you, and out again; beside your car with a flat battery, some of your own charge into it. Held, sitting in a car that stands: you doze till dawn or dusk. |
+| **U** | On the road: your cord into the cigarette lighter of the car you sit in or stand by (full in 12 minutes; it goes back in by itself when you sit in that car again, its engine running), into the bioreactor beside you (10 seconds, if it has that much in its cell), and out again; beside your car with a flat battery, some of your own charge into it. Held, sitting in a car that stands: you doze till dawn or dusk. |
 | **O** | On the road, in your car or standing at it: the next station on its radio, and off. It plays on while you fish beside it, and eats the battery. |
 | **Y** | On the road, sitting in a car: the door of your seat, open and shut. From outside use its handle (the game's own, left mouse), or **E** anywhere on a door, a bonnet or a boot lid, whatever is in your hands. |
-| The unbolter in your hands | On the road, at a car: hold the **left mouse** on a part to take it off. It finds what sits behind the panels too, an engine, a gearbox, an exhaust; the **wheel** goes through what's there one behind the other. |
+| The unbolter in your hands | On the road, at a car: hold the **left mouse** on a part to take it off. It finds what sits behind the panels too, an engine, a gearbox, an exhaust; the **wheel** goes through what hangs on it (ECU, intake, struts, brakes, a dashboard) and what's behind. A big part on the ground can be taken apart the same way: long block, flywheel, tyres. On a part that's set in loose: held, it bolts it on. |
+| A part of a car in both hands | On the road: the **left mouse** lifts it, an engine too (you walk slowly then). At its place on a car it shows see-through, orange where it goes, grey with the reason where it doesn't yet: **E** sets it in, loose. The **right mouse** puts it down before you, or into the open boot or bed you look at. |
+| A part set in loose | With the unbolter: held on it, the **left mouse** bolts it on. With empty hands: the **left mouse** held bolts it on by hand, three times slower; **E** takes it out again. Till it's bolted on it falls out when the car moves. |
+| A jerry can in your hands | On the road, at an open bonnet or a filler cap: hold the **left mouse**, it pours into the car, or takes out of it: **R** turns that round, the arrow on its card shows which. Taking out with an empty can, the **wheel** chooses oil or coolant. At a pump or a pond the **left mouse** held fills it. Anywhere else **R** tips it out. |
 | The jack in your hands | On the road, at a car: the **left mouse** sets it under the sill, held on it it pumps the car up; **E** on it lets the car down, and takes it. |
+| **E** with a parts catalogue in hand | On the road: read it. (In the backpack: right click, *Read it*.) **Esc** or **E** shuts it. |
+| **E** on a part on a stand's tarpaulin | Buy it, for the price on its card. What you ordered lies there too: **E**, or just lift it. |
 | **E** with the tow rope in hand | On the road: at a car's front or back, low, one hook; at another car the other. Then drive off gently: the car behind rolls, steers and brakes by itself. **E** at either end takes it off; a snapped rope is knotted once with the left mouse held. |
 
 The number keys, G, H, I, K, N and Z belong to the fishing mod only while you're on foot or in the boat. In a car, 1–9 still switch the
@@ -94,8 +99,10 @@ a dent in its corner, and that's what you have; that and your rod. You're a mach
 - **A road to drive,** from one place with a name to the next, the last one by the water. At each stop there's a lunchbox with a stone on it: a word
   from No. 7, who drove here before you, and something it could spare. Leave what you can. On BeamNG.Earth the stops are real towns.
 - **You drive what you find.** No car from a menu, no reset: what's bent stays bent till you mend it. Wrecks stand by the road, each with something in it still
-  good, and a note now and then that tells of a better one. Jack the car up, take the part off with the impact gun, carry it over, bolt it on: a wheel, a door, a
+  good, and a note now and then that tells of a better one. Jack the car up, take the part off with the impact gun, carry it over in both hands, set it in, bolt it on: a wheel, a door, a
   radiator, a whole engine (a bigger one, if you find it). The stitcher mends torn mounts. Drive a wreck thirty metres and it's yours.
+- **Every part there is for it.** A car's parts catalogue lies in its boot: take it in your hands and press **E**. It shows what's in the car, what else goes there, what that costs and what it changes. Tick what you'd have,
+  order it and fetch it at the next stop, or keep an eye out for it: it may lie at a market's stand, used, for half, or still be in a wreck. Cars from mods have one too.
 - **A car wants something.** Fuel, oil, coolant, a battery. It boils without water, it wears without oil, it leaks when it likes and tells you by the smell. A can and
   a pond will do for a while. A tyre goes soft; a can of sealant fills it. A flat battery: push it, or give it some of your own charge.
 - **Two cars, one driver.** The tow rope hooks one car on behind another, a real pull between the two. It snaps when you're rough with it.
@@ -116,7 +123,7 @@ Your own cars, money and tackle wait as you left them. Each map keeps its own ro
 - **22 kinds of fish.** The water, the depth, the hour, the weather and your bait decide what bites.
 - **A real fight.** Ease off when the fish runs and turn the rod against it. Too tight, and the line snaps.
 - **Everything you own is physical.** Carry it, throw it, or lose it off the back of your pickup.
-- **Your car is your storage.** The boot, the bed and the seats hold what really fits.
+- **Your car is your storage.** Let go of an engine over an open boot and it's in there; what stands up out of it, or sticks out behind, keeps the lid ajar. Small things go on squares, as in the backpack. Nothing in there pushes anything about, but all of it weighs: with an engine in the boot the tail hangs low.
 - **Fish spoil.** Ice, a keepnet or a freezer keeps the catch worth something.
 - **Shops buy your catch,** real ones on BeamNG.Earth, with new orders every day.
 - **Fishing events.** Contests, runs and clean-ups within 200 km, and a few after real ones round the world.
@@ -169,13 +176,16 @@ needs and what goes from hand to hand: [server/README.md](server/README.md). Wha
 | `…/market.lua`, `stalls.lua` | The markets' rules (prices, orders, the day, where buyers go) and their stalls (beside roads from `map.getMap`, BeamNG.Earth's places, the models and names) |
 | `…/outing.lua` | What `core.lua` calls for the car, the boat and the goals: the keys, the cards at the crosshair, the frame |
 | `…/stow.lua`, `trunk.lua` | What's packed in each car (rules, kept in the profile); the cars in the world: which you look at, its room, its name |
-| `…/grids.lua` | A car's compartments as grids of cells, and which cells each thing takes: the rule for what fits |
-| `…/places.lua`, `props.lua` | Where things stand in a car, from career's cargo boxes and the seats of the car's own parts; the models' sizes (generated) |
+| `…/grids.lua` | The squares of the backpack, the tackle tray and a car's small things, and which each thing takes |
+| `…/places.lua`, `props.lua` | Where the big things lie in a car, what fits and what's in the way: from career's cargo boxes and the seats of the car's own parts; the models' sizes (generated) |
+| `…/floors.lua` | How big a boot or a bed really is: its floor followed over the car's own triangles, its edge, what's over it with the lid up |
+| `…/ajar.lua`, `lua/vehicle/extensions/bfishLoad.lua` | How far a lid stays open over what stands up out of the boot; what lies in a car weighs on it where it lies |
+| `…/spill.lua` | What a crash or a roll throws off an open bed |
 | `…/pockets.lua`, `tray.lua` | The backpack (fish and containers in it, what weighs and slows); the cooler's tackle tray |
 | `…/bag.lua` | The inventory's glue: what's within reach, moving a thing from one place to another, the screen's data |
 | `…/phone.lua` | The phone's data: the forecast, the market, the spots |
 | `…/trade.lua` | Selling and buying, the same by hand, beside the backpack and on the phone: what a thing brings, who takes it, what's listed |
-| `…/trip/` | Life on the road: `mode.lua` loads its five areas and saves it, `career.lua` (the road, money, help), `workshop.lua` and `cars.lua` (parts off and on, a car as a record), `fluids.lua` (petrol, oil, water, batteries, doors, the rope), `robot.lua` (you), `world.lua` (wrecks, finds, a lift) |
+| `…/trip/` | Life on the road: `mode.lua` loads its five areas and saves it, `career.lua` (the road, money, help), `book.lua`, `catalogue.lua`, `shop.lua` and `wanted.lua` (a car's parts catalogue: what fits, orders, a stand's used parts, what you look for), `workshop.lua` and `cars.lua` (parts off and on, a car as a record), `fluids.lua` (petrol, oil, water, batteries, doors, the rope), `robot.lua` (you), `world.lua` (wrecks, finds, a lift) |
 | `lua/vehicle/extensions/bfish….lua` | What of it runs inside a car: its joints and shape, its fluids and lids, its tyres, its habits |
 | `…/boat.lua` | The boat's game side: the water under it, putting it in and stepping out, its deck, the towed line, a fish's pull |
 | `…/goals.lua` | The goals: what counts, what each pays |
@@ -293,6 +303,10 @@ Made for BeamNG.drive 0.41 and BeamNG.Earth 1.11.
   five first cars, a road begun, left and gone on with; wrecks, finds, notes and crows; the jack, every part of several cars off and on, the engines of all 40 stock cars out, in again and driven; the stitcher and
   the debender; doors and lids of the stock cars; petrol, oil, coolant, battery, a leak, a flat tyre; the tow rope; charge, the reactor, a storm; the danger zones; help, a tow and a lift; the market.
   *By tests only:* a lift out of deep water, a road where a lent car is left behind, some of what's said and heard, what a mod's car brings along. *Not tried:* other maps, life on the road on a server (it's off there).
+- **Real roads, real parts** (0.4.0-alpha.1): played by one person for an evening on BeamNG.Earth's planet by Lake Tahoe and some hours on Utah: the road from town to town, petrol stations, wrecks, the catalogue, liquids, a closed
+  game gone on with. By scripts in the game: a road begun in Ireland, Germany, France and Nevada; 13 parts brought to four cars from all sides; engines, gearboxes, axles, doors and bonnets into the boots of a coupe, a hatchback and
+  a pickup, driven a kilometre at 60 km/h and gone on with; liquids both ways; the lids of four cars shut on nothing and on an engine in the way; an engine drowned in a river and saved. *By tests only:* a full boot, a crash or a roll with an open one, roads begun before this version's boot. *Not tried:* parts of mods' cars in a boot,
+  fishing together with this version.
 - **Installed as the zip,** without the developer's link: loads, no errors in the log.
 - **Together, by two copies of the game on a BeamMP server (3.9.3):** joining from the menu and from a map, the server's copy of the mod
   taking over, a fight watched, a fish handed there and back, one picked up off the ground, one into the other's cooler, one cooked and

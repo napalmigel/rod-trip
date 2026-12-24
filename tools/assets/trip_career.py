@@ -401,6 +401,84 @@ def sealant():
     return m
 
 
-ITEMS = {'sealant': {'mesh': sealant, 'mass': 0.6, 'title': 'Tyre sealant'}}
-EXTRA = {'trip_box': lunchbox, 'trip_box_open': lunchbox_open, 'trip_case': case, 'trip_case_open': case_open,
+# ---------------------------------------------------------------------------------------------------------------
+# a car's parts catalogue; the tarpaulin a stand's parts lie on
+
+COVER = tex_mat('bfish_catalogue', TEX + 'catalogue.color.png', 0.0, 0.55)
+LEAVES = mat('bfish_catalogue_leaves', '#cfc4a6', 0.0, 0.95)
+STAPLE = mat('bfish_catalogue_staple', '#8d8f90', 0.8, 0.4)
+TARP = tex_mat('bfish_tarp', TEX + 'tarp.color.png', 0.0, 0.75)
+BX, BY, BT = 0.105, 0.148, 0.0085          # m: half its sides (A4 a little cut), as thick as 90 leaves
+
+
+def catalogue():
+    """A stapled booklet lying on its back, read so often that its covers and corners don't lie flat any more: the fold on its left, its free edge lifted."""
+    m, NX, NY = Mesh('camp_catalogue'), 10, 12
+
+    def top(u, v):
+        lift = 0.010 * max(0.0, u - 0.35) ** 2 / 0.42 + 0.012 * max(0.0, u - 0.62) * max(0.0, 0.35 - v) / 0.13 * 0.35
+        return BT - 0.0030 * max(0.0, 1 - u / 0.12) ** 2 + lift
+
+    def leaf(u, v):                                    # (the leaves under the cover, less lifted)
+        return BT - 0.0010 - 0.0030 * max(0.0, 1 - u / 0.12) ** 2 + 0.55 * (top(u, v) - BT + 0.0030 * max(0.0, 1 - u / 0.12) ** 2)
+
+    def sheet(z, uv, material, up, inset=0.0):
+        ids = [[m.v((-BX + 2 * BX * i / NX * (1 - inset) + inset * 0.002, (-BY + 2 * BY * j / NY) * (1 - inset), z(i / NX, j / NY)), uv(i / NX, j / NY)) for i in range(NX + 1)] for j in range(NY + 1)]
+        for j in range(NY):
+            for i in range(NX):
+                f = [ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]]
+                m.smooth.add(len(m.faces))
+                m.faces.append((f if up else list(reversed(f)), material))
+        return ids
+
+    sheet(top, lambda u, v: (0.5 * u, v), COVER, True)
+    sheet(lambda u, v: top(u, v) - 0.0004, lambda u, v: (0.97, 0.03), COVER, False)
+    a = sheet(leaf, lambda u, v: (0.5, 0.5), LEAVES, True, 0.012)
+    sheet(lambda u, v: 0.0, lambda u, v: (0.5 + 0.5 * (1 - u), v), COVER, False)
+    b = [[m.v((m.verts[i][0], m.verts[i][1], 0.0004)) for i in row] for row in (a[0], a[-1])] + [[m.v((m.verts[r[k]][0], m.verts[r[k]][1], 0.0004)) for r in a] for k in (0, -1)]
+    for low, high, out in ((b[0], a[0], (0, -1)), (b[1], a[-1], (0, 1)), (b[2], [r[0] for r in a], (-1, 0)), (b[3], [r[-1] for r in a], (1, 0))):
+        for k in range(len(low) - 1):
+            m.face([low[k], low[k + 1], high[k + 1], high[k]], COVER if out == (-1, 0) else LEAVES, away_from=(0, 0, BT / 2))
+    for y in (-0.075, 0.075):
+        box(m, (-BX - 0.0006, y - 0.0065, BT * 0.42), (-BX + 0.0004, y + 0.0065, BT * 0.52), STAPLE)
+    return m
+
+
+CARTON = tex_mat('bfish_carton', TEX + 'carton.color.png', 0.0, 0.9)
+
+
+def carton():
+    """A cardboard box as car parts come in, 1 m each way about its middle (parts.lua makes it as big as it's needed): its lid's print on the right half of the picture, its sides' on the left."""
+    m, h = Mesh('trip_partbox'), 0.5
+    def side(pts, u0, u1):
+        m.faces.append(([m.v(p, uv) for p, uv in zip(pts, ((u0, 0.0), (u1, 0.0), (u1, 1.0), (u0, 1.0)))], CARTON))
+    side([(-h, -h, -h), (h, -h, -h), (h, -h, h), (-h, -h, h)], 0.0, 0.5)
+    side([(h, h, -h), (-h, h, -h), (-h, h, h), (h, h, h)], 0.0, 0.5)
+    side([(h, -h, -h), (h, h, -h), (h, h, h), (h, -h, h)], 0.02, 0.36)
+    side([(-h, h, -h), (-h, -h, -h), (-h, -h, h), (-h, h, h)], 0.02, 0.36)
+    side([(-h, -h, h), (h, -h, h), (h, h, h), (-h, h, h)], 0.5, 1.0)
+    side([(-h, h, -h), (h, h, -h), (h, -h, -h), (-h, -h, -h)], 0.02, 0.2)
+    return m
+
+
+def tarp():
+    """A tarpaulin 3.4 x 1.5 m spread on the ground, its edges and the squares it was folded in standing up a finger's width."""
+    m, NX, NY = Mesh('trip_tarp'), 34, 16
+    X, Y = 1.70, 0.75
+
+    def z(u, v):
+        fold = max(math.exp(-((u * 4 % 1 - 0.5) / 0.05) ** 2), math.exp(-((v * 2 % 1 - 0.5) / 0.05) ** 2))
+        edge = max(abs(u - 0.5), abs(v - 0.5)) * 2
+        return 0.004 + 0.007 * fold + 0.013 * hash01(int(u * NX), int(v * NY), 5) * max(0.0, edge - 0.72) / 0.28
+    ids = [[m.v((-X + 2 * X * i / NX, -Y + 2 * Y * j / NY + 0.02 * math.sin(i * 0.9) * (j in (0, NY)), z(i / NX, j / NY)), (i / NX, j / NY)) for i in range(NX + 1)] for j in range(NY + 1)]
+    for j in range(NY):
+        for i in range(NX):
+            m.smooth.add(len(m.faces))
+            m.faces.append(([ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]], TARP))
+    return m
+
+
+ITEMS = {'sealant': {'mesh': sealant, 'mass': 0.6, 'title': 'Tyre sealant'}, 'catalogue': {'mesh': catalogue, 'mass': 0.3, 'title': 'Parts catalogue'},
+         'partbox': {'mesh': carton, 'mass': 2.0, 'title': 'A part in its box'}}
+EXTRA = {'trip_tarp': tarp, 'trip_box': lunchbox, 'trip_box_open': lunchbox_open, 'trip_case': case, 'trip_case_open': case_open,
          'trip_unit_lit': unit_lit, **{f'trip_unit{k}': (lambda k=k: unit(k)) for k in SHELL}, **{f'trip_unit{k}_head': (lambda k=k: unit_head(k)) for k in SHELL}}

@@ -122,6 +122,10 @@ function M.letDown(vid)
   local j = under[vid]
   if not j then return end
   local short = units.feet(shop.listOf(vid))
+  -- (what's there and only set in: said so)
+  for u, l in pairs(shop.dev.setin.on(vid)) do
+    if units.byId[u].jack then shop.say('The ' .. l.rec.name:lower() .. ' is only set in: bolt it on first', 'fail') return end
+  end
   if #short > 0 then
     shop.say('It would sit on its belly: ' .. table.concat(short, ', ') .. (#short > 1 and ' are off' or ' is off'), 'fail')
     return

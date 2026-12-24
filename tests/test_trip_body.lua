@@ -96,15 +96,16 @@ function T.rustComesWithWater()
   h.eq(body.word('rust', 1), 'Rusted through') h.eq(body.word('rust', 0), 'Shiny') h.eq(body.word('oil', 0.05), 'Bone dry')
 end
 
-function T.theLighterIsSlowAndForgottenItEmptiesTheCar()
+function T.theLighterIsSeenToWorkAndForgottenItEmptiesTheCar()
   local s, car, t = new({ charge = 0 }), 1, 0
   while s.charge < 0.999 do
     local give, draw = body.lighter(s)
     body.live(s, 30, { seated = true, plugged = give })
     car, t = car - draw * 30, t + 30
   end
-  assert(t / 3600 > 1.6 and t / 3600 < 2.4, 'h for a full one: ' .. t / 3600)
-  assert(car > 0 and car < 0.3, 'what is left of its battery: ' .. car)
+  assert(t / 60 > 12 and t / 60 < 14, 'min for a full one: ' .. t / 60)
+  assert(car > 0.1 and car < 0.3, 'what is left of its battery: ' .. car)
+  assert(body.LIGHTER_CAR * body.JUMP_COST > body.JUMP_GIVES, 'no charge out of nothing: out of its lighter and back into it, there is less')
   for _ = 1, 8 * 60 do local _, draw = body.lighter(s) car = car - draw * 60 end
   assert(car < 0, 'and a night later it is flat')
 end

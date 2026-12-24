@@ -54,6 +54,7 @@ M.player = { pos = vec3(0, 0, 0), vel = vec3(0, 0, 0), jbeam = 'unicycle' }
 local veh = {
   getPosition = function() return vec3(M.player.pos) end,
   getVelocity = function() return vec3(M.player.vel) end,
+  getDirectionVectorUp = function() return vec3(0, 0, 1) end,
   getDirectionVector = function() return vec3(0, 1, 0) end,
   getJBeamFilename = function() return M.player.jbeam end,
 }

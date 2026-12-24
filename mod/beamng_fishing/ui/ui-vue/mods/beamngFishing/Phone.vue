@@ -194,7 +194,7 @@ functions. -->
               <div class="ph-seg"><button v-for="d in ['relaxed', 'normal', 'hard']" :key="d" :class="{ on: p.difficulty === d }" @click="option('difficulty', d)">{{ cap(d) }}</button></div>
               <p class="ph-note">How long the bites take, and how quick you must strike.</p>
               <div class="ph-list">
-                <div v-for="o in OPTIONS" :key="o.id" class="ph-li tap" @click="option(o.id, !p[o.id])"><span class="ph-t">{{ o.name }}<small>{{ o.text }}</small></span><span class="ph-switch" :class="{ on: p[o.id] }"><i></i></span></div>
+                <div v-for="o in OPTIONS.filter(o => !o.road || p.road)" :key="o.id" class="ph-li tap" @click="option(o.id, !p[o.id])"><span class="ph-t">{{ o.name }}<small>{{ o.text }}</small></span><span class="ph-switch" :class="{ on: p[o.id] }"><i></i></span></div>
                 <div class="ph-li tap" @click="sub = 'controls'"><span class="ph-t">Controls</span><svg class="ph-go" viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div>
               </div>
               <div class="ph-lab out">On a server, others may use</div>
@@ -244,6 +244,8 @@ const OPTIONS = [
   { id: "mouseLook", name: "Look with the mouse alone", text: "Off: hold the right button to look round, as when driving" },
   { id: "remoteShop", name: "Sell and buy anywhere", text: "In the phone's Market and beside your backpack. Off: only at a market or a petrol pump" },
   { id: "sounds", name: "Sounds", text: "Splashes, the reel and the chimes" },
+  { id: "modCars", road: true, name: "Cars from your mods", text: "Now and then one of them stands by the road as a wreck. For ground you haven't seen yet" },
+  { id: "detector", road: true, name: "Ticking near a part you look for", text: "Off: only the dial beside your charge shows the way to it" },
 ]
 const SHARE = [
   { id: "nothing", name: "Nothing", text: "Others only get what you hand them." },

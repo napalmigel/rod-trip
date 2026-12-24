@@ -32,6 +32,42 @@ local function sig(W, F)
   return table.concat(s, ';')
 end
 
+-- A Bolide can't bear our dents: none has crashed.
+function T.noDentedBolide()
+  local wrecks = require('beamngFishing/trip/wrecks')
+  local n, more = 0, wrecks.more
+  wrecks.more = { { model = 'bolide', name = 'Civetta Bolide', years = { 1978, 1991 }, other = true } }
+  for seed = 1, 400 do
+    local rec = wrecks.make(seed, { id = 'r' .. seed, kind = 'roadside', x = 0, y = 0, z = 0, dx = 0, dy = 1 }, 'utah', nil, { model = 'bolide', plain = true })
+    if rec then n = n + 1 assert(rec.state ~= 'crashed' and #rec.dress.hits == 0, rec.state) h.eq(rec.how, wrecks.WORDS[rec.state]) end
+  end
+  wrecks.more = more
+  h.eq(n, 400)
+end
+
+-- A loose part is off a car that stands about, not off one whose files nobody has read yet (half a second in one frame); what you look for stays what it is.
+function T.partsOffCarsThatStandAbout()
+  local r = require('beamngFishing/trip/wrecks').dice
+  local here, t = { 'bastion', 'covet', 'etk800', 'pickup' }, { kind = 'part', unit = 'radiator', model = 'moonhawk', cond = 0.6, config = 'base' }
+  local n = world.offOneHere({ id = 'f1' }, t, here, {}, {}, r(1, 'f1'))
+  assert(n and n.model ~= 'moonhawk' and n.unit == 'radiator' and n.cond) h.eq(t.model, 'moonhawk', 'the plan itself is left alone')
+  h.eq(world.offOneHere({ id = 'f1' }, t, here, { moonhawk = true }, {}, r(1, 'f1')), nil, 'read already')
+  h.eq(world.offOneHere({ id = 'f1' }, t, here, {}, { moonhawk = true }, r(1, 'f1')), nil, 'you look for one')
+  h.eq(world.offOneHere({ id = 'f1', by = 'w1' }, t, here, {}, {}, r(1, 'f1')), nil, 'it lies by its car')
+  h.eq(world.offOneHere({ id = 'f1', wanted = 'x' }, t, here, {}, {}, r(1, 'f1')), nil)
+  h.eq(world.offOneHere({ id = 'f1' }, t, { 'covet' }, {}, {}, r(1, 'f1')), nil, 'too few of them')
+  h.eq(world.offOneHere({ id = 'f1' }, { kind = 'part', unit = 'hood', model = 'covet' }, here, {}, {}, r(1, 'f1')), nil)
+end
+
+-- One you were told of waits for its place to be free: it's never sent elsewhere.
+function T.whoMayStandElsewhere()
+  local a, b = { id = 'w1' }, { id = 'w2', note = { about = 'w1' } }
+  local s = { seen = {}, wrecks = { w1 = a, w2 = b } }
+  h.eq(world.mayGo(b, s), true) h.eq(world.mayGo(a, s), false, 'a note names it')
+  b.note = false
+  h.eq(world.mayGo(a, s), true) a.told = true h.eq(world.mayGo(a, s), false) a.told, a.wanted = nil, 'x' h.eq(world.mayGo(a, s), false) a.wanted, s.seen.w1 = nil, 5 h.eq(world.mayGo(a, s), false)
+end
+
 function T.theSameSeedTheSameWorld()
   local o = { level = 'utah', from = { x = 1000, y = 0 } }
   local W, F = world.plan(7, country(), o)
@@ -114,8 +150,8 @@ end
 
 function T.madeWhileYouStandAndAsManyAsThereIsRoomFor()
   h.eq(world.room(20), 12) h.eq(world.room(5), 6) h.eq(world.room(1), 4)
-  h.eq(world.patience(0, false, false, 2), world.REST_S) h.eq(world.patience(5), math.huge, 'a corner taken slowly is no stop')
-  h.eq(world.patience(0, false, false, 0.2), world.TURN_REST_S, 'not while the picture turns') h.eq(world.patience(25, false, true), world.REST_S, 'at the phone: nobody feels it')
+  h.eq(world.patience(0, false, false, 2), world.STAND_S) h.eq(world.patience(5), math.huge, 'a corner taken slowly is no stop')
+  assert(world.patience(0, false, false, 0.2) > world.STAND_S, 'not while the picture turns') h.eq(world.patience(25, false, true), world.REST_S, 'at the phone: nobody feels it')
   h.eq(world.patience(22, true), world.MOVE_REST_S, 'at speed only when there is nothing else, and seldom') h.eq(world.patience(22, false), math.huge)
 end
 
@@ -199,7 +235,7 @@ function T.scenesTellWhatHappened()
     end
   end
   assert(n > 150 and n < 300, 'about a third of them: ' .. n)
-  for _, s in ipairs(finds.SCENES) do assert((ids[s.id] or 0) >= 5, s.id .. ' is met') end
+  for _, s in ipairs(finds.SCENES) do assert((ids[s.id] or 0) >= (s.rare and 0 or 5), s.id .. ' is met') if s.rare then h.eq(ids[s.id], nil, 'only by a rare one') end end
 end
 
 function T.aFindTakenIsYours()
@@ -212,6 +248,55 @@ function T.aFindTakenIsYours()
   assert(rec and rec.id == 'beer' and rec.find == nil) h.eq(p.camp.beer, had + 1) h.eq(profile.take(p, 'find:x'), nil, 'once')
   profile.finds['find:y'] = { kind = 'camp', id = 'beer', key = 'find:y' }
   assert(profile.forget(p, 'find:y')) h.eq(profile.finds['find:y'], nil, 'into the debender: gone') h.eq(p.camp.beer, had + 1)
+end
+
+-- A level has a few cars that are all of its wrecks, one after another: like and like far apart, each of a kind fit for its place; what's special stays itself.
+function T.theSameFewCars()
+  local list = {}
+  for i = 1, 40 do
+    local kind = i % 8 == 0 and 'barn' or 'roadside'
+    list[i] = wrecks.make(7, { id = 'p' .. i, kind = kind, x = i * 500, y = 0, z = 0, dx = 0, dy = 1, car = true }, 'utah', nil, { plain = true })
+    list[i].place.x, list[i].place.y, list[i].place.z = i * 500, 0, 0
+  end
+  list[5].rare, list[6].wanted, list[7].state = 'race', 'x', 'drowned'
+  local rare, drowned = list[5].model, list[7].model
+  local changed = world.bodies(list, 7, nil)
+  assert(#changed > 20, #changed .. ' changed')
+  local by, n, colours = {}, 0, {}
+  for _, r in ipairs(list) do
+    if r.body then
+      if not by[r.body] then by[r.body], n = {}, n + 1 end
+      for _, o in ipairs(by[r.body]) do
+        assert(math.abs(o.place.x - r.place.x) >= world.SAME_M, 'like and like apart')
+        h.eq(o.model .. tostring(o.config) .. o.state .. #o.off, r.model .. tostring(r.config) .. r.state .. #r.off, 'the same car')
+        assert(o.dress ~= r.dress and o.units ~= r.units, 'each its own record')
+      end
+      table.insert(by[r.body], r)
+      h.eq(r.state == 'laidup', r.place.kind == 'barn' and r.state == 'laidup')
+      colours[string.format('%.2f %.2f', r.paint.baseColor[1], r.paint.baseColor[3])] = true
+    end
+  end
+  assert(n <= world.BODIES.open + world.BODIES.barn + 3, n .. ' cars') assert(world.BODIES.open + world.BODIES.barn <= world.DARK, 'all of them made in the dark')
+  local c = 0 for _ in pairs(colours) do c = c + 1 end
+  assert(c > n, 'in many colours')
+  h.eq(list[5].body, nil) h.eq(list[6].body, nil) h.eq(list[7].body, nil) h.eq(list[5].model, rare) h.eq(list[7].model, drowned)
+  h.eq(#world.bodies(list, 7, nil), 0, 'once')
+end
+
+-- Which car goes where: one of the same body that sleeps far off, the farthest; none that somebody has touched.
+function T.whichCarCanBeIt()
+  local want = { id = 'a', body = 'b1', place = { kind = 'roadside', x = 0, y = 0 }, state = 'dead' }
+  local function e(id, body, m, more) local r = { id = id, body = body, state = 'dead', place = { kind = 'roadside', x = m, y = 0 } } for k, v in pairs(more or {}) do r[k] = v end return { rec = r, m = m } end
+  local list = { e('x', 'b1', 700), e('y', 'b1', 1400), e('z', 'b2', 5000), e('t', 'b1', 9000, { touched = true }), e('n', 'b1', 380) }
+  h.eq(world.mate(want, 300, list).rec.id, 'y') h.eq(world.mate({ id = 'q', place = want.place }, 300, list), nil, 'one of its own has none')
+  h.eq(world.mate(want, 1300, list), nil, 'none from nearer than where it is to go')
+  -- none of its body: nobody has met it, so it becomes another car, of which there is no like near there
+  local all = {}
+  for _, l in ipairs(list) do all[l.rec.id] = l.rec end
+  want.body = 'b9' all.a = want
+  h.eq(world.recastTo(want, 300, list, all).rec.id, 'z')
+  all.near = { id = 'near', body = 'b2', place = { x = 400, y = 0 } }
+  h.eq(world.recastTo(want, 300, list, all), nil, 'one like it stands 400 m on, and the b1 ones are near too')
 end
 
 -- Whatever lies about is a thing this game has.

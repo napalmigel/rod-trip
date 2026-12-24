@@ -26,6 +26,8 @@ local function car(...)
 end
 
 local function gear(kind, id) return { kind = 'gear', rec = { kind = kind, id = id } } end
+local function part(id, x, y, z) return { kind = 'gear', rec = { kind = 'camp', id = 'part', unit = id, big = true, half = { x, y, z } } } end
+local function axle() return part('susp_R', 0.8, 0.1, 0.1) end
 
 local function apart(a, b)
   return math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.05 or math.abs(a.y - b.y) >= (a.l + b.l) / 2 - 0.05
@@ -90,15 +92,38 @@ function T.theFlatOnesUnderneath()
   h.eq(places.arrange(c, z), false)
 end
 
+-- The big ones lie in the car, the small ones have squares: by their size, and what no backpack takes is big.
+function T.bigAndSmall()
+  for _, t in ipairs({ { kind = 'cooler' }, { kind = 'freezer' }, gear('camp', 'jack'), gear('camp', 'reactor'), gear('camp', 'boat'), gear('camp', 'childseat'), gear('camp', 'lantern'), axle(),
+    part('engine', 0.3, 0.32, 0.33), part('tyre', 0.1, 0.32, 0.32) }) do h.eq(places.big(t), true, t.rec and (t.rec.unit or t.rec.id) or t.kind) end
+  for _, t in ipairs({ gear('rod', 'deepsea'), gear('reel', 'spin'), gear('bait', 'worm'), gear('camp', 'jerrycan'), gear('camp', 'mug'), gear('camp', 'rest'), gear('camp', 'towrope'),
+    { kind = 'fish', c = { id = 'wels', kg = 60, len = 2 } }, { kind = 'gear', rec = { kind = 'camp', id = 'part', unit = 'plug', half = { 0.02, 0.02, 0.05 } } } }) do
+    h.eq(places.big(t), false, t.rec and (t.rec.unit or t.rec.id) or t.kind)
+  end
+  -- (each kind to its own half, whatever an older save says)
+  local c = car('cooler', gear('bait', 'worm'), gear('rod', 'deepsea'), gear('camp', 'jack'))
+  c.things[2].at, c.things[2].slot = { x = 0, y = 1.6, z = 0.9, w = 0.1, l = 0.1, h = 0.1, turn = 0 }, { c = 'boot' }
+  c.things[4].slot = { c = 'grid', x = 1, y = 1 }
+  c.sig = 'older'
+  h.eq(places.arrange(c, zones()), true)
+  for i, big in ipairs({ true, false, false, true }) do
+    local t = c.things[i]
+    h.eq(t.at ~= nil, big, i) h.eq(t.slot.c == 'grid', not big, i)
+    if not big then assert(t.slot.x >= 1 and t.slot.y >= 1) end
+  end
+  assert(c.things[2].slot.x ~= c.things[3].slot.x or c.things[2].slot.y ~= c.things[3].slot.y)
+  h.eq(places.arrange(c, zones()), false, 'and so they stay')
+end
+
 function T.packsEachWhereItFits()
-  local c = car('cooler', gear('camp', 'boat'), gear('rod', 'deepsea'), gear('bait', 'worm'), 'keepnet')
+  local c = car('cooler', gear('camp', 'boat'), axle(), gear('camp', 'chair'), 'keepnet')
   h.eq(places.arrange(c, zones()), true)
   local at = {}
   for i, t in ipairs(c.things) do at[i] = t.at assert(t.at, 'a place for thing ' .. i) end
   h.near(at[1].z, 0.51, 1e-9, 'the cooler on the floor of the boot')
   h.near(at[2].z, 0.69, 1e-9, "the boat's bag, too high for the boot, on the back seat")
-  h.eq(at[3].long, true, 'the rod between the seats')
-  assert(at[4].y > 1.4, 'the worms in the boot')
+  h.eq(at[3].long, true, 'the axle between the seats') h.eq(at[3].turn, 1, 'turned lengthwise') h.near(at[3].l, 1.6, 1e-9)
+  assert(at[4].y > 1.4, 'the folded chair in the boot')
   assert(at[5].y > 1.4, 'the folded net beside them')
   for i = 1, #at do for j = i + 1, #at do
     assert(at[i].long or at[j].long or apart(at[i], at[j]), 'things ' .. i .. ' and ' .. j .. ' in each other')
@@ -125,42 +150,139 @@ function T.nothingStandsThatWouldFall()
   h.near(pos[3], 0.55, 1e-9) h.near(math.abs(y[3]), 1, 1e-9, 'its thin way is up') h.near(z[3], 0, 1e-9)
 end
 
-function T.whatIsInTheCarIsSeenInIt()
+-- Soft things press into each other, boxes hardly: more of them go in than side by side, and what doesn't go in finds no place.
+function T.pressedTogether()
   local z = places.boxZones(BOXES)
-  local c = car()
-  for i = 1, 40 do
-    c.things[i] = gear('camp', 'jerrycan')
-    places.arrange(c, z)
-    if not c.things[i].at then break end
+  local comps = places.comps(z)
+  local function many(make, hard)
+    local c, n = car(), 0
+    for i = 1, 80 do
+      local t = make()
+      local at = places.spot(c, comps, t, nil, hard)
+      if not at then break end
+      t.at, c.things[i], n = at, t, i
+    end
+    return n, c
   end
-  local n = #c.things
-  local loose = car()
-  local squish = places.SQUISH
-  places.SQUISH = {}
-  for i = 1, 40 do loose.things[i] = gear('camp', 'jerrycan') places.arrange(loose, z) if not loose.things[i].at then break end end
-  places.SQUISH = squish
-  assert(n > #loose.things, 'squeezed in, more of them: ' .. n .. ' and ' .. #loose.things)
+  local function net() return { kind = 'keepnet' } end
+  local beside, pressed = many(net, true), many(net)
+  assert(pressed > beside, 'folded nets: ' .. beside .. ' beside each other, ' .. pressed .. ' pressed')
+  local function freezer() return { kind = 'freezer' } end
+  h.eq(many(freezer), many(freezer, true), 'a freezer does not give')
+  -- (never through the lid)
+  local _, c = many(net)
+  for _, t in ipairs(c.things) do assert(t.at.z + t.at.h <= z[1].top + 1e-6 or t.at.z + t.at.h <= z[2].top + 1e-6) end
 end
 
-function T.aRodInAPickup()
+function T.putWhereYouPointed()
+  local comps = places.comps(places.boxZones({ { x = 0, y = 1.6, z = 0.5, size = 'XL' } }))
+  local b = comps[1]
+  h.eq(b.id, 'boot') h.near(b.x1 - b.x0, b.nx * places.CELL, 1e-9)
+  local c, t = car(), { kind = 'cooler' }
+  t.at = places.spot(c, comps, t, { c = 'boot', at = { x = 0.2, y = 1.5 } })
+  h.near(t.at.x, 0.2, 0.06) h.near(t.at.y, 1.5, 0.06)
+  c.things[1] = t
+  h.near(places.spot(c, comps, t, { c = 'boot', at = { x = 0.2, y = 1.5 } }).x, t.at.x, 1e-9, 'a thing is not in its own way')
+  local at = places.spot(c, comps, { kind = 'livewell' }, { c = 'boot', at = { x = 0.2, y = 1.5 } })
+  assert(apart(at, t.at), 'no room just there: beside it, as near as it goes')
+  at = places.spot(c, comps, gear('camp', 'jack'), { c = 'boot', at = { x = -9, y = 1.6 } })
+  h.near(at.x - at.w / 2, b.x0, 0.05, 'over the edge: pushed in')
+  h.eq(places.spot(c, comps, t, { c = 'back' }), nil, 'no such seat')
+end
+
+-- What lay on something that's gone comes down, and what's in the way of a thing has a name.
+function T.nothingHangsInTheAir()
+  local z = places.boxZones({ { x = 0, y = 1.6, z = 0.5, size = 'XL' } })
+  local c = car('cooler', gear('camp', 'chair'))
+  places.arrange(c, z)
+  local cooler, worm = c.things[1], c.things[2]
+  worm.at = { x = cooler.at.x, y = cooler.at.y, z = cooler.at.z + cooler.at.h, w = worm.at.w, l = worm.at.l, h = worm.at.h, turn = 0 }
+  places.stir(c)
+  h.eq(places.arrange(c, z), false, 'it lies well there') h.near(worm.at.z, cooler.at.z + cooler.at.h, 1e-9)
+  table.remove(c.things, 1)
+  h.eq(places.arrange(c, z), true) h.near(worm.at.z, 0.5, 1e-9, 'down on the floor')
+  h.eq(places.arrange(c, z), false)
+  local radiator = part('bonnet', 0.55, 0.45, 0.05)
+  c = car(radiator, gear('camp', 'triangle'))
+  places.arrange(c, z)
+  local way = places.inTheWay(c, places.comps(z)[1])
+  h.eq(way.by, radiator) assert(way.share > 0.7, way.share) h.eq(way.n, 2)
+end
+
+-- A thing that came to rest at a point: in the boot, or on the roof, on the shut lid, on the road.
+function T.whereItCameToRest()
+  local z = places.boxZones({ { x = 0, y = 1.6, z = 0.5, size = 'XL' } })
+  local comps = places.comps(z)
+  h.eq(places.holds(comps, { 0, 1.6, 0.7 }), comps[1]) h.eq(places.holds(comps, { 0, 1.6, z[1].top + 0.05 }), nil, 'on the lid')
+  h.eq(places.holds(comps, { 0, 1.6, 2.6 }), nil, 'on the roof') h.eq(places.holds(comps, { 0, 4.5, 0.7 }), nil, 'on the road')
+  h.eq(places.holds(places.comps({}, 300), { 0, 0.5, 0.5 }), nil, 'nothing known of the car')
+end
+
+-- It gets to its place from where it was, no jump: at first where it was, at last where it will be, its axes square to each other all along.
+function T.onItsWay()
+  local function unit(v) local d = math.sqrt(v[1] ^ 2 + v[2] ^ 2 + v[3] ^ 2) return { v[1] / d, v[2] / d, v[3] / d } end
+  local function cross(p, q) return { p[2] * q[3] - p[3] * q[2], p[3] * q[1] - p[1] * q[3], p[1] * q[2] - p[2] * q[1] } end
+  local function dot(p, q) return p[1] * q[1] + p[2] * q[2] + p[3] * q[3] end
+  for _, t in ipairs({ { kind = 'cooler' }, gear('camp', 'jack'), part('shock', 0.06, 0.06, 0.3) }) do
+    local look = places.look(t)
+    local to = { x = 0.1, y = 1.5, z = 0.5, w = 0.3, l = 0.3, h = 0.2, turn = 0 }
+    for _, e in ipairs({ { { 1, 0.1, 0.2 }, { 0, 1, 0.3 } }, { { 0.1, 0.2, 1 }, { 1, 0, 0 } }, { { 0.3, 1, 0 }, { 0.1, 0.1, -1 } }, { { 1, 0, 0 }, { 0, 0.05, 1 } } }) do
+      local ex = unit(e[1])
+      local k = dot(ex, e[2])
+      local ey = unit({ e[2][1] - ex[1] * k, e[2][2] - ex[2] * k, e[2][3] - ex[3] * k })
+      local from = { x = 0.5, y = 2.5, z = 1.4, ey = ey, ez = cross(ex, ey) }
+      local p0, y0 = places.pose(look, places.between(look, from, to, 0))
+      local q0 = places.pose(look, { x = 0.5, y = 2.5, z = 1.4, h = 0, ex = ex, ey = ey, ez = from.ez })
+      for i = 1, 3 do h.near(p0[i], q0[i], 1e-6) h.near(y0[i], ey[i], 1e-6) end
+      local p1, q1 = places.pose(look, places.between(look, from, to, 1)), places.pose(look, to)
+      for i = 1, 3 do h.near(p1[i], q1[i], 1e-6) end
+      local m = places.between(look, from, to, 0.4)
+      h.near(dot(m.ey, m.ez), 0, 1e-6) h.near(dot(m.ex, m.ex), 1, 1e-6)
+    end
+  end
+end
+
+-- An older save: whatever it was, everything is still in the car.
+function T.nothingIsLost()
+  local z = zones()
+  local c = car('cooler', gear('camp', 'jerrycan'), gear('camp', 'jack'), 'keepnet', gear('rod', 'deepsea'))
+  c.things[1].slot, c.things[2].slot = { c = 'boot', x = 3, y = 2 }, { c = 'boot', loose = true }
+  c.things[3].slot, c.things[4].slot = { c = 'attic', x = 1, y = 1 }, 'junk'
+  c.things[2].at = false
+  c.sig = 'older'
+  h.eq(places.arrange(c, z), true) h.eq(#c.things, 5)
+  for _, i in ipairs({ 1, 3, 4 }) do local t = c.things[i] assert(t.at, i) h.eq(t.slot.x, nil) h.eq(t.slot.loose, nil) assert(t.slot.c == 'boot' or t.slot.c == 'back', t.slot.c) end
+  for _, i in ipairs({ 2, 5 }) do h.eq(c.things[i].slot.c, 'grid') h.eq(c.things[i].at, nil) end
+  local function many(litres)
+    local v = car()
+    for i = 1, 60 do v.things[i] = gear('camp', 'jack') end
+    places.arrange(v, {}, litres)
+    local n = 0
+    for _, t in ipairs(v.things) do if t.at then n = n + 1 end h.eq(t.slot.c, 'boot') end
+    return n
+  end
+  assert(many(200) < many(1200), 'nothing known of the car: its litres are its room') h.eq(places.comps({}, 300)[1].blind, true)
+end
+
+-- (an exhaust, a bumper, an axle: longer than a small bed is wide)
+function T.aLongOneInAPickup()
   local z = places.boxZones({ { x = 0, y = 1.1, z = 0.77, size = 'XL', turned = true }, { x = 0.3, y = 2.1, z = 0.77, size = 'L' } })
-  local c = car(gear('rod', 'deepsea'), gear('rod', 'deepsea'), 'cooler', gear('rod', 'carbon'))
+  local function pipe() return part('exhaust', 0.06, 1.05, 0.06) end
+  local c = car(pipe(), pipe(), 'cooler')
   places.arrange(c, z)
   local a, b = c.things[1].at, c.things[2].at
-  h.near(a.z, 0.77, 1e-9, 'its butt on the bed')
+  h.near(a.z, 0.77, 1e-9, 'its end on the bed')
   assert(a.y - a.l / 2 > 0.4 and a.tilt > 0 and a.h > 0.5, 'leaning on the tailgate')
   assert(math.abs(a.x - b.x) > 0.05, 'the other beside it')
-  h.near(c.things[3].at.z, 0.77, 1e-9, 'the cooler on the bed, not on the rods')
-  h.eq(c.things[4].at.long, nil, 'the telescopic one, folded, lies on the bed')
+  h.near(c.things[3].at.z, 0.77, 1e-9, 'the cooler on the bed, not on the pipes')
   local o, y = places.pose(places.look(c.things[1]), a)
-  assert(y[3] > 0.2 and o[3] > 0.77, 'the tip points up')
+  assert(math.abs(y[3]) > 0.2 and o[3] > 0.77, 'its far end points up')
   local seat = places.seatZones({ { id = 'FL', x = 0.4, y = 0, z = 0.6, driver = true }, { id = 'FR', x = -0.4, y = 0, z = 0.6 } })
-  h.eq(places.fits(nil, seat, gear('rod', 'deepsea')), false, 'a two-seater has no room for a boat rod')
-  h.eq(places.fits(nil, seat, gear('rod', 'carbon')), true, 'a folded one lies on its seat')
+  h.eq(places.fits(nil, seat, pipe()), false, 'a two-seater has no room for it')
 end
 
 function T.keepTheirPlaces()
-  local c, z = car('cooler', gear('bait', 'worm'), gear('bait', 'bread')), zones()
+  local c, z = car('cooler', gear('camp', 'triangle'), gear('camp', 'jack')), zones()
   places.arrange(c, z)
   local worm, bread = c.things[2].at, c.things[3].at
   table.remove(c.things, 1)
@@ -177,10 +299,10 @@ function T.stacksAndRunsOut()
   places.arrange(c, z)
   h.near(c.things[2].at.z, 0.5 + c.things[1].at.h, 1e-6, 'one on the other')
   h.eq(places.fits(c, z, { kind = 'cooler' }), false, 'no third')
-  h.eq(places.fits(car(gear('rod', 'carbon')), z, { kind = 'cooler' }), true, '(an empty boot)')
-  local rod = car(gear('bait', 'worm'))
-  rod.things[1].at = { x = 0, y = 1.6, z = 0.5, w = 0.1, l = 0.1, h = 0.1, turn = 0 }
-  h.eq(places.fits(rod, z, { kind = 'cooler' }), false, 'no cooler balanced on a tub of worms')
+  h.eq(places.fits(car(gear('rod', 'carbon')), z, { kind = 'cooler' }), true, '(an empty boot: a rod takes no room in it)')
+  local low = car(part('shock', 0.05, 0.05, 0.05))
+  low.things[1].at = { x = 0, y = 1.6, z = 0.5, w = 0.1, l = 0.1, h = 0.1, turn = 0 }
+  h.eq(places.fits(low, z, { kind = 'cooler' }), false, 'no cooler balanced on a small thing')
   h.eq(places.fits(nil, z, { kind = 'freezer' }), false, 'a chest freezer in a small boot')
   h.eq(places.fits(nil, {}, { kind = 'freezer' }), true, 'nothing known of the car: the litres decide')
 end

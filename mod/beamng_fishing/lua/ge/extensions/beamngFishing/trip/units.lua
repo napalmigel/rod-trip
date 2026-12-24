@@ -15,31 +15,31 @@ local M = {}
 --   under   ... and these, on a car where they are bolted to it (parts.joints)
 --   sheet   sheet metal: its dents go with it
 --   quick   comes off without the car being made anew (cars.hide): nothing of the car's works depends on it
+--   lid     ... and it's a door, a bonnet, a boot lid: it stops being one (on again, it takes the car made anew)
 --   moves   its pieces hang from each other: how they hang is no dent
 --   half    half its box at least (m): the game's own for it has two nodes
 --   drops   what hangs on it in the game's tree and comes off with it as a thing of its own (an engine's 3 m of exhaust)
 --   heavy   the car's springs feel it: let up, or down, softly (bfishShop.lua's ease)
 --   inner   it sits under the bonnet or the floor: found behind the panels the eyes meet first (parts.behind)
---   beside  laid down beside the car where it sat, not beside you (parts.layout)
 --   called  ... another name for some of them (an air-cooled car's oil cooler)
 --   but     ... of the slots that match, not these
 M.UNITS = {
   { id = 'engine', name = 'Engine', slot = { '^engine$', '^engine_mid$', '^engine_midengine$', '^engine_ohv$', '^engine_alt$', '^autobuggy_engine$' }, bolts = 9, heavy = true, inner = true,
-    drops = { 'gearbox', 'exhaust', 'radiator', 'n2o' }, beside = true },
-  { id = 'gearbox', name = 'Gearbox', slot = { '^transmission', '^%w+_transmission', '^transaxle', '^%w+_transaxle' }, bolts = 6, half = { 0.16, 0.28, 0.17 }, heavy = true, inner = true, beside = true },
-  { id = 'radiator', name = 'Radiator', slot = { '^radiator', '^%w+_radiator', '^burnside_radsupport', '^oilcooler' }, called = { ['^oilcooler'] = 'Oil cooler' }, bolts = 3, half = { 0.27, 0.05, 0.19 }, inner = true, beside = true },
-  { id = 'exhaust', name = 'Exhaust', slot = { '^exhaust', '^%w+_exhaust', '^flathead_v8_exhaust', '^downpipe', '^sbr_muffler' }, but = { '^grille_exhaust' }, bolts = 4, half = { 0.12, 0.3, 0.06 }, inner = true, beside = true },
-  { id = 'silencer', name = 'Silencer', slot = { '^muffler', '^desert_muffler' }, bolts = 2, inner = true, beside = true },
-  { id = 'n2o', name = 'Nitrous kit', slot = { '^n2o_system$' }, bolts = 1.5, half = { 0.12, 0.30, 0.12 }, inner = true, beside = true },
+    drops = { 'gearbox', 'exhaust', 'radiator', 'n2o' } },
+  { id = 'gearbox', name = 'Gearbox', slot = { '^transmission', '^%w+_transmission', '^transaxle', '^%w+_transaxle' }, bolts = 6, half = { 0.16, 0.28, 0.17 }, heavy = true, inner = true },
+  { id = 'radiator', name = 'Radiator', slot = { '^radiator', '^%w+_radiator', '^burnside_radsupport', '^oilcooler' }, called = { ['^oilcooler'] = 'Oil cooler' }, bolts = 3, half = { 0.27, 0.05, 0.19 }, inner = true },
+  { id = 'exhaust', name = 'Exhaust', slot = { '^exhaust', '^%w+_exhaust', '^flathead_v8_exhaust', '^downpipe', '^sbr_muffler' }, but = { '^grille_exhaust' }, bolts = 4, half = { 0.12, 0.3, 0.06 }, inner = true },
+  { id = 'silencer', name = 'Silencer', slot = { '^muffler', '^desert_muffler' }, bolts = 2, inner = true },
+  { id = 'n2o', name = 'Nitrous kit', slot = { '^n2o_system$' }, bolts = 1.5, half = { 0.12, 0.30, 0.12 }, inner = true },
   { id = 'fueltank', name = 'Fuel tank', slot = { '^fueltank$', '^fueltank_L$' }, bolts = 4, half = { 0.30, 0.20, 0.10 }, inner = true },
   { id = 'susp_F', name = 'Front axle', slot = { '^suspension_F$' }, bolts = 8, jack = true, moves = true, bare = { 'wheel_FL', 'wheel_FR' }, under = { 'engine' } },
   { id = 'susp_R', name = 'Rear axle', slot = { '^suspension_R$' }, bolts = 8, jack = true, moves = true, bare = { 'wheel_RL', 'wheel_RR' }, under = { 'engine' } },
-  { id = 'bonnet', name = 'Bonnet', slot = { '^hood$', '^hood_early$', '^hood_popup$', '^hood_support$' }, bolts = 2, sheet = true },
-  { id = 'boot', name = 'Boot lid', slot = { '^trunk$', '^tailgate$', '^decklid$', '^tailgate_h', '^tailgate_wagon$' }, bolts = 2, sheet = true },
-  { id = 'door_FL', name = 'Left door', slot = { '^door_F?L$', '^door_F?L_%d?[dh]' }, bolts = 3, sheet = true },
-  { id = 'door_FR', name = 'Right door', slot = { '^door_F?R$', '^door_F?R_%d?[dh]' }, bolts = 3, sheet = true },
-  { id = 'door_RL', name = 'Rear left door', slot = { '^door_RL', '^reardoor_L$' }, bolts = 3, sheet = true },
-  { id = 'door_RR', name = 'Rear right door', slot = { '^door_RR', '^reardoor_R$' }, bolts = 3, sheet = true },
+  { id = 'bonnet', name = 'Bonnet', slot = { '^hood$', '^hood_early$', '^hood_popup$', '^hood_support$' }, bolts = 2, sheet = true, quick = true, lid = true },
+  { id = 'boot', name = 'Boot lid', slot = { '^trunk$', '^tailgate$', '^decklid$', '^tailgate_h', '^tailgate_wagon$' }, bolts = 2, sheet = true, quick = true, lid = true },
+  { id = 'door_FL', name = 'Left door', slot = { '^door_F?L$', '^door_F?L_%d?[dh]' }, bolts = 3, sheet = true, quick = true, lid = true },
+  { id = 'door_FR', name = 'Right door', slot = { '^door_F?R$', '^door_F?R_%d?[dh]' }, bolts = 3, sheet = true, quick = true, lid = true },
+  { id = 'door_RL', name = 'Rear left door', slot = { '^door_RL', '^reardoor_L$' }, bolts = 3, sheet = true, quick = true, lid = true },
+  { id = 'door_RR', name = 'Rear right door', slot = { '^door_RR', '^reardoor_R$' }, bolts = 3, sheet = true, quick = true, lid = true },
   { id = 'bumper_F', name = 'Front bumper', slot = { '^bumper_F$', '^bumper_F_early$', '^bumper_F_popup$' }, bolts = 2, sheet = true, quick = true },
   { id = 'bumper_R', name = 'Rear bumper', slot = { '^bumper_R$', '^bumper_R_early$' }, bolts = 2, sheet = true, quick = true },
   { id = 'wing_L', name = 'Left wing', slot = { '^fender_F?L$', '^fender_L_' }, bolts = 2.5, sheet = true, quick = true },
@@ -63,6 +63,10 @@ for w, name in pairs(M.WHEELS) do
   M.byId['wheel_' .. w] = { id = 'wheel_' .. w, name = name, wheel = w, bolts = M.WHEEL_BOLTS, jack = true, quick = true }
 end
 
+-- How many bolts hold it, for putting it on (setin.lua).
+M.NUTS = { engine = 9, gearbox = 6, exhaust = 5, susp_F = 8, susp_R = 8, silencer = 2, n2o = 2, headlight_L = 2, headlight_R = 2, taillight_L = 2, taillight_R = 2 }
+function M.nuts(id) return M.NUTS[id] or 4 end
+
 -- A slot's name without its model's ('covet_hood' -> 'hood'; the game's families too: 'etk_engine').
 function M.base(slot, model)
   if model and slot:sub(1, #model + 1) == model .. '_' then return slot:sub(#model + 2) end
@@ -70,7 +74,7 @@ function M.base(slot, model)
   return rest or slot
 end
 
-local function unitOf(slot, model)
+local function find(slot, model)
   local b = M.base(slot, model)
   for _, u in ipairs(M.UNITS) do
     local not_this = false
@@ -81,12 +85,22 @@ local function unitOf(slot, model)
   local axle = b:match('^wheel_([FR])_')
   if axle then return { axle = axle } end
 end
+-- (the same few hundred names at every look at a car)
+local names = {}
+local function unitOf(slot, model)
+  local key = slot .. '|' .. tostring(model)
+  if names[key] == nil then names[key] = find(slot, model) or false end
+  return names[key] or nil
+end
+M.unitOf = unitOf
 
 -- The units of a car: { [unit id] = { id, name, path (its slot's), part (what's in it, '' = off), slot = the tree's node, all = { the slots of its kind,
 -- { path, slot } } } }, the outermost slot of each kind that has something in it (a car has one for each engine's exhaust, and one of them filled).
 -- gone: { FL = true }: that wheel is off.
 function M.list(tree, model, gone)
   local out = {}
+  -- (a mod's slots may be called anything: known.lua says which are units)
+  local mods = require('beamngFishing/trip/known').finder(tree, model)
   local function walk(node, path, inside)
     local ids = {}
     for id in pairs(node.children or {}) do ids[#ids + 1] = id end
@@ -94,7 +108,7 @@ function M.list(tree, model, gone)
     for _, id in ipairs(ids) do
       local child = node.children[id]
       local at = child.path or (path .. id .. '/')
-      local u = unitOf(id, model)
+      local u = unitOf(id, model) or (mods and mods(child)) or nil
       if u and u.axle then
         for _, side in ipairs({ 'L', 'R' }) do
           local w = u.axle .. side
@@ -208,6 +222,15 @@ local function has(list, x)
   return false
 end
 
+-- The tyre in a wheel's tree, or nil.
+local function tyreOf(node)
+  for id, child in pairs(node and node.children or {}) do
+    if id:find('tire', 1, true) and (child.chosenPartName or '') ~= '' then return child.chosenPartName end
+    local t = tyreOf(child)
+    if t then return t end
+  end
+end
+
 -- Where a loose unit goes on a car: { id, path, tree (what goes in the slot, nil: it's in it already, only that wheel is off) }, or nil and why.
 -- p: { unit, part, tree } (a thing's record); id: the unit's place you look at (nil: its own, or the first free one).
 function M.place(list, p, id)
@@ -226,6 +249,8 @@ function M.place(list, p, id)
       local other = list['wheel_' .. axle .. (u.wheel:sub(2, 2) == 'L' and 'R' or 'L')]
       if not has(u.slot.suitablePartNames, tree.chosenPartName) then why = why or 'Other wheel nuts: it does not fit this car'
       elseif other and other.part ~= '' and other.part ~= tree.chosenPartName then why = 'Not the same as the wheel across from it'
+      -- (the two of an axle have one place in the car's parts: with the new tyre on this one only, one of the two would turn into the other)
+      elseif other and other.part ~= '' and tyreOf(tree) and tyreOf(u.slot) and tyreOf(tree) ~= tyreOf(u.slot) then why = 'Not the same tyre as on the wheel across from it'
       else return { id = u.id, wheel = u.wheel, path = u.path, tree = not (other and other.part ~= '') and tree or nil } end
     end
     return nil, why

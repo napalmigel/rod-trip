@@ -4,7 +4,7 @@
 -- lua/vehicle/extensions/bfishShop.lua and put back after.
 --   cars.spawn(rec)               rec at rec.at in the world: its vehicle id at once (its shape, km and fluids come on 0.35 s later), or nil
 --   cars.read(vid, done)          done(rec): the car as it is now, plain data (its shape in the file rec.shape); done(nil): it's gone
---   cars.rebuild(vid, change, done) change: { parts = { [slot path] = part name, '' or a branch }, gone = { FL = true or false }, mend =
+--   cars.rebuild(vid, change, done, made) made(): the moment the new car is there. change: { parts = { [slot path] = part name, '' or a branch }, gone = { FL = true or false }, mend =
 --                                 { x, y, z, r }, lift = m on the jack, cut = { path, wheel }, add = { units put on (bfishShop.lua) } }:
 --                                 done(true, how it went) or done(false, why). One at a time a car; nobody sits in it.
 --   cars.keepShape(vid, file, done) its shape alone, for any car of its model (rec.shape = file)
@@ -300,6 +300,26 @@ function M.remove(rec)
 end
 
 function M.of(id) return byVid[id] end
+-- A car in the world gets the colour its record says, as worn as it is. (It must be awake: its parts are painted one by one.)
+function M.paint(rec)
+  local p = rec.paint and (rec.paint.baseColor and rec.paint or rec.paint[1])
+  if not (p and rec.vid and obj(rec.vid)) then return end
+  -- (not by core_vehicle_colors.setVehiclePaint: that counts as the player having changed a car, with the achievement for it, and writes the whole configuration down three times)
+  local o, v = obj(rec.vid), core_vehicle_manager.getVehicleData(rec.vid)
+  if v and v.config then v.config.paints = { deepcopy(p), deepcopy(p), deepcopy(p) } end
+  if core_vehicle_manager.liveUpdateVehicleColors then for i = 1, 3 do pcall(core_vehicle_manager.liveUpdateVehicleColors, rec.vid, o, i, deepcopy(p)) end end
+  tell(rec.vid, string.format('bfishShop.paint(%s,%.3f)', serialize(p), rec.looks or 1))
+end
+
+-- A car nobody has touched is another wreck from now on (world.lua: the same car farther on): its vehicle goes from one record to the other.
+function M.hand(id, rec)
+  local old = byVid[id]
+  if not obj(id) or jobs[id] or old == rec then return false end
+  if old then old.vid = nil end
+  byVid[id], rec.vid = rec, id
+  if cx then cx.emit('carHanded', id, rec) end
+  return true
+end
 M.rec = M.of
 -- A car that's in the world already gets a record of its own (or this one).
 function M.adopt(id, rec)
@@ -361,9 +381,9 @@ local function begin(id, j)
   return true
 end
 
-function M.rebuild(id, change, fn)
+function M.rebuild(id, change, fn, made)
   local fluids = cx and cx.area and cx.area('fluids')
-  return begin(id, { change = change or {}, done = fn, file = M.DIR .. id .. '.json', fluids = fluids and fluids.snapshot and fluids.snapshot(id) or nil })
+  return begin(id, { made = made, change = change or {}, done = fn, file = M.DIR .. id .. '.json', fluids = fluids and fluids.snapshot and fluids.snapshot(id) or nil })
 end
 
 function M.keepShape(id, file, fn) return begin(id, { change = {}, file = file, only = true, done = fn }) end
@@ -372,19 +392,62 @@ function M.keepShape(id, file, fn) return begin(id, { change = {}, file = file, 
 -- lets the car down without it) and a bumper, a wing, a seat. No freeze of 0.7 s, no dent touched; and the very same part goes on again as quickly.
 -- Everything else takes it as gone, and the next time the car is made anew it is. (Its triangles stay: setTriangle brings a broken one back, but counts
 -- it twice, past what the car was made with.) u: units.lua's; meshes: its own; fn(true, { cut (its own dents and wear), mark }) or fn(false, why).
-function M.hide(id, u, meshes, fn)
+-- lid: it's a door, a bonnet, a boot lid. Then it has to stop being one: no handle, nothing to run into, held shut unseen (bfishLids.out). That can't be undone, so it has no mark:
+-- on again, it takes the car made anew.
+local handles
+function M.hide(id, u, meshes, fn, lid)
   return begin(id, { change = {}, only = true, snip = { path = u.path, wheel = u.wheel }, file = M.DIR .. id .. '_cut.json', done = function(ok, d)
     local o = obj(id)
     if not (ok and o and d.cut) then fn(false, ok and 'It would not come off: try again' or d) return end
     for _, m in ipairs(meshes) do o:setMeshAlpha(0, m, false) end
-    tell(id, string.format('bfishShop.hide(%s,%s,true)', u.wheel and 'nil' or string.format('%q', u.path), u.wheel and string.format('%q', u.wheel) or 'nil'))
+    tell(id, string.format('bfishShop.hide(%s,%s,true%s)', u.wheel and 'nil' or string.format('%q', u.path), u.wheel and string.format('%q', u.wheel) or 'nil', lid and ',true' or ''))
+    if lid then handles(id, u.path) end
     tokens = tokens + 1
-    local mark = os.time() .. '.' .. tokens
+    local mark = not lid and os.time() .. '.' .. tokens or nil
     hid[id] = hid[id] or {}
     hid[id][u.id] = { path = u.path, wheel = u.wheel, meshes = meshes, mark = mark, at = M.where(o), loose = d.cut.loose }
     fn(true, { cut = d.cut, mark = mark })
   end })
 end
+
+-- The game's own handles on what's under that path, and elsewhere those that work a latch of it (the lever by the driver's knee): too small to find. (They're made new with the car.)
+function M.handlesOf(d, path)
+  local function own(x) return type(x) == 'string' and x:sub(1, #path) == path end
+  local latch, out = {}, {}
+  for _, c in pairs(d.controller or {}) do if type(c) == 'table' and c.name and own(c.partPath) then latch[c.name] = true end end
+  for _, t in pairs(d.triggers or {}) do
+    local mine = own(t.partPath)
+    for _, links in pairs((d.triggerEventLinksDict or {})[t.cid] or {}) do
+      for _, l in ipairs(links) do
+        local a = (d.inputActions or {})[l.inputAction]
+        for _, name in ipairs(require('beamngFishing/trip/lids').latchesIn(a and a.onDown)) do mine = mine or latch[name] == true end
+      end
+    end
+    if mine and t.abid then out[#out + 1] = t.abid end
+  end
+  table.sort(out)
+  return out
+end
+function handles(id, path)
+  local d, o = core_vehicle_manager.getVehicleData(id), obj(id)
+  if not (d and d.vdata and o and o.getTrigger) then return end
+  for _, k in ipairs(M.handlesOf(d.vdata, path)) do
+    local t = o:getTrigger(k)
+    if t then t:setBoxSize(vec3(1e-4, 1e-4, 1e-4)) t:setSphereSize(1e-4) t.visibleDistance = 0 end
+  end
+end
+
+-- What's only out of sight on a car stays so: whoever shows a whole car again (a wreck that comes back into view, its meshes all at once) shows that too, a door you carried off. Once in SEE_S, and when asked (id).
+M.SEE_S = 0.4
+local seeIn = 0
+function M.unseen(id)
+  for vid, list in pairs(id and { [id] = hid[id] } or hid) do
+    local o = obj(vid)
+    for _, e in pairs(o and list or {}) do for _, m in ipairs(e.meshes) do if not o.getMeshAlpha or (o:getMeshAlpha(m) or 1) > 0 then o:setMeshAlpha(0, m, false) end end end
+  end
+end
+-- (BeamNG.Earth's origin moved: where it stood when a part came off can't be compared any more; it goes on the long way)
+function M.rebased() for _, list in pairs(hid) do for _, e in pairs(list) do e.at = { x = 1e9, y = 1e9, z = 0 } end end end
 
 -- The part with this mark, back where it came off: true. false: it's another one, or the car has been elsewhere since (and may have been hit).
 M.STILL_M = 0.5
@@ -498,6 +561,10 @@ local function respawn(id, j, d)
   j.lift = j.change.lift or d.lift or j.lift or 0          -- (one just put in the world on its stands and made once more: still on them)
   o.autoEnterVehicle = 'false'
   core_vehicle_partmgmt.setConfigOfVehicle(o, config, true)
+  if j.made then                                         -- (the new one is there: what stood in for the part can go)
+    pcall(j.made)
+    j.made = nil
+  end
   j.t2 = os.clockhp()
 end
 
@@ -597,6 +664,11 @@ local function anew(id, j, why)
 end
 
 function M.update(dt)
+  seeIn = seeIn - dt
+  if seeIn <= 0 and next(hid) then
+    seeIn = M.SEE_S
+    M.unseen()
+  end
   for id, j in pairs(jobs) do
     j.left = j.left - dt
     if not obj(id) then done(id, false, 'It is gone')

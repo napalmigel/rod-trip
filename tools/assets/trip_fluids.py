@@ -4,8 +4,10 @@ can's spout). Its textures, all painted here:
     .venv/Scripts/python.exe tools/assets/trip_fluids.py        (needs: pip install pillow numpy)"""
 import math
 import pathlib
+import re
 
 import shapes
+import svgpath
 from shapes import Mesh, box, cap, lathe, loft, mat, pipe, rrect, tex_mat, tube
 
 TEX = '/art/shapes/beamngFishing/trip/'
@@ -261,7 +263,7 @@ def _paint():
     save(c, 'can.color.png')
     save(normal(1 - 0.5 * chip - 0.25 * fine + 0.05 * n3, 1.6), 'can.normal.png')
 
-    # the bands: red fuel, black oil, green coolant, blue water; each name on both broad sides (u: from the +x, +y corner round)
+    # the bands: each liquid's own colour and picture, the same as on the screen (app.vue's LIQUID, TackleBox.vue's FILL); its name beside it, on both broad sides (u: from the +x, +y corner round)
     W, H, h = 2048, 1024, 256
     around = 4 * (CX + CY) - 8 * CR + 2 * math.pi * CR
     im = Image.new('RGB', (W, H))
@@ -269,13 +271,21 @@ def _paint():
     # (rrect goes round from the +x side's end over +y, -x, -y: a broad side's middle, as metres along it)
     broad, corner, narrow = 2 * (CY - CR), math.pi * CR / 2, 2 * (CX - CR)
     mids = [corner + narrow + corner + broad / 2, 2 * (corner + narrow) + corner * 2 + broad * 1.5]
-    for i, (word, base, ink) in enumerate((('FUEL', '#a8281f', '#f0e6d2'), ('OIL', '#1f2124', '#e0b23a'), ('COOLANT', '#2f7d4a', '#f0eee2'), ('WATER', '#2d6aa3', '#eef3f5'))):
-        y0 = i * h
+    ui = OUT.parents[3] / 'ui'
+    pictures = dict(re.findall(r'^  (\w+): "(M[^"]+)",$', (ui / 'modules/apps/BeamNGFishingHud/app.vue').read_text(encoding='utf-8').split('const LIQUID = {')[1].split('}')[0], re.M))
+    colours = dict(re.findall(r'(\w+): "(#\w+)"', re.search(r'const FILL = \{(.*?)\}', (ui / 'ui-vue/mods/beamngFishing/TackleBox.vue').read_text(encoding='utf-8'))[1]))
+    for i, what in enumerate(BAND):
+        y0, base, ink = i * h, colours[what], '#fff3e2' if what == 'oil' else '#14181b'
         d.rectangle([0, y0, W, y0 + h], fill=base)
         d.rectangle([0, y0 + 14, W, y0 + 22], fill=ink)
         d.rectangle([0, y0 + h - 22, W, y0 + h - 14], fill=ink)
-        for mid in mids:
-            text(d, (mid / around * W % W, y0 + h / 2 + 4), word, font('impact.ttf', 170 if len(word) < 6 else 140), ink, 10)
+        face = font('impact.ttf', 150 if len(what) < 6 else 122)
+        wide, tall = d.textlength(what.upper(), face) + 10 * len(what), 168
+        side = int(tall * W / around / (h / (BAND_Z[1] - BAND_Z[0])))      # (a metre round the can and one up it have not the same pixels)
+        picture = svgpath.mask(pictures[what], side, tall)
+        for x in [int(mid / around * W % W - (side + 18 + wide) / 2) + k for mid in mids for k in (0, -W)]:      # (it goes round: what runs over one edge comes in at the other)
+            im.paste(Image.new('RGB', (side, tall), ink), (x, y0 + (h - tall) // 2), picture)
+            text(d, (x + side + 18 + wide / 2, y0 + h / 2 + 4), what.upper(), face, ink, 10)
     a = np.asarray(im).astype(float) / 255
     worn = np.clip((fit((W, H), 71, 40) * 0.6 + fit((W, H), 72, 110) * 0.4 - 1.02) * 8, 0, 1)
     f2 = scratches(W, H, 500, 73, 160, 0.4)

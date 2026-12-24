@@ -11,7 +11,8 @@ M.DRAW_M = 45
 M.SHOW_S = 16              -- s it stays on screen
 
 M.UNIT = { engine = 'engine', gearbox = 'gearbox', radiator = 'radiator', exhaust = 'exhaust', fueltank = 'tank', susp_F = 'front axle', susp_R = 'rear axle', wheel_FL = 'front wheel', wheel_FR = 'front wheel',
-  wheel_RL = 'rear wheel', wheel_RR = 'rear wheel', battery = 'battery', bonnet = 'bonnet' }
+  wheel_RL = 'rear wheel', wheel_RR = 'rear wheel', battery = 'battery', bonnet = 'bonnet', boot = 'boot lid', bumper_F = 'front bumper', bumper_R = 'rear bumper', seat_FL = 'seat', seat_FR = 'seat',
+  wing_L = 'wing', wing_R = 'wing' }
 M.AT = { roadside = { 'by the road', 'on the verge', 'half in the ditch' }, ['end'] = { 'where the track gives up', 'at the end of a track' }, lot = { 'on the car park', 'in a parking bay, very properly' },
   station = { 'at the petrol station', 'round the back of the filling station' }, yard = { 'at the workshop', 'behind the garage' }, barn = { 'by the sheds', 'at the big shed' }, camp = { 'by the camp site' },
   water = { 'in the water, sorry', 'in the river up to its doors' } }
@@ -35,6 +36,10 @@ M.GRAMMAR = {
   did = { 'I walked.', 'Got a lift.', 'Slept in it one night. The back seat is better than it looks.', 'Waited an hour. Nobody.', 'Left the water, took the crisps.', 'Tried the phone. Zero bars, very stable.' },
   hint = { '#Aother# #where#, #far# from here, still has a good #unit#.', 'If you need a #unit#: #other#, #where#, #far#.', 'There is #aother# #where#, #far#. Its #unit# is fine, I looked.', 'The #unit# in #aother# #where# is good. #far.cap#.',
     'Go #far#. #Aother#, #where#. The #unit# comes off easily.' },
+  -- (a part with a name of its own: off a rare one, or one you look for)
+  hint_named = { '#Aother# #where#, #far# from here, still has the #named# in it.', 'If you are after a #named#: #other#, #where#, #far#.', '#Aother# #where#, #far#. It has a #named# nobody has found yet.',
+    'The #named# in #other# #where# is good, I looked. #far.cap#.', 'Go #far#. #Aother#, #where#. Take the #named#, leave the rest.' },
+  hint_loose = { 'A #named# lies #where#, #far#. Nobody wants it.', 'There is a #named# #where#, #far#. I could not carry it.', 'Somebody left a #named# #where#. #far.cap#.' },
   close = { 'Mind the wasps.', 'Take care of it.', 'The boot sticks, lift and pull.', 'Second gear is a suggestion.', 'Take the beer too.', 'Be nice to it.', 'The horn works. Nothing else, but the horn works.', '' },
 }
 
@@ -60,10 +65,11 @@ function M.about(rec, all, known, m)
   local want, best, bestUnit, bestM = M.wants(rec), nil, nil, nil
   local function same(a, b) return a == b or (a and b and a:match('^wheel') and b:match('^wheel')) end
   for id, o in pairs(all) do
-    if id ~= rec.id and not known(id) and o.good and M.UNIT[o.good] and o.state ~= 'drowned' then
+    -- (a rare one whose parts nobody has looked at yet: nothing is said of it)
+    if id ~= rec.id and not known(id) and o.good and M.UNIT[o.good] and o.state ~= 'drowned' and not (o.rare and not o.prize) then
       local d = m(rec, o)
       if d > M.NEAR_M and d < M.FAR_M then
-        local score = d * (same(o.good, want) and 0.3 or 1)
+        local score = d * (same(o.good, want) and 0.3 or 1) * (o.rare and 0.4 or 1)
         if not bestM or score < bestM or (score == bestM and id < best.id) then best, bestUnit, bestM = o, o.good, score end
       end
     end
@@ -71,13 +77,27 @@ function M.about(rec, all, known, m)
   if best then return best, bestUnit, m(rec, best) end
 end
 
--- Its words. o: { director, seed, other, unit, far (text) }.
+-- What one calls another car: 'the Pessima', 'a Pessima'; one somebody was fond of: 'the white one with the stickers'.
+function M.called(o)
+  local name = o.name:gsub("^(%S+) ", '', 1)
+  if o.rare and o.look then
+    local s = o.look .. ' one' .. (o.stickers and ' with the stickers' or '')
+    return 'the ' .. s, 'the ' .. s
+  end
+  return 'the ' .. name, (name:match('^[AEIOUaeiou]') and 'an ' or 'a ') .. name
+end
+
+-- Its words. o: { director, seed, other (a wreck, or nil: it lies about), unit, far (text), named (the part's own name), kind (of the place, if it lies about) }.
 function M.text(rec, o)
-  local name = o.other.name:gsub("^(%S+) ", '', 1)
-  local at = M.AT[(o.other.place or {}).kind] or M.AT.roadside
-  local vars = { car = rec.name, km = tostring(math.max(1, math.floor((rec.km or 200000) / 1000))), other = 'the ' .. name, aother = (name:match('^[AEIOUaeiou]') and 'an ' or 'a ') .. name,
-    Aother = (name:match('^[AEIOUaeiou]') and 'An ' or 'A ') .. name, unit = M.UNIT[o.unit] or 'engine', far = o.far, where = at[1 + math.floor(o.director.roll(o.seed, 'where', rec.id) * #at)], wants = M.UNIT[M.wants(rec) or 'engine'] }
-  local s = o.director.words(M.GRAMMAR, M.GRAMMAR[rec.state] and rec.state or 'abandoned', { seed = o.seed, key = 'note' .. rec.id, vars = vars })
+  local named = o.named or o.other and o.other.prize and o.other.prize[o.unit]
+  local the, a = 'it', 'one'
+  if o.other then the, a = M.called(o.other) end
+  local at = M.AT[o.kind or o.other and (o.other.place or {}).kind] or M.AT.roadside
+  local vars = { car = rec.name, km = tostring(math.max(1, math.floor((rec.km or 200000) / 1000))), other = the, aother = a,
+    Aother = a:sub(1, 1):upper() .. a:sub(2), named = named, unit = M.UNIT[o.unit] or 'engine', far = o.far, where = at[1 + math.floor(o.director.roll(o.seed, 'where', rec.id) * #at)], wants = M.UNIT[M.wants(rec) or 'engine'] }
+  local grammar = M.GRAMMAR
+  if named then grammar = setmetatable({ hint = M.GRAMMAR[o.other and 'hint_named' or 'hint_loose'] }, { __index = M.GRAMMAR }) end
+  local s = o.director.words(grammar, M.GRAMMAR[rec.state] and rec.state or 'abandoned', { seed = o.seed, key = 'note' .. rec.id, vars = vars })
   return (s:gsub('%s+', ' '):gsub('^%s', ''):gsub('%s$', ''))
 end
 

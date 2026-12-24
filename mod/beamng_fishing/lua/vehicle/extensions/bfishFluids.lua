@@ -2,16 +2,21 @@
 -- and unloads it when the trip ends). The game itself simulates fuel, oil and coolant (powertrain/combustionEngineThermals.lua: how
 -- much there is, temperatures, leaks, a blown head gasket): this reads and fills them through that module's own tables, which are
 -- local to it (debug.getupvalue, as the game's own ai.lua does). What it adds: the 12 V battery (the starter, the lights and whoever
--- plugs in drain it, the alternator fills it: low, it cranks slowly and the lights go dim), water as a coolant that boils sooner, an
--- engine that wears without oil and then drinks it, trouble slow enough to be driven home with, and signs of it.
---   set({ fuel, oil, coolant, water, battery (0..1; false: there is none), cells, leak (l a minute), engine = { gasket, rings, bearings, wear,
---         dead, tempC }, off, trouble })   what's given is set, the rest stays. off: its ignition is switched off
+-- plugs in drain it, the alternator fills it: low, it cranks slowly and the lights go dim), water as a coolant that boils sooner, an old
+-- engine that drinks oil, leaks slow enough to be driven home with, and signs of it.
+-- How worn an engine is, is the game's to say, and nothing of ours lies on top (the game has a very good engine wear simulation of its own: better to use that): its age is
+-- its own odometer (partCondition.lua keeps one for each part), what it has suffered are its damage numbers (combustionEngine.lua's getPartCondition) and its thermals (head gasket, rings, bearings; a dry
+-- one stiffens, runs hot and seizes). They are saved with its part's condition (bfishShop.lua), and set as what they are, never added to: nothing counts twice.
+--   set({ fuel, oil, coolant, water, battery (0..1; false: there is none), cells, leak (l a minute), engine = { gasket, rings, bearings, pan, km,
+--         harm (the game's damage numbers; none with a km: it's whole), dead (seized: for good), drowned (it stands still for the water in it: dry() saves it), tempC }, off, trouble, thirst })   what's given is set, the rest stays. off: its ignition is switched off; thirst: THIRST times this (0: it burns what the game says, no more)
 --   add(what, litres, waterShare)   poured in; litres < 0: taken out. coolant: how much of it is water (1: all)
 --   draw(rate, s)           rate (share of a full battery a second; < 0: into it) for s seconds
 --   push(x, y, n, top)      somebody leans on it: n newtons that way (level), less the nearer it is to top m/s; asked for again every 0.1 s
---   mend(what)              'gasket', 'rings', 'bearings', 'pan' (the oil pan) whole again; 'leak': the radiator holds
+--   mend(what)              'gasket', 'rings', 'bearings', 'pan' (the oil pan) whole again; 'wear': as good as a kit gets it; 'leak': the radiator holds
+--   dry(harm, oil)          the water out of an engine that swallowed some: so much harm stays (the game's numbers, on top of what it had), so much oil is left in it (its level); it can be started again
 --   spit()                  steam out of a hot radiator that's opened
 --   watch(on)               somebody looks at it: it tells more often
+--   rest(is)                nobody is there: nothing in it changes till somebody is
 -- It answers beamngFishing_core.tripSays('fluids', id, { ... }) (tell).
 local M = {}
 
@@ -37,20 +42,16 @@ M.WATER_C = 14          -- deg C sooner that pure water boils than coolant
 M.SPITS_C = 103         -- deg C: hotter, an opened radiator spits
 M.GASKET_KGS = 0.012    -- kg/s a blown head gasket loses, running (the game's 0.1 has it dry before the next bend)
 M.OPEN_COOL_S = 200     -- s an engine standing with its lid open takes to lose two thirds of its heat (shut: 5 times that)
-M.LEAN = 0.35           -- level: under this it runs hot (the game's own engine hardly minds: 93 deg C after 2 minutes at 60 km/h with none)
-M.HOT_KS = 0.75         -- deg C a second the block gains with no coolant at all, pulling at 3000 rpm
-M.GASKET_C, M.GASKET_S = 138, 30    -- deg C, s: hotter than this the head gasket goes, in so many s at 12 deg C more
-M.COOKS_C, M.COOK_S = 150, 420      -- deg C: hotter than this it wears, in so many s from new to seized at 50 deg C more
 -- the oil
 M.RINGS_KGS = 0.0022    -- kg/s worn-out rings burn at 3000 rpm (the game's 0.01: an engine's fill in five minutes)
-M.BURN_KGS = 0.0009     -- kg/s a completely worn engine burns at 3000 rpm (an engine like new: next to nothing)
-M.OIL_LOW = 0.30        -- level: under this it wears, the lamp comes on
+M.BURN_KGS = 0.0009     -- kg/s an engine as old as they get burns at 3000 rpm (one like new: next to nothing)
+M.OIL_LOW = 0.30        -- level: under this the lamp comes on (at none at all the game's own harm begins)
 M.OIL_KNOCK = 0.12      -- level: under this it knocks
-M.DRY_S = 260           -- s at 3000 rpm without any oil from new to seized
 M.PAN_LMIN = 0.35       -- l/min the worst hit oil pan drips, running (the game's: up to 60); a fifth of that while it stands
-M.BEARING_S = 700       -- s at 3000 rpm with its bearings gone to seized
--- what a worn engine (1: about to seize) is like
-M.WEAR_FRICTION, M.WEAR_DRAG, M.WEAR_ROUGH, M.WEAR_MISS = 0.5, 0.7, 14, 0.14   -- more friction, drag, uneven idle, misfires
+-- an engine's age: from the first km to the last it idles more and more unevenly (combustionEngine.lua's setPartCondition)
+M.AGE_FROM, M.AGE_TO = 30000, 500000
+M.KIT_KM, M.KIT_LEAST = 100000, 60000     -- km an engine kit takes off it, never under so many
+M.SETTLE_S = 3          -- s after a car is made: dropping on its wheels starves its engine of oil for a moment, 4 % more friction each time
 
 local AV2RPM = 9.549296596425384
 
@@ -61,18 +62,19 @@ local places = nil              -- where things are: node ids and points
 local tellIn, told = 0, nil
 local watched = false
 local drawn = 0                 -- share of the battery taken by draw() since the last frame
-local knockT, clickT, steamT = 0, 0, 0
+local knockT, clickT = 0, 0
 local shove = nil               -- it's leaned on: { way, n, top, left (s) }
 local bump, bumpWait = nil, 0   -- s left of a bump start; s till the next try
 local mass = nil                -- kg, all of it
-local cooked = 0                -- s the head gasket has been too hot (GASKET_S: it goes)
 local was = {}                  -- what a frame before was like: { cranking, boiling, dead }
 
 -- What's this car's and not the game's: it stays through a reset.
-local st = { battery = 1, cells = 1, water = 0, wear = 0, pan = 0 }      -- (pan: l/min its oil pan drips)
+local st = { battery = 1, cells = 1, water = 0, pan = 0 }      -- (pan: l/min its oil pan drips)
 local panSet = 0                -- kg/s we gave the game's oil pan last
 local forgiven = 0              -- s in which an oil pan said to be hit is whole: the hit was the car's own shape put back (M.forgive)
-local trouble = 1               -- everything that wears, burns and drains, times this
+local settle = 0                -- s left of SETTLE_S
+local trouble = 1               -- everything that burns and drains, times this
+local thirsts = 1               -- THIRST times this
 local keep = nil                -- the levels a moment ago, put back after the game has reset the car
 
 ------------------------------------------------------------------------------------------
@@ -101,22 +103,14 @@ function M.drain(e)
   return out
 end
 
--- How fast it wears (share of an engine a second) at that oil level and rpm; bearings: they're gone; block: deg C.
-function M.wears(oil, rpm, bearings, block)
-  local k = rpm / 3000
-  local dry = oil < M.OIL_LOW and ((M.OIL_LOW - oil) / M.OIL_LOW) ^ 2 / M.DRY_S or 0
-  return k * (dry + (bearings and 1 / M.BEARING_S or 0) + math.max(0, (block or 0) - M.COOKS_C) / 50 / M.COOK_S)
-end
-
--- What too little coolant does: deg C a second into the block. coolant: its level; load: how hard it pulls (0..1).
-function M.heats(coolant, rpm, load)
-  if coolant >= M.LEAN then return 0 end
-  return M.HOT_KS * (M.LEAN - coolant) / M.LEAN * rpm / 3000 * (0.45 + 0.55 * math.max(0, math.min(1, load)))
-end
+-- An engine's age, 0..1.
+function M.age(km) return math.max(0, math.min(1, ((tonumber(km) or 0) - M.AGE_FROM) / (M.AGE_TO - M.AGE_FROM))) end
+-- What's left of it, 1..0: by its age and what the game's own integrity says of it (1: whole).
+function M.life(km, integrity) return (1 - M.age(km)) * math.max(0, math.min(1, integrity or 1)) end
 
 -- kg/s of oil it burns.
-function M.burns(wear, rpm, rings)
-  return rpm / 3000 * (M.BURN_KGS * wear ^ 2 + (rings and M.RINGS_KGS or 0))
+function M.burns(age, rpm, rings)
+  return rpm / 3000 * (M.BURN_KGS * age ^ 2 + (rings and M.RINGS_KGS or 0))
 end
 
 ------------------------------------------------------------------------------------------
@@ -201,6 +195,7 @@ local function learn()
       base.boils, base.most = consts.coolantTemperatureDamageThreshold, consts.maxCoolantTemperature
     end
   end
+  settle = M.SETTLE_S
   findPlaces()
   was = {}
 end
@@ -256,34 +251,78 @@ local function running()
 end
 local function rpm() return math.abs(eng and eng.outputAV1 or 0) * AV2RPM end
 
--- The wear, felt: more of it, never less than a crash has done.
-local function wearTo(x)
-  x = math.max(0, math.min(1, x))
-  local d = x - (st.felt or 0)
-  st.wear = x
-  if not eng or eng.damageFrictionCoef == nil or (math.abs(d) < 0.004 and x < 1 and x > 0) then return end
-  st.felt = x
-  eng.damageFrictionCoef = math.max(1, eng.damageFrictionCoef + M.WEAR_FRICTION * d)
-  eng.damageDynamicFrictionCoef = math.max(1, (eng.damageDynamicFrictionCoef or 1) + M.WEAR_DRAG * d)
-  eng.damageIdleAVReadErrorRangeCoef = math.max(1, (eng.damageIdleAVReadErrorRangeCoef or 1) + M.WEAR_ROUGH * d)
-  eng.fastIgnitionErrorChance = math.max(0, (eng.fastIgnitionErrorChance or 0) + M.WEAR_MISS * d)
+-- The odometer of the engine's own part: { [part] = m when it was set }, { [part] = where the car's stood then } (partCondition.lua's, looked up each time: it makes them anew), and which part.
+local function odometers()
+  local t = partCondition and inside(partCondition.getRootPartOdometerValue, { partOdometerAbsoluteBaseValues = true, partOdometerRelativeStartingValues = true }) or {}
+  local path
+  for _, d in pairs(eng and v.data.powertrain or {}) do if type(d) == 'table' and d.name == eng.name then path = d.partPath end end
+  return t.partOdometerAbsoluteBaseValues, t.partOdometerRelativeStartingValues, path
+end
+local function driven() return extensions.odometer and extensions.odometer.getRelativeRecording and extensions.odometer.getRelativeRecording() or 0 end
+
+-- Its km; nil: nobody has ever told it any (a car as it's bought).
+local function km()
+  local at, from, path = odometers()
+  if at and path and at[path] then return (at[path] + math.max(0, driven() - (from[path] or 0))) / 1000 end
+  return st.km
 end
 
--- What fn gives with the wear taken out of the engine for that moment: its parts' condition is written down so (bfishShop.lua). The wear is a number of its own and is felt again in the next car made; with it in the
--- condition too it was felt once more each time (24 December 2026: 1.25 of friction, 1.5, 1.75).
-local FELT = { damageFrictionCoef = 'WEAR_FRICTION', damageDynamicFrictionCoef = 'WEAR_DRAG', damageIdleAVReadErrorRangeCoef = 'WEAR_ROUGH', fastIgnitionErrorChance = 'WEAR_MISS' }
--- (e: an engine, x: the wear that's felt in it: what of its numbers is left without it)
-function M.less(e, x)
-  local out = {}
-  for k, by in pairs(FELT) do if e[k] then out[k] = math.max(k == 'fastIgnitionErrorChance' and 0 or 1, e[k] - M[by] * x) end end
-  return out
+-- What it has suffered, in the game's own numbers.
+local HARM = { damageFrictionCoef = 1, damageDynamicFrictionCoef = 1, damageIdleAVReadErrorRangeCoef = 1, fastIgnitionErrorChance = 0, slowIgnitionErrorChance = 0 }
+local function harm()
+  local out, any = {}, false
+  for k, whole in pairs(HARM) do
+    local x = eng and tonumber(eng[k]) or whole
+    out[k], any = x, any or math.abs(x - whole) > 0.002
+  end
+  return any and out or nil
 end
-function M.unfelt(fn)
-  local x, was = st.felt or 0, {}
-  if eng and x > 0 and eng.damageFrictionCoef then for k, y in pairs(M.less(eng, x)) do was[k], eng[k] = eng[k], y end end
-  local ok, a = pcall(fn)
-  for k, y in pairs(was) do eng[k] = y end
-  return ok and a or nil
+
+-- It is so old, and has suffered so much: through the game's own function for a part's condition, for this one part. (No harm given: what it has stays.)
+local function condition(to, hurt)
+  if not (eng and eng.setPartCondition and eng.getPartCondition and eng.damageFrictionCoef) then return end
+  local now = km()
+  local same = not to or (now and math.abs(now - to) < 0.5)
+  for k, whole in pairs(hurt and HARM or {}) do same = same and math.abs((tonumber(hurt[k]) or whole) - (eng[k] or whole)) < 0.002 end
+  if same then return end
+  local _, is = eng:getPartCondition()
+  for k, whole in pairs(hurt and HARM or {}) do is[k] = tonumber(hurt[k]) or whole end
+  is.thermals, is.isBroken = {}, nil                    -- (its faults are told by themselves)
+  to = to or now or 0
+  eng:setPartCondition(nil, to * 1000, is, 1)
+  local at, from, path = odometers()
+  -- (a car whose parts have no condition yet gets them in a moment, dressed as old as it is: that one's own km are put back then, guard)
+  if at and path and at[path] then at[path], from[path], st.km = to * 1000, driven(), nil else st.km = to end
+end
+
+-- Running dry and hot oil stiffen an engine: the thermals tell it so (scaleFrictionInitial: so much for all the oil it has lacked till now; scaleFriction: times this, the heat's), and that's the one harm the
+-- game does not save with its part. So the engine takes it into the number that is saved, the same friction all in all.
+local stiff = nil               -- { engine, its own two functions }
+-- was: the number so far; now, last: what the lack of oil comes to now, and came to when it was last told (1: none).
+function M.stiffer(was, now, last) return was + math.max(0, now >= last and now - last or now - 1) end
+local function listen()
+  if not (eng and eng.scaleFriction and eng.scaleFrictionInitial and eng.damageFrictionCoef and eng.initialFriction) or stiff and stiff[1] == eng then return end
+  local last = 1
+  stiff = { eng, eng.scaleFriction, eng.scaleFrictionInitial }
+  eng.friction = eng.initialFriction
+  eng.scaleFriction = function(e, k) if settle <= 0 and not e.isDisabled then e.damageFrictionCoef = e.damageFrictionCoef * k end end
+  eng.scaleFrictionInitial = function(e, x)
+    if settle <= 0 and not e.isDisabled then e.damageFrictionCoef = M.stiffer(e.damageFrictionCoef, x, last) end
+    last = x
+  end
+end
+
+-- Did it swallow water? The game floods an engine that turns with all its damp-shy nodes under the surface (checkHydroLocking) and locks it up as it does one that has seized; what tells the two apart is its flood
+-- level. That is told once and isn't saved with the part, so it's remembered here and in the car's record.
+local FLOODED = 0.9
+local function swallowed()
+  if eng and eng.isBroken and (eng.floodLevel or 0) > FLOODED then st.drowned = true end
+  return eng ~= nil and st.drowned == true
+end
+-- Its engine stands in water now.
+local function inWater()
+  for _, n in ipairs(eng and eng.waterDamageNodes or {}) do if obj:inWater(n) then return true end end
+  return false
 end
 
 local FAULTS = { gasket = { 'headGasketBlown', 'headGasketDamaged', 'coolant', 'headGasket', 'engineBlockOverheatDamage' },
@@ -354,6 +393,7 @@ end
 function M.set(t)
   if not eng then learn() end
   if t.trouble then trouble = t.trouble end
+  if t.thirst then thirsts = math.max(0, tonumber(t.thirst) or 1) end
   if t.fuel then for _, s in pairs(energyStorage.getStorages()) do if s.type == 'fuelTank' or s.type == 'electricBattery' then s:setRemainingRatio(t.fuel) end end end
   if t.oil then setLevel('oil', t.oil) end
   if t.coolant then setLevel('coolant', t.coolant) end
@@ -364,10 +404,11 @@ function M.set(t)
   local e = t.engine
   if e then
     for what in pairs(FAULTS) do if e[what] ~= nil then fault(what, e[what] == true) end end
-    if e.wear then wearTo(e.wear) end
+    if e.km or e.harm then condition(tonumber(e.km), e.harm or {}) end
+    if eng and (e.km or e.drowned ~= nil) then st.drowned = e.drowned and true or nil end
     if e.pan then panTo(forgiven > 0 and 0 or e.pan) end
     if e.tempC then heatTo(e.tempC) end
-    if e.dead and eng and eng.lockUp and not eng.isDisabled then eng:lockUp() end
+    if (e.dead or st.drowned) and eng and eng.lockUp and not eng.isDisabled then eng:lockUp() end
   end
   if t.off then electrics.setIgnitionLevel(0) end
   tellIn = 0
@@ -428,16 +469,38 @@ end
 function M.draw(rate, s) drawn = drawn + rate * s end
 
 -- A car from a road that began before its own dents stopped counting as blows (bfishShop.lua, which has just made the engine as good as new): what
--- they did to its oil pan is taken back as well, whether its levels come before that or after, and its honest wear is felt again.
+-- they did to its oil pan is taken back as well, whether its levels come before that or after.
 function M.forgive()
   forgiven = 5
   panTo(0)
-  st.felt = 0
-  wearTo(st.wear)
 end
 
 function M.mend(what)
-  if what == 'leak' then leakTo(0) elseif what == 'pan' then panTo(0) else fault(what, false) end
+  if what == 'leak' then leakTo(0)
+  elseif what == 'pan' then panTo(0)
+  elseif what == 'wear' then
+    local is = km()
+    condition(is and is > M.KIT_LEAST and math.max(M.KIT_LEAST, is - M.KIT_KM) or is, HARM)
+  else fault(what, false) end
+  tellIn = 0
+end
+
+-- (what lockUp has done, undone; an engine that has lost its rings or its gasket pulls as badly as before)
+function M.dry(hurt, oil)
+  if not (eng and st.drowned) then return end
+  st.drowned = nil
+  if eng.enable then eng:enable() end
+  eng.isBroken, eng.isDisabled, eng.starterDisabled, eng.floodLevel, eng.outputAVState, eng.outputTorqueState = false, false, false, 0, 1, 1
+  if th and th.headGasketBlown then eng.outputTorqueState = eng.outputTorqueState * 0.8 end
+  if th and th.pistonRingsDamaged then eng.outputTorqueState = eng.outputTorqueState * 0.8 end
+  damageTracker.setDamage('powertrain', eng.name, false)
+  for _, k in ipairs({ 'engineLockedUp', 'engineHydrolocked', 'engineIsHydrolocking', 'engineDisabled' }) do damageTracker.setDamage('engine', k, false) end
+  if bfishShop and bfishShop.still and eng.disable then eng:disable() end      -- (its ECU is out as well)
+  local h = harm() or {}
+  for k, x in pairs(hurt or {}) do h[k] = (h[k] or HARM[k] or 0) + x end
+  condition(nil, h)
+  if oil then setLevel('oil', math.min(level('oil') or oil, oil)) end
+  electrics.setIgnitionLevel(0)
   tellIn = 0
 end
 
@@ -522,25 +585,10 @@ local function engine(dt, run)
     if puffs and ((level('coolant') or 0) < 0.02 or (th.coolantTemperature or 0) < 75) then puffs.engineSteamParticleTick = 0 end
   end
   leaks.oil.pistonRingDamage = th.pistonRingsDamaged and run and 1e-5 or 0       -- (a trace: it's what makes the game's blue smoke)
-  if run and not airCooled() then                      -- (no radiator at all: as with an empty one)
-    th.engineBlockTemperature = th.engineBlockTemperature + M.heats(level('coolant') or 0, r, eng.engineLoad or 0) * dt
-  end
-  if run and not th.headGasketBlown then
-    local over = (th.engineBlockTemperature or 0) - M.GASKET_C
-    cooked = over > 0 and cooked + dt * over / 12 or math.max(0, cooked - dt / 4)
-    if cooked > M.GASKET_S then cooked = 0 fault('gasket', true) steam(12, 3) end
-  end
   if run and oil then
     local lo = consts.minimumOilMass
-    res.oil.currentMass = math.max(lo, res.oil.currentMass - M.burns(st.wear, r, th.pistonRingsDamaged) * trouble * dt)
-    local w = M.wears(oil, r, th.connectingRodBearingsDamaged, th.engineBlockTemperature)
-    if w > 0 then wearTo(st.wear + w * trouble * dt) end
-    if st.wear >= 1 and eng.lockUp and not eng.isDisabled then
-      eng:lockUp()
-      sounds.playSoundOnceFollowNode('event:>Vehicle>Failures>engine_explode', eng.engineNodeID or 0, 0.5)
-      steam(10, 2)
-    end
-    if (oil < M.OIL_KNOCK or st.wear > 0.8) and not th.connectingRodBearingsDamaged then
+    res.oil.currentMass = math.max(lo, res.oil.currentMass - M.burns(st.age or 0, r, th.pistonRingsDamaged) * trouble * dt)
+    if oil < M.OIL_KNOCK and not th.connectingRodBearingsDamaged then
       knockT = knockT + dt * r / 120 * 0.5
       if knockT > 1 then
         knockT = 0
@@ -558,26 +606,20 @@ local function engine(dt, run)
     end
   end
   local boiling = th.coolantTemperature ~= nil and th.coolantTemperature > consts.coolantTemperatureDamageThreshold and span('coolant') ~= nil
-  -- (without coolant the game has no steam of its own, and the needle would tell nothing: hot metal smokes)
-  local dry = not boiling and (th.engineBlockTemperature or 0) > 118
-  if dry then
-    steamT = steamT + dt * 3
-    if steamT > 1 then steamT = 0 steam(1, 0.6) end
-  end
-  was.hot = boiling or dry
+  was.hot = boiling                                    -- (it steams then, water in it or not, and the needle stands high: the game's own signs)
 end
 
 -- What the engine drank since the last frame, and the road's thirst on top. (A tank filled or tapped meanwhile is no thirst.)
 local drank = {}
-function M.thirsty(was, now, capacity, trouble)
+function M.thirsty(was, now, capacity, trouble, thirsts)
   local gone = was - now
   if gone <= 0 or gone > 0.001 * capacity then return now end
-  return math.max(0, now - gone * M.THIRST * trouble)
+  return math.max(0, now - gone * M.THIRST * trouble * (thirsts or 1))
 end
 local function thirst(run)
   for name, s in pairs(energyStorage.getStorages()) do
     if s.type == 'fuelTank' and s.storedEnergy then
-      if run and drank[name] then s.storedEnergy = M.thirsty(drank[name], s.storedEnergy, s.energyCapacity, trouble) end
+      if run and drank[name] then s.storedEnergy = M.thirsty(drank[name], s.storedEnergy, s.energyCapacity, trouble, thirsts) end
       drank[name] = s.storedEnergy
     end
   end
@@ -586,14 +628,25 @@ end
 local function num(x) return x == nil and 'nil' or string.format('%.4f', x) end
 local function point(p) return p and string.format('{x=%.3f,y=%.3f,z=%.3f}', p.x, p.y, p.z) or 'nil' end
 
+-- Seized, not only without its ECU (bfishShop.lua's dead).
+local function seized() return eng ~= nil and eng.isDisabled == true and not swallowed() and not (bfishShop and bfishShop.still) end
+
+local function hurts(h)
+  if not h then return 'nil' end
+  local out = {}
+  for name in pairs(HARM) do out[#out + 1] = string.format('%s=%.4f', name, h[name]) end
+  return '{' .. table.concat(out, ',') .. '}'
+end
+
 local function tell()
   local f, kind = fuel()
+  local k, whole = km(), eng and eng.getPartCondition and tonumber((eng:getPartCondition())) or 1
   local s = string.format("{fuel=%s,oil=%s,coolant=%s,water=%s,battery=%s,cells=%.2f,cap={fuel=%s,oil=%s,coolant=%s},runs=%s,electric=%s,air=%s,",
     num(f), num(level('oil')), num(level('coolant')), num(st.water), st.battery and num(st.battery) or 'false', st.cells, num(holds('fuel')), num(holds('oil')), num(holds('coolant')),
     kind and string.format('%q', kind) or 'nil', tostring(electric()), tostring(airCooled()))
-    .. string.format("engine={gasket=%s,rings=%s,bearings=%s,pan=%.3f,wear=%.4f,dead=%s,running=%s,tempC=%.1f,blockC=%.1f,hot=%s,rpm=%.0f},leak=%.3f,at={engine=%s,filler=%s}}",
+    .. string.format("engine={gasket=%s,rings=%s,bearings=%s,pan=%.3f,km=%s,life=%.3f,harm=%s,dead=%s,drowned=%s,wet=%s,running=%s,tempC=%.1f,blockC=%.1f,hot=%s,rpm=%.0f},leak=%.3f,at={engine=%s,filler=%s}}",
     tostring(th ~= nil and th.headGasketBlown == true), tostring(th ~= nil and th.pistonRingsDamaged == true), tostring(th ~= nil and th.connectingRodBearingsDamaged == true),
-    st.pan, st.wear, tostring(eng ~= nil and eng.isDisabled == true), tostring(running()), th and (th.coolantTemperature or th.oilTemperature) or 0, th and th.engineBlockTemperature or 0,
+    st.pan, k and string.format('%.1f', k) or 'nil', seized() and 0 or M.life(k, whole), hurts(harm()), tostring(seized()), tostring(swallowed()), tostring(inWater()), tostring(running()), th and (th.coolantTemperature or th.oilTemperature) or 0, th and th.engineBlockTemperature or 0,
     tostring(was.hot == true), rpm(), leakNow(), point(places.engine), point(places.filler))
   obj:queueGameEngineLua(string.format("if beamngFishing_core and beamngFishing_core.tripSays then beamngFishing_core.tripSays('fluids',%d,%s) end", obj:getId(), s))
 end
@@ -601,15 +654,34 @@ end
 -- How it stands, for set().
 local function levels()
   return { fuel = fuel(), oil = level('oil'), coolant = level('coolant'), leak = leakNow(),
-    engine = th and { gasket = th.headGasketBlown, rings = th.pistonRingsDamaged, bearings = th.connectingRodBearingsDamaged, pan = st.pan, wear = st.wear, dead = eng.isDisabled,
+    engine = th and { gasket = th.headGasketBlown, rings = th.pistonRingsDamaged, bearings = th.connectingRodBearingsDamaged, pan = st.pan, km = km(), harm = harm(), dead = seized(), drowned = swallowed(),
       tempC = th.engineBlockTemperature } or nil }
 end
 
 local again = nil              -- { s, levels }: what a reset by the game is to be given back, once the game is done with it
 
+-- Nobody is there (the road rests): what's in it stays as it is till somebody is, whatever its engine does meanwhile.
+local rest = nil               -- { levels, s to the next look }
+M.REST_S = 2                   -- s
+function M.rest(is)
+  if is and not rest then
+    rest = { levels(), 0 }
+    rest[1].battery = st.battery
+  elseif not is and rest then
+    M.set(rest[1])
+    rest, drank = nil, {}
+  end
+end
+
 function M.updateGFX(dt)
   if forgiven > 0 then forgiven = forgiven - dt end
   if dt <= 0 then return end
+  if settle > 0 then settle = math.max(0, settle - dt) end
+  if rest then
+    rest[2] = rest[2] - dt
+    if rest[2] <= 0 then rest[2] = M.REST_S M.set(rest[1]) end
+    return
+  end
   if again then
     again[1] = again[1] - dt
     if again[1] > 0 then return end
@@ -617,7 +689,7 @@ function M.updateGFX(dt)
     again = nil
     M.set(k)
   end
-  if not eng and not told then learn() told = true end
+  if not eng and not told then learn() listen() told = true end
   if shove then lean(dt) end
   local run = running()
   if eng and base and eng.starterMaxAV then battery(dt, run) end
@@ -626,6 +698,7 @@ function M.updateGFX(dt)
   tellIn = tellIn - dt
   if tellIn <= 0 then
     tellIn = watched and M.WATCH_S or M.TELL_S
+    st.age = M.age(km())
     keep = levels()
     tell()
   end
@@ -635,8 +708,9 @@ end
 function M.onReset()
   local k = again and again[2] or keep
   drank = {}
-  eng, told, st.felt, tellIn = nil, nil, nil, 0
+  eng, told, st.km, tellIn = nil, nil, nil, 0
   learn()
+  listen()
   told = true
   -- (its tank and its engine's fluids are filled after this: put back a moment later)
   if k and k.engine then again = { 0.15, k } end
@@ -650,7 +724,7 @@ local function guard()
   partCondition.initConditions = function(...)
     local was = levels()
     local a, b = conditions(...)
-    st.felt = nil
+    settle = M.SETTLE_S
     M.set(was)
     return a, b
   end
@@ -658,6 +732,7 @@ end
 
 function M.onExtensionLoaded()
   learn()
+  listen()
   told = true
   guard()
 end
@@ -665,6 +740,7 @@ end
 -- The trip is over: the car is the game's again (its levels stay as they are).
 function M.onExtensionUnloaded()
   if conditions then partCondition.initConditions, conditions = conditions, nil end
+  if stiff then stiff[1].scaleFriction, stiff[1].scaleFrictionInitial, stiff = stiff[2], stiff[3], nil end
   if eng and base and not eng.isDisabled then eng.starterTorque, eng.starterDisabled = base.torque, false end
   if consts and base and base.boils then consts.coolantTemperatureDamageThreshold, consts.maxCoolantTemperature = base.boils, base.most end
 end

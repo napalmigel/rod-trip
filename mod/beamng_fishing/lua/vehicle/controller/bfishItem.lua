@@ -1,9 +1,10 @@
 -- A fishing item's own physics (vehicles/bfish_item: a fish, the cooler, a rod, a bait pack, camp gear). The game side
 -- (beamngFishing/items.lua) drives it with controller.getControllerSafe('bfishItem').<fn>(...):
---   hold(x, y, z, ax, ay, az, bx, by, bz, wriggle)
+--   hold(x, y, z, ax, ay, az, bx, by, bz, wriggle, vx, vy, vz, air)
 --                      carried: a damped spring pulls the item to that point (world), gravity cancelled; a, b (world
 --                      directions of the model's x and y axes, optional): a second spring turns it to that pose;
---                      wriggle 0..1: a live fish fighting in the hands
+--                      wriggle 0..1: a live fish fighting in the hands; air (1): it pushes nothing just now (a ghost, items.lua's
+--                      air), so it follows briskly however heavy it is
 --   hang(x, y, z, energy) a fish on the line: its head held at that point (world: the hook), the rest of it hanging
 --                      and swinging; energy 0..1: how hard it thrashes (in bursts)
 --   tether(x, y, z, vx, vy, vz, ax, ay, az, bx, by, bz, up)
@@ -58,6 +59,7 @@ local spine = {}                                   -- a fish's node indices by s
 local tail = 0                                      -- the tail's section
 local fish = false
 local mode, target, axisA, axisB, wriggle = 'free', nil, nil, nil, 0
+local air = false                                  -- (hold's: a ghost has no weight in the hands)
 local along = vec3(0, 0, 0)                        -- how fast whoever carries it goes (m/s)
 local energy, burst, burstLeft, beatPhase = 0, false, 0.3, 0
 local flopStrength, flopDir, flopTimer = 0, nil, 0.5
@@ -144,7 +146,8 @@ local function thrash(e, dt)
 end
 
 -- (x, y, z: where it's wanted; ax .. bz: the pose; w: how a live fish wriggles; vx, vy, vz: how fast its carrier goes)
-local function hold(x, y, z, ax, ay, az, bx, by, bz, w, vx, vy, vz)
+local function hold(x, y, z, ax, ay, az, bx, by, bz, w, vx, vy, vz, a)
+  air = a == 1
   mode, target = 'hold', vec3(x, y, z)
   along = vec3(tonumber(vx) or 0, tonumber(vy) or 0, tonumber(vz) or 0)
   if ax and bx then
@@ -259,11 +262,11 @@ end
 local function updateHold(dt)
   local c, vel = centre()
   -- a heavy thing: the springs softer by as much as it's heavier (as damped as before), the pull no more than HAND_N
-  local heavy = math.max(1, totalMass / M.LIGHT_KG)
+  local heavy = air and 1 or math.max(1, totalMass / M.LIGHT_KG)
   local soft = math.sqrt(heavy)
   local acc = (target - (c + obj:getPosition())) * (M.HOLD_K / heavy) - (vel - along) * (M.HOLD_C / soft)
   local a = acc:length()
-  local most = math.min(M.MAX_ACC, M.HAND_N / totalMass)
+  local most = air and M.MAX_ACC or math.min(M.MAX_ACC, M.HAND_N / totalMass)
   if a > most then acc = acc * (most / a) end
   acc = acc + vec3(0, 0, 9.81)                   -- (held up: gravity cancelled)
   -- the turning spring: each node pulled to its place in the pose asked for, less what that would move the whole;

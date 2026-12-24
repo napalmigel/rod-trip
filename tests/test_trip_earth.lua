@@ -9,6 +9,14 @@ local profile = require('beamngFishing/profile')
 local h = require('helpers')
 local T = {}
 
+-- (the look round has some ms a frame: by a clock of its own, or a PC with much to do sees less of the country)
+local clock = 0
+os.clockhp = function() clock = clock + 2e-6 return clock end
+-- (the spares' names, and so what they are, go by the hour: the same one here each time)
+local hour = 1766600000
+os.time = function() return hour end
+deepcopy = deepcopy or function(t) if type(t) ~= 'table' then return t end local o = {} for k, v in pairs(t) do o[k] = deepcopy(v) end return o end
+
 function T.whatAPlaceIs()
   local k = earth.kindOf
   h.eq(k('gas_station', 'Shell'), 'station') h.eq(k('automotive_repair', "Joe's Garage"), 'yard') h.eq(k('automotive_services', 'Chevron'), 'station')
@@ -97,7 +105,7 @@ local function setup(home)
     local _, lon0 = A.toGeo(0, 0, 0)
     local shift = (lon0 + 122) * earth.LAT_M * math.cos(math.rad(41))      -- (this origin's x, from the first one's)
     for i = math.ceil((you.pos.x + shift - 450) / 90), math.floor((you.pos.x + shift + 450) / 90) do
-      n['r' .. i] = { pos = vec3(i * 90 - shift, 0, 0), radius = 4, links = { ['r' .. (i + 1)] = { drivability = 1 } } }
+      n['r' .. i] = { pos = vec3(i * 90 - shift, 0, 0), radius = 4, links = { ['r' .. (i + 1)] = { drivability = planet.back and 0.5 or 1 } } }
     end
     return { nodes = n }
   end, findClosestRoad = function(p)
@@ -109,14 +117,14 @@ local function setup(home)
   end }
   local pr = profile.normalize({})
   local listed = {}
-  local cx = { rain = function() return 0 end, tell = function() end, sfx = { loop = function() end, call = function() end }, earth = function() return A end, water = { surfaceAt = function() return nil end, scan = function() end }, on = function() end, emit = function(...) planet.events = planet.events or {} table.insert(planet.events, { ... }) end,
-    area = function() return nil end, clock = function() return 10 end, trip = function() return { seed = 11 } end, P = function() return pr end, player = function() return you end,
+  local cx = { rain = function() return 0 end, tell = function() end, sfx = { loop = function() end, call = function() end }, earth = function() return not planet.none and A or nil end, water = { surfaceAt = function() return nil end, scan = function() end }, on = function() end, emit = function(...) planet.events = planet.events or {} table.insert(planet.events, { ... }) end,
+    state = function() return planet.career or {} end, area = function() return nil end, clock = function() return 10 end, trip = function() return { seed = planet.seed or 11 } end, P = function() return pr end, player = function() return you end,
     cars = { spawn = function(rec)
       nextId = nextId + 1
       local id, p = nextId, vec3(rec.at.x, rec.at.y, rec.at.z)
       vehicles[id] = { active = true, getId = function() return id end, getJBeamFilename = function() return rec.model end, getActive = function(s) return s.active end,
         getSpawnWorldOOBB = function() return { getCenter = function() return p end, getHalfExtents = function() return vec3(0.9, 2.2, 0.7) end, getAxis = function(_, a) return a == 0 and vec3(1, 0, 0) or a == 1 and vec3(0, 1, 0) or vec3(0, 0, 1) end } end, getPosition = function() return p end, setActive = function(s, v) s.active = v == 1 end, setMeshAlpha = function(s, a) s.alpha = a end,
-        queueLuaCommand = function() end, getNodeCount = function() return 12 end, getNodePosition = function(_, i) return vec3(i % 3 - 1, i / 4 - 1.5, 1.2) end, getDirectionVector = function() return vec3(0, 1, 0) end, getDirectionVectorUp = function() return vec3(0, 0, 1) end, move = function(d) p = p + d end,
+        queueLuaCommand = function() end, getNodeCount = function() return 12 end, getNodePosition = function(_, i) return vec3(i % 3 - 1, i / 4 - 1.5, 1.2) end, getDirectionVector = function() return vec3(0, 1, 0) end, getDirectionVectorUp = function() return vec3(0, 0, planet.falls and planet.falls[rec.model] and -1 or 1) end, move = function(d) p = p + d end,
         setClusterPosRelRot = function(s, _, x, y, z) assert(s.active, 'only one that is awake can be moved') p = vec3(x, y, z) end, applyClusterVelocityScaleAdd = function() end }
       rec.vid = id
       return id
@@ -125,7 +133,7 @@ local function setup(home)
       spawn = function(kind, data, p) nextId = nextId + 1 listed[nextId] = { kind = kind, data = data, p = p } return nextId end, remove = function(id) listed[id] = nil end,
       frame = function(id) return { centre = listed[id].p } end } }
   world.setup(cx)
-  return { planet = planet, api = A, you = you, vehicles = vehicles, items = listed, p = pr }
+  return { planet = planet, api = A, you = you, vehicles = vehicles, items = listed, p = pr, cx = cx }
 end
 
 local function go(w, secs, v, each)
@@ -137,6 +145,34 @@ local function go(w, secs, v, each)
 end
 
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+
+-- As every road begins: some seconds in the dark, in which the first cars are made.
+local function inTheDark(w)
+  w.cx.black = function() return true end
+  go(w, 14, 0)
+  w.cx.black = function() return false end
+end
+
+-- The houses there have no walls yet: nothing is put by them till they have (or for ever, if they never get any).
+function T.nothingIsPutWhereWallsAreMissing()
+  local w = setup()
+  local bare, s = true, {}
+  w.api.collisionReady = function() return not bare end
+  world.start(s, { finds = 1.4 })
+  go(w, 6)
+  h.eq(count(s.known or {}), 0, 'it waits')
+  bare = false
+  for _ = 1, 3 do clock = clock + earth.AGAIN_S go(w, 1) end
+  assert(count(s.known) >= 1, 'looked at as soon as they stand')
+  world.stop()
+  w, s = setup(), {}
+  w.api.collisionReady = function() return false end
+  world.start(s, { finds = 1.4 })
+  go(w, 1)
+  for _ = 1, 12 do clock = clock + earth.AGAIN_S go(w, 1) end
+  assert(count(s.known) >= 1, 'not for ever')
+  world.stop()
+end
 
 function T.sitesComeAsYouGo()
   local w = setup()
@@ -189,27 +225,67 @@ function T.theOriginMovesNothingElseDoes()
   world.stop()
 end
 
+-- (24 December 2026, a road somebody played: they had stopped by a wreck, and it wasn't there when they went on)
+function T.theWreckYouStoodByIsThere()
+  local w = setup()
+  local s = {}
+  world.start(s, {})
+  inTheDark(w)
+  local look = core_camera.getForward
+  core_camera.getForward = function() return vec3(1, 0, 0) end
+  go(w, 110, 14)
+  core_camera.getForward = look
+  local rec
+  for id, r in pairs(s.wrecks) do if s.seen[id] and not (rec and rec.id < id) then rec = r end end
+  assert(rec, 'one was seen')
+  world.stop()
+  w.you.pos = vec3(rec.place.x, rec.place.y + 3.6, 0)    -- (beside it, whichever way the stand-in turns it)
+  world.start(s, {})
+  w.cx.black = function() return true end
+  h.eq(world.settling(), true, 'the light waits for it')
+  go(w, 14, 0)
+  local m = world.dev.made()[rec.id]
+  assert(m and m.step == 'out', 'it stands beside you: ' .. tostring(m and m.step))
+  world.stop()
+  -- (you stand on its very place: it waits till you're gone, and so does nothing else)
+  w.you.pos = vec3(rec.place.x + 0.3, rec.place.y, 0)
+  world.start(s, {})
+  go(w, 8, 0)
+  h.eq((world.dev.made()[rec.id] or {}).step, nil) h.eq(world.settling(), false, 'light')
+  w.cx.black = function() return false end
+  world.stop()
+end
+
 -- With the map's own Go you're somewhere else: what stood round you there isn't here, and waits there for you.
 function T.goneSomewhereElse()
   local w = setup()
   local s = {}
   world.start(s, {})
+  inTheDark(w)
   go(w, 90, 10)
   assert(count(world.dev.made()) > 1 and count(w.vehicles) > 0, 'some are made')
   local wrecks, finds = count(s.wrecks), count(s.finds)
   local id, rec = next(s.wrecks)
   local geo = { rec.place.geo[1], rec.place.geo[2] }
+  local cars = count(w.vehicles)
   ORIGIN = { 41.5, -121 }
   world.onBeamNGEarthRebased({ purpose = 'teleport' })
-  h.eq(count(w.vehicles), 0, 'none of them stands round you here') h.eq(count(w.items), 0)
+  local awake = 0
+  for _, o in pairs(w.vehicles) do if o:getActive() then awake = awake + 1 end end
+  h.eq(awake, 0, 'none of them stands round you here') h.eq(count(w.vehicles), world.dev.made().depot, 'only the spares are left, asleep') h.eq(count(w.items), 0)
+  assert(world.dev.made().depot >= math.min(cars - 1, 4), 'the cars come along: ' .. world.dev.made().depot .. ' of ' .. cars)
   world.onBeamNGEarthTeleported()
+  rec = s.wrecks[id]
   h.eq(count(s.wrecks), wrecks) h.eq(count(s.finds), finds) h.near(rec.place.geo[1], geo[1], 1e-9) h.near(rec.place.geo[2], geo[2], 1e-9)
   assert(math.abs(rec.place.x) > 20000, 'they are far off now')
   for _, f in pairs(s.finds) do h.eq(f.out, nil) end
   ORIGIN = { 41, -122 }
   world.onBeamNGEarthRebased({ purpose = 'teleport' }) world.onBeamNGEarthTeleported()
+  local before = #world.dev.made().log
   go(w, 30)
   assert(count(w.vehicles) > 0, 'and there again when you come back')
+  local got = 0
+  for i, e in ipairs(world.dev.made().log) do if i > before then assert(e.what ~= 'make' or s.seen[e.id], 'none is made before your eyes: ' .. tostring(e.id)) got = got + ((e.what == 'depot' or e.what == 'hand') and 1 or 0) end end
   world.stop()
 end
 
@@ -255,9 +331,10 @@ function T.theyChangePlaces()
   local w = setup()
   local s = {}
   world.start(s, {})
+  inTheDark(w)
   go(w, 260, 14)                                       -- (3.6 km down the road)
   local makes, trades = 0, 0
-  for _, e in ipairs(world.dev.made().log) do if e.what == 'make' then makes = makes + 1 elseif e.what == 'trade' or e.what == 'ahead' then trades = trades + 1 end end
+  for _, e in ipairs(world.dev.made().log) do if e.what == 'make' then makes = makes + 1 elseif e.what == 'trade' or e.what == 'ahead' or e.what == 'depot' or e.what == 'hand' then trades = trades + 1 end end
   assert(trades >= 1, 'some did: ' .. trades .. ' of ' .. makes)
   for id, m in pairs(world.dev.made()) do
     if type(m) == 'table' and (m.step == 'ready' or m.step == 'out') then
@@ -277,20 +354,309 @@ end
 function T.oneComesToYourRoad()
   local w = setup()
   local s = {}
+  local look = core_camera.getForward
+  core_camera.getForward = function() return vec3(1, 0, 0) end          -- (you look where you drive)
   world.start(s, {})
+  inTheDark(w)
   go(w, 90, 10)
   local empty = w.you.pos.x + 60
-  -- (from here on none stands by the road by itself)
-  local came
-  go(w, 170, 14, function()
-    for id, r in pairs(s.wrecks) do if r.place.x > empty and not came and not world.dev.made()[id] then s.wrecks[id] = nil end end
-    if not came then for _, e in ipairs(world.dev.made().log) do if e.what == 'ahead' then came = { id = e.id, x = w.you.pos.x, m = e.d } end end end
+  for _, r in pairs(s.wrecks) do r.met = r.met or r.place.x < empty or nil end
+  -- (from here on none stands by the road by itself: only what's in reserve is left, wherever it is)
+  local came, met
+  go(w, 200, 14, function()
+    for id, r in pairs(s.wrecks) do
+      if r.place.x > empty and not world.dev.made()[id] then s.wrecks[id] = nil
+      elseif r.met and r.place.x > empty and not met then met = r.place.x end
+    end
+    for _, e in ipairs(world.dev.made().log) do if e.what == 'ahead' and not came then came = { id = e.id, x = w.you.pos.x, m = e.d } end end
   end)
-  assert(came, 'one came: ' .. tostring(world.dev.made().pace) .. ', ' .. math.floor(world.dev.made().dry) .. ' m without')
-  assert(came.m >= world.AHEAD[1] and came.m <= world.AHEAD[2] and came.x > empty)
-  local p = s.wrecks[came.id].place
-  assert(p.x > came.x and math.abs(p.y) < 9, 'by the road, before you')
+  core_camera.getForward = look
+  assert(met or came, 'one came: ' .. tostring(world.dev.made().pace) .. ', ' .. math.floor(world.dev.made().dry) .. ' m without')
+  if came then
+    assert(came.m >= world.AHEAD[1] and came.m <= world.AHEAD[2] and came.x > empty)
+    local p = s.wrecks[came.id] and s.wrecks[came.id].place
+    if p and not s.wrecks[came.id].met then assert(p.x > came.x and math.abs(p.y) < 9, 'by the road, before you') end
+  end
   world.stop()
+end
+
+-- A few are made in the dark at the beginning that have no place yet: what stands by the road ahead is one of them, and nothing has to be made while you drive.
+function T.sparesFromTheDark()
+  local w = setup()
+  local dark, s = true, {}
+  w.cx.black = function() return dark end
+  world.start(s, {})
+  h.eq(world.settling(), true)
+  go(w, 14, 0)
+  local n = 0
+  for _, e in ipairs(world.dev.made().log) do if e.what == 'make' then n = n + 1 end end
+  assert(n <= world.SPARES + world.SEEN_FIRST + 1, 'no more than that is made in the dark: ' .. n)
+  h.eq(world.dev.made().depot, world.SPARES, 'they wait') h.eq(world.settling(), false, 'light again')
+  for _, r in pairs(s.wrecks) do assert(not tostring(r.id):find('^wd'), 'and are nowhere on the map') end
+  local cars = count(w.vehicles)
+  dark = false
+  local look = core_camera.getForward
+  core_camera.getForward = function() return vec3(1, 0, 0) end
+  go(w, 110, 14)
+  core_camera.getForward = look
+  local used, made = 0, 0
+  for _, e in ipairs(world.dev.made().log) do
+    if e.what == 'depot' then used = used + 1 end
+    if e.what == 'make' and (e.v or 0) > world.SLOW and used < world.SPARES then made = made + 1 end
+  end
+  assert(used >= 2, 'used: ' .. used) h.eq(made, 0, 'none made on the move while there are some') assert(cars >= world.SPARES)
+  local by, n = {}, 0
+  for id, r in pairs(s.wrecks) do if tostring(id):find('^wd') then n = n + 1 by[id] = r assert(r.place.geo and math.abs(r.place.y) < 60, 'by the road') end end
+  assert(n >= 2, 'they have their places') 
+  for _, f in pairs(s.finds) do assert(not f.by or s.wrecks[f.by], 'nothing lies by a wreck that is gone') assert(f.geo) end
+  world.stop()
+  h.eq(count(w.vehicles), 0, 'all gone')
+end
+
+-- And on a long way: the ones you've gone by come again farther on, as other wrecks; those you saw stay written down where they stand.
+function T.theyComeAgainFartherOn()
+  local w = setup()
+  w.cx.clock = function() return w.you.pos.x / 14 + 100 end
+  local dark, s, log = true, {}, {}
+  w.cx.black = function() return dark end
+  world.start(s, {})
+  go(w, 14, 0)
+  dark = false
+  local look = core_camera.getForward
+  core_camera.getForward = function() return vec3(1, 0, 0) end
+  local cars, told, order = {}, {}, {}
+  go(w, 750, 14, function()
+    for id, r in pairs(s.wrecks) do
+      if s.seen[id] and not told[id] then
+        told[id] = { x = r.place.x, model = r.model }
+        order[#order + 1] = r.vid
+      end
+    end
+    for _, e in ipairs(world.dev.made().log) do log[e] = true end
+  end)
+  core_camera.getForward = look
+  local onTheMove, used = 0, 0
+  for e in pairs(log) do
+    if e.what == 'make' and (e.v or 0) > world.SLOW then onTheMove = onTheMove + 1 elseif e.what == 'depot' then used = used + 1 end
+  end
+  assert(#order >= 7, #order .. ' seen') assert(used > world.SPARES, 'some came again: ' .. used) assert(onTheMove <= 2, onTheMove .. ' made on the move')       -- (one in a barn can't be another)
+  -- the same car never stands there again before some others did
+  for i = 1, #order do for k = 1, 3 do assert(order[i] == nil or order[i] ~= order[i + k], 'the same car ' .. k .. ' wrecks later') end end
+  for id, t in pairs(told) do assert(s.wrecks[id] and s.wrecks[id].model == t.model, 'still known') h.near(s.wrecks[id].place.x, t.x, 1, 'where you saw it') end
+  world.stop()
+  h.eq(count(w.vehicles), 0)
+end
+
+-- The planet has no end, a save has: what nobody saw is forgotten far behind, and planned again if you come back; what you saw, took or had your hands on isn't.
+function T.farBehindIsForgotten()
+  local function wreck(id, x, site) return { id = id, place = { kind = 'roadside', site = site, x = x, y = 0, z = 0 }, state = 'dead' } end
+  local function find(id, x, site, by) return { id = id, x = x, y = 0, z = 0, site = site, by = by, thing = { kind = 'camp', id = 'mug' } } end
+  local s = { seen = { w2 = 5 }, heard = {}, had = { s4 = true }, known = { s1 = true, s2 = true, s3 = true, s4 = true, s5 = true },
+    wrecks = { w1 = wreck('w1', 0, 's1'), w2 = wreck('w2', 100, 's2'), w5 = wreck('w5', 19000, 's5') },
+    finds = { a = find('a', 5, 's1', 'w1'), b = find('b', 105, 's2', 'w2'), c = find('c', 300, 's3'), d = find('d', 400, 's4'), e = find('e', 19000, 's5') } }
+  s.finds.o = find('o', 310, 's3b') s.finds.o.out = true s.known.s3b = true
+  local went, sites = world.tidy(s, { x = 20000, y = 0 })
+  h.eq(table.concat(went, ' '), 'w1') h.eq(table.concat(sites, ' '), 's1 s3')
+  h.eq(s.wrecks.w1, nil) assert(s.wrecks.w2 and s.wrecks.w5 and s.finds.b and s.finds.e and s.finds.o) h.eq(s.finds.a, nil) h.eq(s.finds.c, nil) h.eq(s.finds.d, nil)
+  h.eq(s.known.s1, nil) h.eq(s.known.s4, true, 'something was taken there: it stays as it is') h.eq(s.known.s2, true)
+  -- of the ones you saw the last so many
+  for i = 1, 60 do local id = 'wx' .. i s.wrecks[id], s.seen[id] = wreck(id, i, 'q' .. i), 100 + i s.known['q' .. i] = true end
+  s.wrecks.wx1.touched = true
+  world.tidy(s, { x = 20000, y = 0 })
+  local n = 0
+  for _ in pairs(s.wrecks) do n = n + 1 end
+  h.eq(n, world.SEEN_MOST + 2, 'and the one you had your hands on') assert(s.wrecks.wx60 and s.wrecks.wx1 and not s.wrecks.wx2 and not s.seen.wx2) h.eq(s.known.q2, true)
+end
+
+-- A hundred kilometres: no more to remember than after fifty.
+function T.aLongWay()
+  local w = setup()
+  w.cx.clock = function() return w.you.pos.x / 14 + 100 end
+  local s = {}
+  world.start(s, {})
+  local function all() return count(s.wrecks) + count(s.finds) end
+  go(w, 3600, 14)
+  local fifty = all()
+  go(w, 3600, 14)
+  assert(all() < fifty * 1.25 and all() < 300, 'after fifty km ' .. fifty .. ', after a hundred ' .. all())
+  assert(count(w.vehicles) <= 14, count(w.vehicles) .. ' cars there')
+  world.stop()
+  h.eq(count(w.vehicles), 0)
+end
+
+function T.whichOneComesAgain()
+  local s = { seen = {}, wrecks = {}, finds = {} }
+  local list = {}
+  for i = 1, 6 do
+    local r = { id = 'w' .. i, place = { kind = 'roadside' }, boot = {}, state = 'dead' }
+    s.wrecks[r.id], s.seen[r.id] = r, i * 100
+    list[i] = { rec = r, m = 5000 - 700 * i, at = i * 100 }
+  end
+  h.eq(world.past(list, s).rec.id, 'w1', 'the one longest ago')
+  list[1].rec.touched = true
+  h.eq(world.past(list, s).rec.id, 'w2', 'not one you had your hands on')
+  list[2].rec.shape = 'x.json'
+  list[3].rec.shape = 'y.json'
+  h.eq(world.past(list, s), nil, 'three are too few: you would know it again')
+  list[3].rec.shape = nil
+  list[2].rec.shape, list[1].rec.touched, s.wrecks.w5.note = nil, nil, { about = 'w1' }
+  h.eq(world.past(list, s).rec.id, 'w2', 'nor one a note tells of')
+  s.finds.x = { by = 'w2', out = true }
+  h.eq(world.past(list, s).rec.id, 'w3', 'nor one with its things still there')
+end
+
+-- A part you look for turns up on ground you haven't trodden, once; what was planned before stays as it is; and it's told of only if it's there.
+function T.whatYouLookForTurnsUp()
+  local want = { model = 'pessima', place = 'exhaust', part = 'pessima_exhaust_ss', name = 'Exhaust', km = 0, config = 'LX_M', put = { ['/a/exhaust/'] = { chosenPartName = 'pessima_exhaust_ss' } } }
+  local list = {}
+  package.loaded['beamngFishing/trip/wanted'] = { list = function() return list end, match = function(r) if list[1] and r.part == want.part then return want, false end end,
+    inCar = function(r) return list[1] and r.parts and r.parts['/a/exhaust/'] and { { want = want, place = 'exhaust', path = '/a/exhaust/' } } or {} end }
+  local forms = {}
+  for seed = 1, 14 do
+    local w = setup()
+    w.planet.career = { log = { km = 0 } }
+    w.planet.seed = seed
+    local s = {}
+    world.start(s, {})
+    go(w, 20, 10)
+    list[1] = nil
+    local function key() local o = {} for id, r in pairs(s.wrecks) do o[#o + 1] = id .. r.model .. tostring(r.config) .. math.floor(r.place.x) end for id, f in pairs(s.finds) do o[#o + 1] = id .. tostring(f.thing.id or f.thing.unit) end table.sort(o) return table.concat(o, ' ') end
+    h.eq(#world.partsNear(w.you.pos, 5000), 0, 'nothing is looked for')
+    list[1] = want
+    local before, mine = key(), nil
+    -- (you stand about, the road's km go by: nothing new is known here, nothing else changes)
+    for km = 0, 40, 0.5 do
+      w.planet.career.log.km = km
+      go(w, 1, 3)
+      for _, e in ipairs(world.dev.made().log) do if e.what == 'provide' then mine = e end end
+      if mine then break end
+    end
+    if mine then
+      forms[mine.form] = (forms[mine.form] or 0) + 1
+      assert(mine.d > 350, 'not round the next corner: ' .. mine.d)
+      local hits
+      for _ = 1, 12 do hits = world.partsNear(w.you.pos, 5000) end      -- (it reads one car's tree a call)
+      h.eq(#hits, 1) h.eq(hits[1].want, want) h.eq(hits[1].unit, 'exhaust') h.eq(hits[1].item, nil) h.eq(hits[1].car, nil, 'not in the world yet')
+      if mine.form == 'wreck' then
+        local r = s.wrecks[hits[1].wreck]
+        h.eq(r.model, 'pessima') h.eq(#r.off, 0) assert(r.parts['/a/exhaust/'] and r.units.exhaust.cond > 0.7 and not world.unmet(r, s), 'it stays where it is') assert(r.place.geo)
+      else local f = s.finds[hits[1].find] h.eq(f.thing.part, want.part) h.eq(f.thing.model, 'pessima') assert(f.geo) end
+      local a = world.wantedAhead(w.you.pos, 5000)
+      h.eq(a.name, 'Exhaust') assert(a.far:find('m'))
+      for id, r in pairs(s.wrecks) do if r.wanted then s.wrecks[id] = nil for k, f in pairs(s.finds) do if f.by == id then s.finds[k] = nil end end end end
+      for id, f in pairs(s.finds) do if f.wanted then s.finds[id] = nil end end
+      local now = key()
+      for word in before:gmatch('%S+') do assert(now:find(word, 1, true), 'as it was: ' .. word) end
+    end
+    world.stop()
+  end
+  package.loaded['beamngFishing/trip/wanted'] = nil
+  assert((forms.loose or 0) + (forms.wreck or 0) >= 7, 'it came on most roads: ' .. (forms.loose or 0) .. ' loose, ' .. (forms.wreck or 0) .. ' on a car')
+end
+
+-- (seen in the game, 24 December 2026: a name used twice in world.lua, and no level had a plan any more; every test here was on the planet)
+function T.aLevelIsPlannedAtOnce()
+  local w = setup()
+  w.planet.none = true
+  scenetree = { findClassObjects = function() return {} end, findObject = function() end, findObjectById = function() end }
+  spots.forget()
+  local s = {}
+  world.start(s, {})
+  go(w, 5)
+  h.eq(s.planned, getCurrentLevelIdentifier()) assert(count(s.wrecks) >= 1, 'its wrecks: ' .. count(s.wrecks))
+  world.stop()
+  spots.forget()
+end
+
+-- A game with a mod in it: a car of the mod stands about now and then, tried unseen the first time; one that falls over is never seen, an ordinary one stands there; and when the mod is taken out again the road goes on.
+function T.carsOfMods()
+  local ver, wrecks = require('beamngFishing/trip/versions'), require('beamngFishing/trip/wrecks')
+  local slots = { engine = 'e', transmission = 'g', wheel_F_4 = 'w', wheel_R_4 = 'w' }
+  local function tree() local c = {} for id, p in pairs(slots) do c[id] = { chosenPartName = p, path = '/' .. id .. '/' } end return { chosenPartName = 'm', path = '/', children = c } end
+  local saved
+  local function game(with)
+    local models = {}
+    for _, m in ipairs(wrecks.MODELS) do models[m.model] = { model = { Type = 'Car', Source = ver.OFFICIAL }, configs = { a = { ['Config Type'] = 'Factory', Population = 100 } } } end
+    if with then models.modcar = { model = { Type = 'Car', Name = 'Modcar', Source = 'A mod' }, configs = { base = {} } } end
+    ver.forget()
+    ver.stock = nil
+    ver.game = { version = function() return '1' end, models = function() return models end, model = function(m) return models[m] end, tree = tree, part = function() end, load = function() return saved end, save = function(t) saved = t end }
+  end
+  local others = wrecks.OTHERS
+  wrecks.OTHERS = 0.6
+  for _, falls in ipairs({ false, true }) do
+    saved = nil
+    game(true)
+    local w = setup()
+    w.planet.falls = { modcar = falls }
+    local s = {}
+    world.start(s, {})
+    local seen, met = {}, false
+    inTheDark(w)
+    go(w, 260, 12, function()
+      for id, m in pairs(world.dev.made()) do
+        if type(m) == 'table' and m.step == 'out' then
+          local v = w.vehicles[m.vid]
+          if v:getJBeamFilename() == 'modcar' then met = true end
+        end
+      end
+      for id, r in pairs(s.wrecks) do if r.model == 'modcar' then seen[id] = true end end
+    end)
+    assert(next(seen) or falls, 'some are planned')
+    if falls then
+      h.eq(met, false, 'never seen') h.eq(ver.verdict('modcar'), false)
+    else assert(met, 'one is met') h.eq(ver.verdict('modcar'), true) end
+    for _, m in pairs(world.dev.made()) do if type(m) == 'table' and m.vid then assert(w.vehicles[m.vid]) end end
+    world.stop()
+    if not falls then
+      -- (the mod is taken out, the road gone on with)
+      local n = count(s.wrecks)
+      game(false)
+      world.start(s, {})
+      for id, r in pairs(s.wrecks) do assert(r.model ~= 'modcar', id) end
+      assert(count(s.wrecks) <= n and count(s.wrecks) > 0, count(s.wrecks) .. ' of ' .. n)
+      for _, f in pairs(s.finds) do assert(not f.by or s.wrecks[f.by], 'what lay by it is gone too') end
+      go(w, 20, 10)
+      world.stop()
+    end
+  end
+  wrecks.OTHERS, wrecks.more, ver.game = others, {}, nil
+  ver.forget()
+end
+
+-- What's special on the rare ones isn't known when they're planned: it's looked up while you stand, bit by bit, and kept; before one is made, at the latest.
+function T.lookedUpWhileYouStand()
+  local ver, wrecks = require('beamngFishing/trip/versions'), require('beamngFishing/trip/wrecks')
+  local saved, reads, models = nil, 0, {}
+  local parts = { a = { engine = 'e', transmission = 'g', exhaust = 'x', hood = 'h', wheel_F_4 = 'w', wheel_R_4 = 'w' }, r = { engine = 'e2', transmission = 'g2', exhaust = 'x2', hood = 'h2', wheel_F_4 = 'w', wheel_R_4 = 'w' } }
+  for _, m in ipairs(wrecks.MODELS) do models[m.model] = { model = { Type = 'Car', Source = ver.OFFICIAL }, configs = { a = { ['Config Type'] = 'Factory', Population = 100, Power = 90 }, r = { ['Config Type'] = 'Rally', Population = 20, Power = 200 } } } end
+  ver.forget()
+  ver.stock = nil
+  ver.game = { version = function() return '1' end, models = function() return models end, model = function(m) return models[m] end, load = function() return saved end, save = function(x) saved = x end,
+    tree = function(_, c) reads = reads + 1 local l = {} for id, x in pairs(parts[c] or parts.a) do l[id] = { chosenPartName = x, path = '/' .. id .. '/', suitablePartNames = { parts.a[id], parts.r[id] } } end return { chosenPartName = 'm', path = '/', children = l } end,
+    part = function(_, n) return { information = { value = n:find('2') and 900 or 100, name = n:find('x') and 'Rally Exhaust' or 'Thing' } } end }
+  local RARE = wrecks.RARE
+  wrecks.RARE = { barn = 0.9, ['end'] = 0.9, roadside = 0.9, yard = 0.9 }
+  local w, spares = setup(), world.SPARES
+  world.SPARES = 0
+  w.planet.back = true                                   -- (a back road)
+  local s = {}
+  world.start(s, {})
+  go(w, 40, 12)
+  h.eq(reads, 0, 'nothing is read while you drive')
+  local open = 0
+  for _, r in pairs(s.wrecks) do if r.rare and not r.prize then open = open + 1 end end
+  assert(open >= 2, 'planned, not known: ' .. open)
+  go(w, 60)
+  for _, r in pairs(s.wrecks) do if r.rare then assert(r.prize, r.id) if next(r.prize) then assert(r.units[r.good].cond >= wrecks.GOOD) end end end
+  for _, f in pairs(s.finds) do h.eq(f.thing.better, nil) end
+  assert(saved and saved.cars, 'written down')
+  local n = reads
+  go(w, 30) h.eq(reads, n, 'once')
+  world.stop()
+  world.SPARES = spares
+  wrecks.RARE, ver.game = RARE, nil
+  ver.forget()
 end
 
 function T.madeUnseenShownNearPutAwayFar()

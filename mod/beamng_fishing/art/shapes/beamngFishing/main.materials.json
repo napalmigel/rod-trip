@@ -5175,6 +5175,27 @@
   ],
   "doubleSided": false
  },
+ "bfish_tarp": {
+  "name": "bfish_tarp",
+  "mapTo": "bfish_tarp",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "9f19daf3-5ee7-5403-b6ff-1b928708ae75",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.75,
+    "baseColorMap": "/art/shapes/beamngFishing/trip/tarp.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
  "bfish_tench_body": {
   "name": "bfish_tench_body",
   "mapTo": "bfish_tench_body",

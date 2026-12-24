@@ -7,7 +7,7 @@ return {
   { id = 'carbattery', name = 'Car battery', price = 45, mass = 13, radius = 0.24, cells = { 2, 1 }, litres = 9, stands = true, keeps = { 'charge', 'cond' },
     desc = 'Twelve volts, thirteen kilos. Goes in under the bonnet. Swap a flat one for this and nobody has to push.' },
   { id = 'gasket', name = 'Engine kit', price = 60, mass = 1.8, radius = 0.22, cells = { 2, 1 }, litres = 4,
-    desc = 'A head gasket, rings, bearing shells and a seal for the oil pan in a tin. One tin, one repair, the worst thing first. The engine has to be cold.' },
+    desc = 'A head gasket, rings, bearing shells and a seal for the oil pan in a tin. One tin, one repair, the worst thing first. The engine has to be cold. It gets water out of one, too.' },
   { id = 'mustard', name = 'Jar of mustard', price = 5, mass = 0.4, radius = 0.15, cells = { 1, 1 }, litres = 0.6,
     desc = 'Goes in the radiator and stops the leak. Nobody knows why. Do not ask the car how it feels about it.' },
   { id = 'towrope', name = 'Tow rope', price = 12, mass = 1.2, radius = 0.18, cells = { 1, 1 }, litres = 2.5, keeps = { 'torn', 'knots', 'long' },

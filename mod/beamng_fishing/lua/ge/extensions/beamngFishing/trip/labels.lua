@@ -49,6 +49,11 @@ M.OF = {
     local c = tonumber(r.charge)
     return c and k01(c) or nil, 'charge', { { k = 'It leaks', v = 'keep it in metal' } }
   end,
+  catalogue = function(r, names)
+    local n = 0
+    for _ in pairs(type(r.plan) == 'table' and r.plan or {}) do n = n + 1 end
+    return nil, nil, { { k = 'For the', v = names and names(r.model) or r.model or '?' }, n > 0 and { k = 'Ticked in it', v = n == 1 and 'one part' or n .. ' parts' } or nil }
+  end,
   part = function(r, names)
     local f = {}
     local c = tonumber(r.cond)

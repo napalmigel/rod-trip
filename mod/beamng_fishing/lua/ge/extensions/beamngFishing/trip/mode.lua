@@ -2,12 +2,14 @@
 -- trip, keeps it in a file, and passes the frame, the HUD and the game's news on. An area that's missing or fails doesn't stop the
 -- others: its error is logged (five times at most). With no trip on, nothing here does anything.
 -- A trip: { v = 1, seed, level, played (s), began (os.time), how = { hard = 'fair', ... }, areas = { <area> = its own plain data } }.
+local planet = require('beamngFishing/trip/planet')
 local M = {}
 
 M.AREAS = { 'workshop', 'fluids', 'robot', 'world', 'career' }
 M.HEARS = { 'onVehicleSpawned', 'onVehicleDestroyed', 'onVehicleResetted', 'onVehicleSwitched', 'onClientStartMission', 'onClientEndMission',
   'onUiChangedState', 'onInputBindingsChanged',                    -- (a menu's page, the keys: doors.lua)
   'onBeamNGEarthRebased', 'onBeamNGEarthTeleported',                -- (the world's origin moved: x, y, z kept from before are carried along)
+  'onNavgraphReloaded',                                            -- (the map has roads, or others: planet.lua)
   'onInstabilityDetected',                                         -- (a car whose physics ran away: cars.lua)
   'onVehicleTriggersExecuteLink',                                  -- (a door's own handle, a bonnet's: lids.lua)
   'onJbeamLoadingPhase1', 'onJbeamLoadingPhase2' }                 -- (a car being built of its parts: cars.lua)
@@ -17,13 +19,15 @@ M.WAIT_S = 2.5              -- s a map must stand, you in it, before the road be
 M.DARK_S = 1.2              -- s till it's all dark (the HUD's .bf-night): then the world changes ...
 M.LIGHT_S = 0.8             -- ... and s it stays dark after that: what has just come has settled
 M.READY_S = 3               -- s it's waited for at most, what must be ready first
-M.SETTLE_S = 8              -- s more it stays dark, at most, for an area that isn't done (settling())
+M.SETTLE_S = 10             -- s more it stays dark, at most, for an area that isn't done (settling()) ...
+M.SETTLE_EARTH_S = 13       -- ... on BeamNG.Earth, where the country has to be asked for first
 M.AGAIN_S = 20              -- s till it's tried again when it couldn't
 M.SAVE_S = 60               -- s of play between saves ...
 M.SOON_S = 3                -- ... and after something was taken, bought, put down (touch)
 M.BEFORE_S = 600            -- s of play between the older ones kept
 M.dev = {}                  -- <area> -> its test functions
 
+local rest = require('beamngFishing/trip/rest')
 local core                  -- core.lua's: P, save, st, send, player, hands, water, ...
 local ctx = nil
 local areas = {}            -- name -> module
@@ -32,6 +36,8 @@ local ears = {}             -- event -> { fn ... }
 local slowT, saveT = 0, 0
 local waited, tries = 0, 0    -- s this map stands; how often the road was tried on it
 local beforeAt = nil        -- the trip's clock when the older one was kept
+local quiet = rest.new()     -- nobody there: the road rests
+local stopped = false        -- ... and the hour with it
 local dark = nil            -- it's dark, so that nobody sees the world change: { t (s to go), go, hold, ready }
 local failed = {}           -- area -> errors so far
 
@@ -95,6 +101,7 @@ function M.setup(c)
     trip = function() return trip end,
     inDark = M.inDark, boot = M.boot, dark = function() return dark ~= nil and dark.go ~= nil end, black = function() return dark ~= nil end,
     clock = function() return trip and trip.played or 0 end,
+    resting = M.resting,
     folder = function() return M.DIR .. tostring(trip and trip.level or level()):lower():gsub('[^%w_%-]', '_') .. '/' end,   -- (files of an area's own, this map's)
     rand = function() return math.random() end,
     banner = function(text, sound)
@@ -132,6 +139,8 @@ local function level() return getCurrentLevelIdentifier and getCurrentLevelIdent
 
 local function begin(t)
   trip = t
+  quiet = rest.new()
+  rest.forget()
   slowT, saveT, beforeAt = 0, 0, t.played
   M.emit('beginning', t)                               -- (its purse and gear in place of yours, before anybody looks at them)
   for _, name in ipairs(M.AREAS) do
@@ -204,6 +213,7 @@ function M.touch() saveT = math.max(saveT, M.SAVE_S - M.SOON_S) end
 -- everything in it.
 function M.stop(keep, gone)
   if not trip then return end
+  M.wake()
   local was = trip.level
   M.gone = gone == true
   if keep then
@@ -236,6 +246,8 @@ function M.auto(dt, pl)
   if not pl then waited = 0 return end
   waited = waited + dt
   if waited < (tries == 0 and M.WAIT_S or M.AGAIN_S) then return end
+  -- (on BeamNG.Earth: once there's ground here; a new road also needs roads)
+  if not planet.there(M.saved() == nil) then waited = waited - 1 return end
   waited, tries = 0, tries + 1
   local c = areas.career
   if not (c and c.ui and c.can) then return end
@@ -252,10 +264,10 @@ function M.switched(on)
   if not (c and c.ui and guard('switched', c.ui, 'pause')) then M.stop(true) end      -- (its cars are read first: a second, in the dark)
 end
 
--- It gets dark, then go() is done (once ready() is true, or it took too long), and it's light again as soon as hold() isn't true. False: it's dark already.
-function M.inDark(go, hold, ready)
+-- It gets dark, then go() is done (once ready() is true, or it took too long: most s), and it's light again as soon as hold() isn't true and the areas have settled (settle s of that at most). False: it's dark already.
+function M.inDark(go, hold, ready, most, settle)
   if dark and dark.go then return false, 'A moment' end
-  dark = { t = dark and 0 or M.DARK_S, go = go, hold = hold, ready = ready }
+  dark = { t = dark and 0 or M.DARK_S, go = go, hold = hold, ready = ready, most = most or M.READY_S, settle = settle or planet.here() and M.SETTLE_EARTH_S or M.SETTLE_S }
   if core.ensureHud then core.ensureHud() end
   core.send()
   return true
@@ -284,10 +296,10 @@ local function darkness(dt)
   if dark.t > 0 then return end
   local d = dark
   if d.go then
-    if d.ready and d.t > -M.READY_S and not d.ready() then return end
-    dark = { t = M.LIGHT_S, hold = d.hold, lines = d.lines }
+    if d.ready and d.t > -d.most and not d.ready() then return end
+    dark = { t = M.LIGHT_S, hold = d.hold, lines = d.lines, settle = d.settle }
     guard('in the dark', d.go)
-  elseif not (d.hold and d.hold()) and not (d.t > -M.SETTLE_S and settling()) then
+  elseif not (d.hold and d.hold()) and not (d.t > -(d.settle or M.SETTLE_S) and settling()) then
     dark = nil
     core.send()
   end
@@ -303,16 +315,74 @@ function M.setHow(how)
 end
 
 ------------------------------------------------------------------------------------------
+-- nobody there (rest.lua): the areas get dt = 0, as in a paused game, and the hour stands. Whoever counts by a clock of his own (in a car, by the
+-- hour) asks ctx.resting(), or hears ctx.on('rest', fn(is)).
+
+function M.resting() return trip ~= nil and quiet.on end
+function M.touched() rest.touched() end
+function M.controls(id, s) rest.controls(id, s) end
+
+-- (the hour is the player's on BeamNG.Earth, and where he stopped it himself)
+local function hourRuns(on)
+  local e = rawget(_G, 'core_environment')
+  if not (e and e.getTimeOfDay and e.setTimeOfDay) or level() == 'beamng_earth' then return end
+  pcall(function()
+    local t = e.getTimeOfDay()
+    if on and stopped then e.setTimeOfDay({ play = true })
+    elseif not on and t and t.play then e.setTimeOfDay({ play = false }) stopped = true end
+  end)
+  if on then stopped = false end
+end
+
+function M.wake()
+  quiet.idle = 0
+  if not quiet.on then return end
+  quiet.on = false
+  hourRuns(true)
+  M.emit('rest', false)
+  core.send()
+end
+
+-- Is something on that one sits and watches? (An area's watched(pl) says so, core.lua's too.)
+local function watched(pl)
+  if core.watched and core.watched(pl) then return true end
+  for _, name in ipairs(M.AREAS) do
+    local m = areas[name]
+    if m and m.watched and guard(name, m.watched, pl) then return true end
+  end
+  return false
+end
+
+local function nobody(dtReal, pl)
+  local o = rest.look(quiet, dtReal, pl, ctx.tell)
+  o.hold, o.watched = M.blind() or pl == nil, watched(pl)
+  local now = rest.step(quiet, math.min(dtReal, 1), o)
+  if now == 'rest' then
+    M.save()
+    hourRuns(false)
+    M.emit('rest', true)
+    core.send()
+  elseif now == 'wake' then
+    quiet.on = true                                    -- (wake() does what there is to do)
+    M.wake()
+  end
+end
+
+------------------------------------------------------------------------------------------
 -- the frame, the HUD, the news
 
 function M.update(dtReal, dt, pl)
   if dark then darkness(dtReal) end
   if not trip then M.auto(dtReal, pl) return end
+  if dt > 0 then nobody(dtReal, pl) end
+  if quiet.on then dt = 0 end
   trip.played = trip.played + dt
+  planet.update()
   each('update', dt, pl, dtReal)
   if dt <= 0 then return end
   slowT, saveT = slowT + dt, saveT + dt
   if slowT >= 1 then
+    guard('planet', planet.note)
     each('slow', slowT, pl)
     slowT = 0
   end
@@ -328,6 +398,7 @@ function M.hud(s)
   if dark then s.asleep, s.night = true, dark.lines end
   if not trip then return end
   s.trip, s.gauges = true, {}
+  s.standby = quiet.on or nil                          -- (the one quiet word of it)
   each('hud', s)
   if #s.gauges == 0 then s.gauges = nil end            -- (an empty table would reach the HUD as an object)
 end
@@ -339,13 +410,18 @@ end
 
 -- The game's own news (HEARS), to whoever has a function of that name.
 function M.heard(name, ...)
-  if trip then each(name, ...) end
+  guard('planet', planet.heard, name, ...)
+  if not trip then return end
+  local info = ...
+  if name == 'onBeamNGEarthRebased' then guard('planet', planet.carry, type(info) == 'table' and info.purpose == 'teleport') end
+  each(name, ...)
 end
 
 -- A key of trip mode's own (the action map MAP, on while a trip is: core/input/actions/beamngFishing.json): an area's key(what).
 M.MAP = 'BeamNGFishingTrip'
 -- on: pressed (false: let go of).
 function M.key(name, what, on)
+  rest.touched()
   local m = trip and areas[name]
   if m and m.key and (on == false or not core.menuOpen()) then guard(name, m.key, what, on ~= false) end   -- (let go of, always told)
 end

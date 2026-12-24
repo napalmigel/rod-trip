@@ -67,7 +67,7 @@ def slots(p):
             if key=='slots': 
                 out.append((r[0],[r[0]],r[1] if len(r)>1 else '',r[2] if len(r)>2 else ''))
             else:
-                d=dict(zip(head,r)); out.append((d['name'],d.get('allowTypes') or [],d.get('default') or '',d.get('description') or ''))
+                d=dict(zip(head,r)); out.append((d.get('name') or d['type'],d.get('allowTypes') or [],d.get('default') or '',d.get('description') or ''))
     return out
 def tree(parts,pc,model):
     chosen=pc.get('parts') or {}

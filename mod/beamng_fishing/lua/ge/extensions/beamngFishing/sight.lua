@@ -1,7 +1,7 @@
 -- What stands between your eyes and a thing: a car's panels, its windows, a wall. In a trip (on()) nothing is reached through them: a shut
 -- boot is shut, an open one, a door that's missing or a window that's gone lets you in. A car's panels are its own collision triangles, read
 -- from its nodes where they are now, so bent, open and torn-off ones count as they really hang.
--- blocked(from, to): is something in the way (items.lua's veil, outing.lua). open(car): which of a car's compartments (grids.lua's) you can
+-- blocked(from, to): is something in the way (items.lua's veil, outing.lua). open(car): which of a car's compartments (places.lua's) you can
 -- reach into from where your eyes are: { boot = true, ... }, or nil: all of them (no trip on, nothing known of its places).
 -- A hand is thicker than a ray: passes(from, to, r) wants five of them through, so a gap between a lid and the panel beside it lets nobody
 -- in; and a boot whose lid is known (trip/lids.lua) and shut is shut, whatever a ray finds.
@@ -205,12 +205,12 @@ function M.heed(out, lids, bed)
   return out
 end
 
--- Which of them can be reached into. comps: grids.lua's, f: the car's frame (places.lua), things: what's in it. seated: you sit in this car.
+-- Which of them can be reached into. comps: places.lua's, f: the car's frame (places.lua), things: what's in it. seated: you sit in this car.
 local function look(eye, comps, f, things, seated, window)
   local places = require('beamngFishing/places')
   local out = {}
   for _, c in ipairs(comps) do
-    if #c.zones == 0 then out[c.id] = true
+    if c.blind then out[c.id] = true                   -- (nothing known of its places)
     elseif seated then out[c.id] = c.id ~= 'boot' or nil
     else
       for _, z in ipairs(c.zones) do

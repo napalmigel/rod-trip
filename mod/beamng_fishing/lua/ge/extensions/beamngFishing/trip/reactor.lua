@@ -29,7 +29,7 @@ M.WHISTLE = 0.62            -- it whistles from here ...
 M.DANGER = 0.82             -- ... and jumps about from here
 M.HOT_S = 45                -- s it needs after it blew
 M.BONES = 0.12              -- how much a fish leaves of a full load of bones (and a big one more)
-M.PLUG_S = 80               -- s from empty to full at its socket
+M.PLUG_S = 10               -- s from empty to full at its socket, as long as its cell has that much
 
 -- how fat a fish is (0..1): the rest LEAN
 M.LEAN = 0.2

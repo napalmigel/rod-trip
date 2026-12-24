@@ -30,6 +30,9 @@ M.STAND = {
   { '/art/shapes/garage_and_dealership/Clutter/wood_crate_a.DAE', 1.3, -0.3, 0, 15 },
   { '/levels/east_coast_usa/art/shapes/buildings/eca_comsign_fishing.dae', 0, 1.27, 0.55, 0, noCollide = true },
 }
+-- (the materials of its pieces that a map hasn't loaded, one of each file: the counter stood there orange)
+M.STAND_MATERIALS = { eca_bld_wood = '/levels/east_coast_usa/art/shapes/buildings/main.materials.json',
+  wood_clutters_a = '/art/shapes/garage_and_dealership/Clutter/main.materials.json', ind_plywood_old = '/art/shapes/garage_and_dealership/main.materials.json' }
 -- a real shop's sign: the game's "fish" sign on its wall facing the road
 M.SIGN = { { '/levels/east_coast_usa/art/shapes/buildings/eca_comsign_fish.dae', 0, 0.05, 2.3, 0 } }
 M.BUILDING_SEARCH_M = 80    -- m round a shop's point its building is asked for
@@ -350,6 +353,10 @@ end
 local standPieces = nil     -- M.STAND, or (one of its pieces not in this game) our own stall
 
 local function piecesOfStand()
+  -- (each time: another map forgets them)
+  for name, file in pairs(M.STAND_MATERIALS) do
+    if loadJsonMaterialsFile and scenetree and scenetree.findObject and not scenetree.findObject(name) then pcall(loadJsonMaterialsFile, file) end
+  end
   if standPieces then return standPieces end
   standPieces = M.STAND
   local fs = rawget(_G, 'FS')

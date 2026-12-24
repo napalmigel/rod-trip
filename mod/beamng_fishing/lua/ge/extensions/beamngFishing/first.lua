@@ -1,6 +1,7 @@
 -- The first start: "How do you want to play?" Just the fishing, or life on the road, easy, fair or hard (docs/trip/design.md §7). A window of its own (Start.vue), shown once
 -- a map is there and you stand or sit in it, until something is chosen; nothing of the road begins before that. Put away without a choice it comes again with the next map. The
 -- phone's Settings open it again whenever you like. core.lua keeps the settings: chosen, road, roadHard.
+local planet = require('beamngFishing/trip/planet')
 local M = {}
 
 M.ROUTE = 'beamngFishingStart'  -- ui/ui-vue/mods/beamngFishing/index.js registers it
@@ -38,6 +39,7 @@ function M.update(dt, pl)
   if at and at ~= 'play' then t = 0 return end         -- (the game's own menu, a mission's words: after it)
   t = t + dt
   if t < (tries == 0 and M.WAIT_S or M.AGAIN_S) then return end
+  if not planet.there(true) then t = t - 1 return end  -- (BeamNG.Earth: nobody is asked while the ground and the roads are still being made)
   t, tries = 0, tries + 1
   c.navigate(M.ROUTE)
 end

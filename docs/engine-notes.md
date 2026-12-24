@@ -170,6 +170,9 @@ methods were found.
   part fits every catch size.
 - **Vehicle Lua side:** `obj:applyForceVectorTime` and per-node mass, position and velocity are all available. The game
   engine side calls the controller with `veh:queueLuaCommand('controller.getControllerSafe("bfishItem").hold(...)')`.
+- **A thing that touches nothing:** `obj:setGhostEnabled(true)` on the vehicle (game side). Measured with a 119 kg engine held in the middle of a Covet: as it was, the car went 18 mm and the engine stuck 0.60 m short of its place;
+  as a ghost the car didn't move and it came to within 1 mm. Our items lie on the ground as before with it on (let be for 1.5 s: 0.00 m lower). Turn it off only when it's clear of everything (`items.lua`'s `air`): born inside a car, a 4 kg
+  exhaust flew 125 m.
 - **Resting depth:** items, cars and the walker all rest about 5 cm under `getSurfaceHeightBelow`. That's normal.
 
 ## Things in cars (measured December 2026)
@@ -259,6 +262,10 @@ methods were found.
   streams and has quiet times, so don't call it there.
 - **A world label:** `debugDrawer:drawTextAdvanced(pos, String(text), ColorF, true, false, ColorI)` (it shows through
   walls).
+- **`getObjectByClass`, `getObjectsByClass` and `scenetree.findClassObjects` go through every object of the level each time:** 1.8 ms on Utah, 6.5 ms on West Coast USA. Never every frame: keep the object's id and ask
+  `scenetree.findObjectById(id)` (0.001 ms), and look again when that's gone (`daytime.lua`).
+- **What a car costs in memory:** some 220 MB each in the whole process (private), most of it back when it's deleted; measured over half an hour on Utah with 5 to 11 cars about (`tools/dev/memory.py`). Without the mod, one car
+  and 22 km: 9.69 GB at the start, 9.66 at the end.
 - **Freeroam has no day counter,** only `core_environment`'s time of day.
 - **A car's lights:** read `lights_state` (0 off, 1 low, 2 high) through `core_vehicleBridge.registerValueChangeNotification`
   and `getCachedVehicleData`, as career's tutorial reads the throttle. The `lowbeam` / `highbeam` booleans are never
@@ -285,12 +292,36 @@ methods were found.
   - `getVelocity()` reads nonsense (around 1e27) on a paused vehicle. Items measure their own speed from their
     nodes' positions instead.
 
+- **A place's roads come 15 to 55 s after its ground** (measured 24 December 2026: Annecy cold 53 s, warm 20; Iowa under 28; Skye 31). Till then
+  `map.getMap()` still has the roads of the place you were at before, in coordinates that mean something else now: `map.findClosestRoad` answers with
+  them. `onNavgraphReloaded` says when the new ones are in (`trip/planet.lua`); the node table itself stays the same table.
+- **A vehicle that sleeps (`setActive(0)`) isn't carried along when the origin moves:** `setClusterPosRelRot` does nothing on it, silently. Awake and moved
+  in one frame, asleep in the next: that works. Awake, moved and asleep in the same frame doesn't. (docs: `trip/planet.lua`, `carry`.)
+- **Everything else survives a move of the origin to the millimetre:** a car on the jack, a thing in your hands, things on the ground. The origin moves every
+  15 km; `beamngEarth_core.setRebaseDistance(2000)` or `.rebaseTo(lat, lon, 'rebase')` does it for a test.
+- **When the level goes, `toGeo` is gone already:** what is to be kept by latitude has to be converted while you play, not in a save at the end.
+- **A house is drawn before it has walls, and may never get them:** `roads.lua` makes a tile's houses solid only when nobody's car (or you on foot) is within 3 m of any of their boxes; the boxes lie along the
+  map's axes, so a slanting house's reaches out into the street. Till then every ray goes through, and `api.collisionReady(nil, nil, 20)` stays false: a first car was put into a living room. Don't wait for it
+  without an end; ask `api.loadedBuildings(x, y, r, 1)` (what's drawn) besides the rays (`trip/planet.lua`, `house`). Its trees too are drawn before they're solid, and a ray goes past a thin trunk (`tree`).
+- **It writes down its own freezes:** `perf hitch 588 ms ... | engine: Lua 561.9, RenderShadows 1.2 ... | doing: ...` in `beamng.log`: whose fault one is. The ground block's own move costs 100 to 280 ms every few hundred
+  metres ("ground block swap"): that's not ours.
+- **There is ground to stand on some 400 to 700 m round you.** A car made farther off falls: 46 m in 3 s. Ask `getSurfaceHeightBelow` first.
+- **Petrol stations:** not in the level's facilities (`freeroam_facilities`), but in `gameplay_rawPois.getRawPoiListByLevel('beamng_earth')`: type `gasStation`,
+  `data.facility.pumps[i][1]` is an area right at a pump, `energyTypes` has `electricEnergy` for a charger. They come and go with the country.
+- **`api.gpsRoute()`** has the road's own length (`dist`) and its `steps`; a ferry is a step of km at walking pace (5187 m in 1500 s). To a town 14 km off as
+  the crow flies it was 25 km in Iowa.
+- **Its autodrive** (`require('beamngEarth/gps').setAutodrive(true)`) drives your car along the phone's route: a long drive for a test. In snow and in tight
+  streets it leaves the road.
+- **Memory:** its server alone took 12 GB in the middle of a town (Annecy), 2.5 to 5 GB with `maxRamGb` = 4, the game 7 GB. `tools/dev/planet.py` starts one for a test
+  window with that limit, and `watch` stops it before anything else suffers.
+
 ## UI (CEF and Vue)
 
 - **What works:** Vue UI apps (`app.json` + `app.vue`) and Vue routes (`ui/ui-vue/mods/.../index.js`). Absolute
   `/ui/...` image paths work. `ui_appLayouts.addApp` adds the HUD to the player's layout. The event bus unsubscribes
   on unmount.
 - **App layout:**
+  - `ui_appLayouts.addApp` writes the file and leaves the layout on the screen as it was (another table, read before): `setCurrentLayout(filename)` after it. A game state has a layout of its own (`beammp`, BeamNG.Earth's `beamngEarth`).
   - It ignores `calc()`. `left: 50%` centres by ratio.
   - The app host clips overflow, so use `<Teleport to="body">` for a crosshair overlay.
   - Every ancestor has `pointer-events: none`, so a taller HUD doesn't block clicks.
@@ -315,6 +346,9 @@ methods were found.
   `tools/assets/dae.py` and `import_cooler.py` write the `.dae` files themselves.
 - **Materials:** foam uses `opacityFactor` plus `translucent`. Vehicle materials are prefixed `bfishv_` so they can't
   clash with other materials.
+- **A vehicle see-through and tinted, without another model:** `veh:prepareTranslucentPermutations()` (false: not ready yet, ask again), `veh:setMeshAlpha(0.45, mesh, false)` for each mesh, then
+  `veh:setRenderPass(0, material, meshes, false, true)`; back with alpha 1 and `clearRenderPass(0)`, `clearRenderPass(3)`. **Only materials that were there when the game started draw:** `VehicleHighlightMat` (the parts menu's
+  orange) and `vehicleGhost` (grey) do; one made at runtime logs "pipelineBindFailed" and "no descriptor set data" and draws nothing. It shows through the panels in front of it.
 - **A mod can't borrow another vehicle's meshes** without copying its assets. Stock box props don't take paint.
 - **Free fish models:** there are no usable CC0 multi-species ones. Poly Haven has no fish, and the good packs are paid.
 
@@ -461,6 +495,14 @@ methods were found.
   On the game engine's side a triangle has no `cid`: its key in the table is the one the car itself uses. A door may hold its window's triangles for its own, the pane none (Pessima, pickup, Miramar; not the Covet):
   they're those between the pane's nodes, in the upper half (`bfishSight.lua`).
 - **Out of the main menu again** by script: `freeroam_freeroam.startFreeroam(level)`. `core_levels.startLevel` brings the level without what freeroam loads (`gameplay_walk`, `core_vehicleBridge`), so nobody can walk.
+- **Career's cargo boxes say where a boot is, not how big:** they stand clear of its walls and up to 13 cm over or under its floor (Vivace, Pessima). The real floor
+  is in the car's own data: `getVehicleData(id).vdata.triangles` (`id1..id3`, `partOrigin`) over `vdata.nodes[..].pos`, as it was built, shut lids and all.
+  `floors.lua` follows it from the boxes, 5 cm at a time, in 10 to 60 ms a version of a car: 1.05 m² for a LeGran's 0.71, 3.07 for a pickup's 1.35. Triangles with
+  no part's name are wheels; `occupant_generic` are the dummies in the seats; a lid and the roof leave a seam up to 20 cm wide with nothing over it.
+- **Weight put into a car** (`bfishLoad.lua`): `obj:setNodeMass(cid, kg)` in the vehicle's Lua, at any time, on the nodes nearest to the load; the car sinks by itself in a second or two, and drives and brakes
+  with it. A reset gives the nodes their old mass back: put on again in `onReset`.
+- **A ghost** (`obj:setGhostEnabled(true)` in the vehicle's Lua) collides with no other vehicle, whatever it overlaps. Made a thing again inside another one it's thrown out with all its force: only when nothing's box is in its own.
+- **A thing spawned in a car is moved out of it** (onto its roof, its open lid) unless `items.spawn` is told it belongs there (its fifth argument).
 - **Career's cargo boxes are higher than the boot's lid:** a zone's `top` is no place to look at from outside, 8 to 20 cm over its floor is.
 - **Colours in the game's light:** orange (#d9651a) comes out red and faded blue as navy: go lighter and yellower than the picture in your head. Metals over 0.6 reflect the ground and look black against the sun. A display's digits need some 2600 nits by day.
 - **`shapes.lathe` turns its faces away from the axis:** a bezel or a door's frame (a ring with an inside) gets holes. `trip_robot.py`'s `donut` turns them away from the ring's own middle.
@@ -475,6 +517,14 @@ methods were found.
   it, its weight taken (`applyForceVectorTime` on every node by its mass), it holds to 0.02 rad. Shut, draw the latch's node to its partner, all nodes alike: many bonnets (the Wendover's) and gas struts
   are no plain hinge. The post a bonnet catches on is often a node of the bonnet's own part. A lid stops at whoever stands in its way, the walker too.
 - **Never name a global of a test `_tr`:** it's the game's translate function; its minimap dies of it and the window with it.
+
+- **Making a car costs 0.6 to 1.2 s in one frame, moving one costs nothing.** So the game's own traffic makes a fixed number at the start and only moves them after (`gameplay/traffic.lua`, `respawnVehicle`), and so
+  does BeamNG.Earth (`parking.lua`); our wrecks do too (`world.lua`, `hand`). A car that sleeps is woken, put there in the next frame with `setClusterPosRelRot(-1, ...)`, and comes to rest unseen in 3.2 s.
+- **A thing of ours (`bfish_item`) costs 0.08 to 0.17 s** (its own Lua machine), but a loose part of a car 0.4 to 0.6 s the first time: the game reads all files of that model for its meshes. Of a model that stands about already it's
+  as cheap as any thing. So a loose part is off a car that's there (`world.offOneHere`).
+- **Another colour while it stands there:** `core_vehicle_colors.setVehiclePaint(1..3, paint, id)` changes what the game says the colour is, and nothing you see on a car that was made old: `partCondition.initConditions` gives
+  each part a paint of its own. (It also unlocks the achievement for a changed vehicle, `VEHICLE_MODIFIED`, on the player's own account: `partmgmt.mergeConfig`. Use `core_vehicle_manager.liveUpdateVehicleColors` and
+  `getVehicleData(id).config.paints`.) In the car's Lua, `partCondition.setAllPartPaints({ p, p, p }, metres of age)` paints those (`bfishShop.paint`); up to 8e8 m the paint fades. Looked at, on a Sunburst with the aged skin and a D-Series.
 
 ### A car made anew in place (`trip/cars.lua`, `bfishShop.lua`; measured 24 December 2026)
 
@@ -525,10 +575,69 @@ methods were found.
 - **A car steered from outside** (`input.event('steering', x, FILTER_DIRECT)`) by the angle to a point ahead snakes from 50 km/h on: halve the steering at 9 m/s and take off how fast its nose already turns.
 - **`obj:applyClusterLinearAngularAccel` lasts one step of the physics,** not the frame: to push a car from `updateGFX`, `applyForceVectorTime(node, a * mass, dt)` on every node.
 - **What a car's node ids belong to is one making of it.** The workshop makes a car anew under the same vehicle id, and the numbers mean other nodes: keep `getVehicleData(id).vdata` beside them and compare.
+- **LuaJIT writes a number near nothing as nonsense:** `string.format('%.0f', 1e-307)` is `404813718669845023`, in the game and outside. `electrics.values.rpm` of a standing engine ends there: use `%g`, or round first.
+- **A lid moved to its place in one step** (`setNodePosition` on an open door, its triangles gone or not) tears what's round it: 70 joints on a Covet, a tail light's among them. Swung there in 0.9 s: none.
 - **A beam said to be bent is a blow to what it belongs to:** `beamstate.onBeamDeformed` counts for its `deformGroup`, and `powertrain.lua` hands what's more than last time to each device's `applyDeformGroupDamage`
   (friction of an engine, a leak in a radiator). Without that function on the device the count is taken as heard and nothing happens: taken away while a car's shape is put back, given back after.
-- **`partCondition.getConditions()` has the engine's friction in it,** whoever added it: wear of our own is taken out while it's written down (`bfishFluids.unfelt`), or it's added again in every car made from it.
+- **`partCondition.getConditions()` has the engine's friction in it,** whoever added it: a wear of our own on top was added again in every car made from it. Since 24 December 2026 there is none: an engine's km and its damage are the game's, set as what they are (`bfishFluids.lua`).
+- **What stiffens an engine by heat or without oil** (`scaleFriction`, `scaleFrictionInitial`) is not in its part's condition: `getPartCondition` saves `damageFrictionCoef`, not `friction`. And `powertrain`'s setPartCondition
+  with a plain number for integrity makes a rough idle of it that no engine survives beside an odometer: 0.75 at 160,000 km stalls within a minute. Give it the table, or 1.
+  `debug.setupvalue` is shut in a car's Lua (reading with `getupvalue` is not), and the error ends that car: an engine's own functions can be given to it anew instead (`bfishFluids.lua`'s listen).
+- **An engine without coolant** does die in the game: the walls' heat goes into the block and the oil. Measured from warm, for minutes, not from cold for six: a cold one needs five just to get warm.
+- **An odometer makes an engine idle unevenly** (`wearIdleAVReadErrorRangeCoef`, 1 to 10 from 30,000 to 500,000 km) and drags a little (to 1.5 at a million). By that alone all our first cars idle on, cold too, up to
+  500,000 km; at 25 frames a second it wanders more than at 60 (`tools/dev/idle_report.lua` runs the game's own engine outside the game).
+- **An empty slot stays empty,** a `coreSlot` too, if the configuration says `''`: the default comes only where nothing is said.
+- **One handle of a car out of the way:** `veh:getTrigger(row.abid)`, then `setBoxSize` and `setSphereSize` to next to nothing and `visibleDistance = 0`. The rows of `vdata.triggers` carry their `partPath`; what a handle
+  works is in `vdata.triggerEventLinksDict[row.cid]`, by `inputAction`. (From the game's own code, `jbeam/sections/events.lua`.)
+- **An engine switched off** (`powertrain.getDevice('mainEngine'):disable()`) doesn't even turn its starter; `isDisabled` is true for one that has seized too.
 - **One mesh of a car hidden:** `veh:setMeshAlpha(0, 'miramar_battery', false)`; `getMeshAlpha(name)` tells. It comes back with every new picture of the car: ask again now and then.
+
+### Any car's parts, outside the game (`tools/dev/jbeam_offline.py`, `trip/pieces.lua`; 24 December 2026)
+
+- **The game's own part loader is plain Lua** (`lua/common/jbeam`): it runs in our LuaJIT with a dozen stand-ins (files out of the vehicles' zips, `profilerPushEvent`, `Engine`). Two things of the game's LuaJIT are its own: a buffer's
+  `jsondecode` (its earlier reader, `ljson.lua`, still lies there) and `peekdecode`. All 32 cars load without an error; the tree of a version takes 0.05 to 0.15 s, the whole data 0.1 to 0.2 s. Don't name a global `load`:
+  the loader's expressions need Lua's.
+- **A slot nobody says anything about takes its default** (`fillSlots_rec`): a part put into a tree without its `children` comes with the parts it's drawn with, and what the car had there is gone. Say every branch.
+- **The horsepower without the car's metal:** `slotSystem.findParts`, then `variables`, `unifyPartJournal`, `tableSchema.process`, with nodes, beams, meshes and wheels taken out of the parts first: half the time, the same number on
+  83 choices of nine cars.
+- **`slots2` tables name their first column `name` or `type`.** `coreSlot` says the game's own screen won't leave it empty.
+- **The way of the drive** (`vdata.powertrain`): a device's end 1 goes to the back, 2 to the front (`inputIndex` of the next); a `shaft` has only end 1 unless `outputPortOverride` says else; `differential` and `splitShaft` have both. An
+  all-wheel-drive case with nothing at its back end drives the front alone.
+- **A tyre's grip** under N newtons: `frictionCoef * (fullLoadCoef + (noLoadCoef - fullLoadCoef) * exp(-loadSensitivitySlope * N))`. **Brake linings** (`padMaterial`) have a curve over their heat in `wheels.lua`: down to four fifths at 415 deg C
+  (basic), 505, 620 (sport), 810, 975 (full race), 1335 (carbon); the last two bite badly cold.
+
+- **What a slot is for in words** isn't in a car's tree but in the part list: `jbeam/io`.getAvailableParts(ctx)[the part above].slotInfoUi[slot].description (a string, or `{ txt, ctx }` to be translated).
+- **Whose a part is:** the list's `modName` is only filled if `jbeam/io` was loaded as an extension, and knows no unpacked mod. `io.getPart(ctx, name)` gives the part's file as its second value; `FS:getFileRealPath(file)` under
+  `FS:getUserPath()` is a mod's (not yet seen in the game).
+- **What breaks the game's loader:** a part without `information` stops the whole folder from loading, for the game too; a section that's a word instead of a table stops the car that has the part. Bad JSON and a part without a
+  `slotType` it passes over; a slot that fits itself it follows 50 deep.
+
+### A catalogue of a car's parts (`trip/catalogue.lua`, `trip/book.lua`; read and run outside the game, 24 December 2026)
+
+- **What fits a slot:** `config.partsTree`'s nodes have it (`suitablePartNames`); for a slot the car hasn't got yet `jbeam/io`'s `getCompatiblePartNamesForSlot(ctx, slot, getAvailableSlotNameMap(ctx))`, `ctx = io.startLoading({ '/vehicles/<model>/',
+  '/vehicles/common/' })`: no car needed. `getPart(ctx, name)` decodes one part each time: keep it.
+- **Names:** `getAvailableParts(ctx)[name].description` is translated already, also where the file has `{ txt, ctx }`.
+- **A part's own default isn't the car's:** a Pessima's 5-speed comes with the four-wheel drive's transfer case by default. Take what the version (`.pc`) has in the slots inside it.
+- **Prices:** of 17,431 stock parts in places a player knows, 14 have none; mods leave them out. `information.value` of a wheel is for both of an axle.
+- **`cars.configOf` returns two values** (the config, its name): in brackets, as an argument.
+- **A long job in Lua without a stop:** a coroutine that yields when its few ms are over (`book.lua`'s `toil`): 625 parts of a Pessima in 46 frames, the longest 48 ms (a version's own config is loaded in one go).
+- **Seen in the game:** a Covet's page there after 1.4 s, no frame longer than 14 ms while it's read; a line on what a part changes 120 to 150 ms; a stock model's first config 77 to 137 ms, a mod's of 157 files 0.9 s, once.
+- **A nameless mod isn't nameless to the game:** `core_vehicles.getModel(m).model.Name` is the folder's name then, `preview` is `/ui/images/appDefault.png`.
+- **A texture's sides must be powers of two,** or it isn't loaded (log: *TextureCooker ... was not imported*) and the thing is orange or bare.
+- **`spawnNewVehicle`'s `pos` is where the first ref node goes,** not the middle: one of our parts (a box, its ref node a corner) lies half its size off. Its back looks along the `rot`'s forward.
+- **A piece of another map or of the garage** (`/levels/<other>/art/...`, `/art/shapes/garage_and_dealership/...`) is orange till its folder's `main.materials.json` is loaded (`loadJsonMaterialsFile`), before the piece is made.
+- **A screen drawn without the game:** `tools/dev/vue_shot.py` (the game ships Vue with its compiler, `ui/lib/ext/vue3/vue.global.js`); with `book_offline.lua` from the module's real data.
+
+
+### BeamNG.Earth's GPS as a planner (1.11, read in its mod and asked on 24 December 2026)
+
+- **A route without setting the GPS:** `require('beamngEarth/net').send({ type = 'route', id, lat0, lon0, lat1, lon1, via = { { lat, lon } ... } (10 at most), download = 'off' })`, the answer some 0.1 to 2 s later by
+  `beamngEarth_core.takeRoute(id)`: `{ points, dist, dur, legs = { { m, s } ... } (with `via` only), steps = { { leg, type, distance, duration, name } ... } }`. `core.requestRoute` does the same, but has the server fetch the country along it.
+- **There's always an answer.** To a place without a road the route ends where the last road does: 554 m off on South Georgia, on another island for St Kilda. Compare its end with the place.
+- **A ferry** is a step of type `notification`, one where you get on and one where you get off (Raasay 5.2 km, Armadale to Mallaig 8.4 km). Nothing else says so.
+- **Roads are 1.1 to 2.3 times the crow's way** between villages (Skye, Maine, Savoy), most about 1.5.
+- **`api.towns` knows only what's on the PC's disk:** 267 places round Portree, 0 in Swabia and Nevada before anybody has been there (`complete` false, and it stays so with a wide radius).
+- **Petrol stations within 25 km:** `beamngEarth_finder.send(lat, lon, 25, { 'fuel' }, 'near')`, then `.take(id)`.
 
 ### Tyres, the planet's Go, signs, paint (`trip/career.lua` and its own)
 
@@ -547,3 +656,8 @@ methods were found.
   - A `TSStatic` that's only hidden is still in the scene. `visuals.lua` deletes what hasn't been drawn for 1800 frames.
   - After `scenetree.findObjectById(id)` ask whether the id is really yours: for -1 the game gives an object of its own, and its deletion ends the game.
 - **A thing held by a spring takes the straight way** to where it should be: turned about at a run, through the player's body. Aim it round him (`items.round`), farther out than it's held, or it cuts the corner.
+- **A car's mesh in another material:** `veh:setFlexmeshMaterial(mesh, name)` takes only materials the car knew when it was built: any other, a stock one too, makes the mesh vanish (put the old one back and it's there again).
+  `getSwitchableMaterial(material, material, mesh)` with `switchMaterial` is the same: names have to be shown to it while the car loads (the game's `occupantFaces.lua` does). To mark a part on a car that stands there, use a light.
+- **A PointLight with `castShadows` 1** under a shut bonnet comes out through the real gaps and the grille; without it, it lights the cabin and the ground through the metal. Put it over the engine, not into it: its own mesh holds the
+  light in. By day a small light can't be seen at any strength; additive particles can.
+- **Never delete a `ParticleData` or `ParticleEmitterData` that a node still uses:** the game goes down a moment later. A changed size of ours is seen after a restart (`motes.lua` takes the ones from before a reload).

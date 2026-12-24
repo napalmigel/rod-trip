@@ -11,6 +11,7 @@
 --     keys(id, carrying, over)  the keys for the item id (any item: nil if it isn't the tool's), info(): its card in hand { name, detail }
 --     hud(s)                    into the HUD's state (s.tool = {}: its card goes down to the hotbar), forget(): the level went
 --     and for a thing that stands there with a life of its own (kinds may be {}), as campsite.lua's do; true: done here:
+--     useHeld(id)               E with it in your hands, whatever you look at: true if that was something (a book opened)
 --     use(id, held)             E with the item id under the eyes (held: the one in the hands, or nil), grab(id): the left mouse on it
 --     letGo(id, under)          the item id let go of over the item under; card(id): what's said of it { name, detail } }
 --   looker(l)        something to look at that is no item: l.look(camPos, camFwd, carrying) -> nil, or { name, detail, keys = { { key, text } },
@@ -25,9 +26,10 @@ local seen, seenBy = nil, nil       -- what a looker sees now, and which one
 local grabbed = nil                 -- ... whose grab the button is held on: { fn, of = its looker }
 local pressed = nil                 -- the tool the left mouse is down on: { tool, id = its item }
 
-function M.register(tool)
+function M.register(tool, first)                       -- (first: asked before the others)
   for _, t in ipairs(tools) do if t == tool then return end end
-  tools[#tools + 1] = tool
+  table.insert(tools, first and 1 or #tools + 1, tool)
+  for kind in pairs(tool.kinds or {}) do items.AIR[kind] = true end      -- (in your hands it pushes nothing: items.lua)
 end
 
 function M.looker(l)
@@ -109,6 +111,7 @@ local function first(name, ...)
     if r then return r end
   end
 end
+function M.useHeld(held) return held ~= nil and first('useHeld', held) == true end
 function M.useThing(id, held) return id ~= nil and first('use', id, held) == true end
 function M.grabThing(id) return id ~= nil and first('grab', id) == true end
 function M.letGoOver(id, under) return id ~= nil and under ~= nil and first('letGo', id, under) == true end

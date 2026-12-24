@@ -231,12 +231,16 @@ local reach = I.reach
 I.reach = function(v) if I.carried() then reached = reached + 1 end return reach(v) end
 
 -- What key does in a scene: 'does', 'refuses' (the sound of no), 'nothing'; and the card's word for it (nil: none).
+local twice = {}
 local function try(scene, kind, key)
   clear()
   if not SCENES[scene](kind) then return nil end
   local word, card
   for _, k in ipairs(hud().itemKeys or {}) do
-    if k.key == key then word = k.text end
+    if k.key == key then
+      if word then twice[string.format('%s, %s: %s, %s and %s', kind, scene, key, word, k.text)] = true end      -- (one key, one meaning)
+      word = k.text
+    end
     if k.key == 'LMB' then card = k.text end
   end
   local before = world()
@@ -360,6 +364,54 @@ function T.e_nothingInTheDark()
   h.eq(I.get(id), nil, 'awake: taken')
 end
 
+-- Nobody there for five minutes: every clock of the road stands, and goes on at the first touch where it was.
+function T.f_theRoadRests()
+  local rest = require('beamngFishing/trip/rest')
+  local tod = { time = 0.2, play = true }
+  core_environment = { getTimeOfDay = function() return { time = tod.time, play = tod.play } end, setTimeOfDay = function(t) for k, v in pairs(t) do tod[k] = v end end }
+  local function long(secs) for _ = 1, secs * 2 do now = now + 0.5 core.onUpdate(0.5, 0.5) end end
+  clear()
+  local s, p, told = mode.dev.robot.state(), P(), {}
+  mode.on('rest', function(is) told[#told + 1] = is end)
+  p.pack = { { id = 'f1', t = { kind = 'fish', c = deepcopy(fish) } } }
+  local c = p.pack[1].t.c
+  c.time = 0
+  core.lookX(1, 0)
+  long(rest.AFTER_S - 10)
+  h.eq(mode.resting(), false) assert(s.charge < 0.504, 'it goes down so far') h.eq(hud().standby, nil)
+  long(12)
+  h.eq(mode.resting(), true) h.eq(told[1], true) h.eq(hud().standby, true, 'one quiet word') h.eq(tod.play, false, 'the hour stands')
+  local charge, played, age, oil = s.charge, mode.current().played, text(c, 0, {}), s.oil
+  long(3 * 3600 / 4)
+  h.eq(s.charge, charge, 'your charge') h.eq(s.oil, oil) h.eq(mode.current().played, played, 'the road\'s clock: no storm waited out') h.eq(text(c, 0, {}), age, 'the fish')
+  core.lookX(1, 0)
+  run(0.1)
+  h.eq(mode.resting(), false, 'the first move of the mouse') h.eq(told[2], false) h.eq(tod.play, true) h.eq(hud().standby, nil)
+  h.near(s.charge, charge, 1e-4, 'nothing lost by it')
+  long(20)
+  assert(mode.current().played > played + 19, 'and on')
+  -- a fire you sit by is something: a while longer
+  local id = spawn('fireLit', vec3(0, 1.0, 0.2))
+  I.get(id).data.fuel = 9999
+  core.lookX(1, 0)
+  long(rest.AFTER_S + 30)
+  h.eq(mode.resting(), false, 'somebody watches the fire')
+  long(rest.WATCH_S - rest.AFTER_S)
+  h.eq(mode.resting(), true)
+  -- the hour the player stopped himself is his; the road left while it rests gives everything back
+  core.take() run(0.1)
+  tod.play = false
+  long(rest.WATCH_S + 5) core.take() run(0.1)
+  h.eq(tod.play, false, 'not ours to start')
+  tod.play = true
+  long(rest.WATCH_S + 5)
+  h.eq(tod.play, false)
+  mode.stop(true)
+  h.eq(tod.play, true) h.eq(mode.resting(), false)
+  core_environment = nil
+  h.eq(#errors, 0, errors[1])
+end
+
 -- The mod gone: not one of its action maps stays.
 function T.z_noMapStays()
   clear()
@@ -397,6 +449,7 @@ function T.a_everyKeyNamedDoesSomething()
       end
     end
   end
+  for s in pairs(twice) do bad[#bad + 1] = s end
   h.eq(#bad, 0, '\n' .. table.concat(bad, '\n') .. '\n')
   h.eq(#errors, 0, errors[1])
 end

@@ -143,10 +143,11 @@ M.DIFFICULTY = {
 M.DIFFICULTY_ORDER = { 'relaxed', 'normal', 'hard' }
 
 -- road: life on the road (docs/trip/design.md), the whole of it; roadHard: easy, fair, hard; chosen: how to play was asked and answered (first.lua: no road before that).
+-- modCars: cars of the player's mods stand about as wrecks, now and then (trip/world.lua).
 -- remoteShop: sell and buy in the tackle box anywhere, as before the markets (off: at a market's stall only); share: what others
 -- on a server may do with what you put down (gift.LEVELS)
 local cfg = { difficulty = 'normal', hints = true, sounds = true, mouseLook = true, hudAdded = {}, carries = 0,
-  remoteShop = false, share = 'fish and camp', road = true, roadHard = 'fair' }
+  remoteShop = false, detector = true, share = 'fish and camp', road = true, roadHard = 'fair', modCars = true }
 M.LEARN_CARRIES = 5         -- the first carries also show a tip at the crosshair (the cooler), then not
 local st = { phase = 'off', t = 0 }
 local anim = { pitch = 0.55, pitchV = 0, heading = nil }
@@ -357,12 +358,14 @@ local looks = { x = look.new(), y = look.new() }
 local function now() return (os.clockhp or os.clock)() end
 
 function M.lookX(v, player)
+  M.trip.touched()
   local m = look.step(looks.x, tonumber(v) or 0, now())
   if anim.boat then m = m * M.BOAT_LOOK end
   if m ~= 0 and core_camera and core_camera.rotate_yaw_relative then core_camera.rotate_yaw_relative(m, player) end
 end
 
 function M.lookY(v, player)
+  M.trip.touched()
   local m = look.step(looks.y, tonumber(v) or 0, now())
   if anim.boat then m = m * M.BOAT_LOOK end
   if m ~= 0 and core_camera and core_camera.rotate_pitch_relative then core_camera.rotate_pitch_relative(-m, player) end
@@ -424,8 +427,10 @@ local function applyOptions(values)
   if M.DIFFICULTY[values.difficulty] then cfg.difficulty = values.difficulty end
   if type(values.hints) == 'boolean' then cfg.hints = values.hints end
   if type(values.sounds) == 'boolean' then cfg.sounds = values.sounds end
+  if type(values.modCars) == 'boolean' then cfg.modCars = values.modCars end
   if type(values.mouseLook) == 'boolean' then cfg.mouseLook = values.mouseLook end
   if type(values.remoteShop) == 'boolean' then cfg.remoteShop = values.remoteShop end
+  if type(values.detector) == 'boolean' then cfg.detector = values.detector end
   if type(values.road) == 'boolean' then cfg.road = values.road end
   if type(values.chosen) == 'boolean' then cfg.chosen = values.chosen end
   if values.shownHint == true then cfg.shownHint = true end
@@ -458,7 +463,7 @@ function M.cycleDifficulty()
 end
 
 function M.setOption(key, value)
-  if key == 'hints' or key == 'sounds' or key == 'mouseLook' or key == 'remoteShop' then
+  if key == 'hints' or key == 'sounds' or key == 'detector' or key == 'mouseLook' or key == 'remoteShop' or key == 'modCars' then
     cfg[key] = value == true
     sfx.enabled = cfg.sounds
     saveSettings()
@@ -498,8 +503,21 @@ local function ensureHud()
   if ok2 and added then
     cfg.hudAdded[cur.filename] = true
     saveSettings()
+    -- (it's in the file now; the one on the screen is another table, read before: put on anew, or the bar comes only after the next load)
+    if la.setCurrentLayout then pcall(la.setCurrentLayout, cur.filename) end
     local apps = rawget(_G, 'ui_apps') or (extensions and extensions.ui_apps)
     if apps and apps.notifyLayoutsChanged then pcall(apps.notifyLayoutsChanged) end
+  end
+end
+
+-- On your feet the bar is there, not only once the rod is out (BeamNG.Earth has a layout of its own: the bar was missing on it). Looked for 1 s after you got out, and 8 s later once more: a map may put
+-- its layout on a little late.
+local afoot = {}                -- { on = you're on foot, at = when it's looked for, again = and once more }
+function M.barThere(on)
+  if on ~= afoot.on then afoot.on, afoot.at, afoot.again = on, on and clock + 1 or nil, true end
+  if afoot.at and clock >= afoot.at then
+    ensureHud()
+    afoot.at, afoot.again = afoot.again and clock + 8 or nil, false
   end
 end
 
@@ -1230,6 +1248,7 @@ end
 function M.hotbar()
   local p, out = P(), {}
   local home = M.home()
+  local function can(e, t) e.can = t and t.kind == 'gear' and require('beamngFishing/trip/fluidrules').badge(t.rec) or nil return e end      -- (what's in a jerry can)
   bag.gather()
   if profile.syncHotbar(p) then save() end
   for i = 1, M.SLOTS do
@@ -1245,8 +1264,8 @@ function M.hotbar()
     elseif it.kind == 'packed' then                    -- (a fish, a container: with how many fish in it)
       local t = pockets.get(p, it.id).t
       local n = containers.isBox(t.kind) and #profile.contents(p, t.kind) or 0
-      out[i] = { kind = 'packed', id = it.id, name = stow.name(p, t), icon = stow.icon(t), count = n > 0 and n or -1,
-        fish = t.kind == 'fish' }
+      out[i] = can({ kind = 'packed', id = it.id, name = stow.name(p, t), icon = stow.icon(t), count = n > 0 and n or -1,
+        fish = t.kind == 'fish' }, t)
     else
       out[i] = { kind = 'bait', id = it.id, name = gear.bait(it.id).name,
         count = it.id == 'none' and -1 or (p.baits[it.id] or 0) }
@@ -1255,7 +1274,7 @@ function M.hotbar()
   if home then
     if out[home].empty then
       local t = outing.thingOf(items.get(items.carried()))
-      out[home] = { kind = 'held', id = 'held', name = stow.name(p, t), icon = stow.icon(t), count = -1 }
+      out[home] = can({ kind = 'held', id = 'held', name = stow.name(p, t), icon = stow.icon(t), count = -1 }, t)
     end
     out[home].held = true
   end
@@ -1280,6 +1299,7 @@ function M.pocket(n, lying)
   local it = id and items.get(id)
   if not it then return false end
   if it.promised then return false end                 -- (on its way to somebody else)
+  if it.inCar then outing.disown(id, it) end           -- (one in use in a boot: out of the car)
   local p, name = P(), M.itemLabel(id)
   local at, why
   if it.kind == 'fish' or containers.isBox(it.kind) then
@@ -1440,7 +1460,7 @@ local function putDown()
   if it and (it.kind == 'fish' or it.kind == 'ice') and target and containers.isBox(target.kind)
     and onItemEvent('stored', it, st.lookItem) ~= false then
     items.remove(id)
-  else
+  elseif not outing.letGo(id) then
     items.drop()
   end
   setMap('BeamNGFishingRotate', false)
@@ -1487,6 +1507,11 @@ function M.grabDown()
     if sendHud then sendHud() end
     return
   end
+  if not look and outing.grab() then                   -- (out of a car's boot, as off the ground)
+    st.press = items.carried()
+    carried()
+    return
+  end
   if M.hands.grabThing(st.lookItem) then sendHud() return end
   if st.lookItem and M.campsite.grab(st.lookItem) then return end   -- (a burning bowl, a pitched tent: not lifted)
   if st.lookItem and items.pickUp(st.lookItem) then
@@ -1498,6 +1523,7 @@ function M.grabDown()
 end
 
 function M.grabUp()
+  M.trip.touched()
   if st.takeHeld then st.takeHeld, st.reeling = nil, false end   -- (the press that took the rod and struck, let go)
   if st.hauling then outing.haul(false) sendHud() return end
   if M.hands.grab(false) then sendHud() return end
@@ -1646,7 +1672,7 @@ function M.take()
   local held = items.carried()
   if held and M.hands.feed(st.lookItem) then st.lookItem = nil sendHud() return end   -- (a beer into the debender)
   if M.hands.use() then sendHud() return end
-  if M.hands.useThing(st.lookItem, held) then sendHud() return end
+  if M.hands.useThing(st.lookItem, held) or M.hands.useHeld(held) then sendHud() return end
   if (held or st.lookItem) and M.campsite.use(held or st.lookItem, held ~= nil, st.lookItem) then
     if sendHud then sendHud() end
     return
@@ -1764,6 +1790,7 @@ end
 
 function M.actionUp()
   st.takeHeld = nil
+  M.trip.touched()
   if st.unhookHeld then                                -- (the press that took the fish off the hook, let go)
     if st.unhookHeld == items.carried() then putDown() end
     st.unhookHeld = nil
@@ -1930,7 +1957,10 @@ function M.heedFocus()
 end
 
 -- No key of ours does anything: one of our screens is up, the game is paused, or it's dark round you (a road begins, you're shut down).
-function M.shut() return menuOpen or paused() or M.trip.blind() end
+function M.shut()
+  M.trip.touched()                                     -- (somebody is there: the road doesn't rest)
+  return menuOpen or paused() or M.trip.blind()
+end
 
 ------------------------------------------------------------------------------------------
 -- the tackle box (the menu)
@@ -2021,6 +2051,38 @@ function M.togglePhone(app)
   navigate(M.PHONE_ROUTE)
 end
 
+-- A catalogue opened (trip/book.lua), out of your hands or out of the backpack: that screen first closed, then this one (BOOK_IN s later, or the two fight).
+M.BOOK_ROUTE, M.BOOK_IN = 'beamngFishingBook', 0.25
+function M.openBook()
+  if clock - (M.bookShut or -1) < 0.4 then return end  -- (the E that shuts it reaches the game too)
+  if menuOpen then
+    M.bookT = M.BOOK_IN
+    M.uiClose()
+  elseif st.phase ~= 'hooked' then navigate(M.BOOK_ROUTE) end
+end
+function M.tickBook(dt)
+  if not M.bookT then return end
+  M.bookT = M.bookT - (dt or 0)
+  if M.bookT > 0 or menuOpen then return end
+  M.bookT = nil
+  navigate(M.BOOK_ROUTE)
+end
+function M.bookOpened(on)
+  M.menuOpened(on == true)
+  if not on then M.bookShut = clock end
+  local c = M.trip.area('career')
+  if c and c.book then c.book.opened(on == true) end
+end
+function M.uiBook(what, arg)
+  local c = M.trip.area('career')
+  if c and c.book then c.book.ui(what, arg) end
+end
+-- ... out of the inventory: what's there read (bag.lua's place and id)
+function M.uiRead(from, id)
+  local t, c = bag.peek(from, id), M.trip.area('career')
+  if not (c and c.book and t and t.rec and c.book.open(t.rec)) then after(false, 'Nothing to read here') end
+end
+
 -- (its screen says it is up, or gone)
 function M.phoneOpened(on)
   M.phoneUp = on == true
@@ -2053,6 +2115,7 @@ function M.menuOpened(on)
   if on == menuOpen then return end
   menuOpen = on
   M.unpress()
+  M.trip.touched()
   if on then
     sfx.play('open')
     sendProfile()
@@ -2061,6 +2124,7 @@ function M.menuOpened(on)
 end
 
 local function after(ok, err, sound)
+  M.trip.touched()
   if ok then sfx.play(sound or 'tick') save() else sfx.play('fail') end
   if ok then sendProfile() else sendProfile(err) end
   if sendHud then sendHud() end
@@ -2198,6 +2262,9 @@ function M.uiMove(from, id, to, n)
   return after(ok, why, to == 'shop' and 'sell' or 'thud')
 end
 
+-- (a car's small things sorted: from, its place's name)
+function M.uiSort(from) return after(bag.sort(from)) end
+
 function M.uiHold(from, id)
   local ok, why = bag.hold(from, id)
   after(ok, why)
@@ -2207,7 +2274,7 @@ end
 
 -- (what's in your hands let go of, from the inventory)
 function M.dropHeld()
-  putDown()
+  if not outing.dropBeside(items.carried()) then putDown() end
   sendProfile()
 end
 
@@ -2438,7 +2505,7 @@ local function profileView(err)
   local p = P()
   local out = { money = p.money, rod = p.rod, bait = p.bait, coolerLevel = p.coolerLevel,
     capacity = profile.capacity(p), totals = p.totals, error = err, difficulty = cfg.difficulty,
-    hints = cfg.hints, sounds = cfg.sounds, mouseLook = cfg.mouseLook, share = cfg.share, rods = {}, baits = {}, coolers = {}, cooler = {}, journal = {},
+    hints = cfg.hints, sounds = cfg.sounds, detector = cfg.detector, mouseLook = cfg.mouseLook, share = cfg.share, rods = {}, baits = {}, coolers = {}, cooler = {}, journal = {},
     coolerValue = 0, openTab = menuTab }
   local lying = {}                                     -- (gear set down in the world: yours, not in the bag)
   for _, rec in ipairs(p.dropped) do lying[rec.kind .. ':' .. rec.id] = true end
@@ -2545,7 +2612,7 @@ local function profileView(err)
         grade = o.grade, mult = o.mult, tier = o.tier }
     end
   end
-  out.remoteShop, out.road, out.roadHard = cfg.remoteShop, cfg.road and cfg.chosen, cfg.roadHard
+  out.modCars, out.remoteShop, out.road, out.roadHard = cfg.modCars, cfg.remoteShop, cfg.road and cfg.chosen, cfg.roadHard
   out.shopBoxes = {}
   for _, b in ipairs(gear.BOXES) do
     out.shopBoxes[#out.shopBoxes + 1] = { id = b.id, name = b.name, price = b.price, desc = b.desc, cap = b.cap,
@@ -3021,7 +3088,7 @@ local function onUpdate(dtReal, dtSim)
   local walking = walker ~= nil and walker.walking     -- (seated in the boat too: player().boat)
   anim.boat = walker ~= nil and walker.boat == true
   if walker and not M.begun then M.begun = true outing.begin() end   -- (the goals an older save has met; a boat left out)
-  updateMarket(dtSim, dtReal, walker, walking)         -- (the stalls, and whether you're at one)
+  updateMarket(M.trip.resting() and 0 or dtSim, dtReal, walker, walking)   -- (the stalls, and whether you're at one)
   setMap('BeamNGFishingWalk', walking)                -- the hotbar's keys only on foot
   setMap('BeamNGFishingBag', walking or M.inCar(walker))   -- the inventory's and the phone's in a car too
   setCamerasBlocked(walking)
@@ -3030,6 +3097,7 @@ local function onUpdate(dtReal, dtSim)
     st.wasWalking = walking
     updateMouse()
   end
+  M.barThere(walking)
   M.heedFocus()
   -- the game's vehicle triggers (doors, the boot) switch off while the mouse is locked: ours is a look-round lock
   -- with the cursor at the centre, so they stay on (aimed at the screen's middle)
@@ -3063,7 +3131,7 @@ local function onUpdate(dtReal, dtSim)
     end
     -- (not while a fish is on: the left mouse reels then, whatever's looked at; but kept for the press that took
     -- the rod from its rest, so it hears that press let go)
-    local grab = (M.hands.looking() ~= nil or st.lookItem ~= nil or st.lookMarket ~= nil or st.lookTheirs ~= nil or items.carried() ~= nil or st.lookBoat == true) and not menuOpen
+    local grab = (M.hands.looking() ~= nil or st.lookItem ~= nil or st.lookMarket ~= nil or st.lookTheirs ~= nil or items.carried() ~= nil or st.lookBoat == true or outing.seenAt ~= nil) and not menuOpen
       and (st.phase ~= 'hooked' or st.takeHeld == true or items.carried() ~= nil)
     if grab ~= (maps.BeamNGFishingGrab or false) then
       if grab then setMap('BeamNGFishingGrab', false) end   -- (pushed again: on top of the rod's map)
@@ -3093,11 +3161,10 @@ local function onUpdate(dtReal, dtSim)
   if (dtSim or 0) > 0 then
     M.hands.update(dtSim, camPos, camFwd)
     items.update(dtSim, camPos, camFwd)
-    ageCatch(dtSim)
-    tickCamp(dtSim)
+    if not M.trip.resting() then ageCatch(dtSim) tickCamp(dtSim) end
   end
   outing.update(dtReal, dtSim or 0, walker)            -- (the boat, the car, a goal's toast)
-  M.tickCampsite(dtSim or 0, walker, camPos, camFwd)
+  M.tickCampsite(M.trip.resting() and 0 or dtSim or 0, walker, camPos, camFwd)
   M.events.update(dtReal, dtSim or 0)
   M.first.update(dtReal, walker)
   M.trip.update(dtReal, dtSim or 0, walker)
@@ -3109,6 +3176,7 @@ local function onUpdate(dtReal, dtSim)
   end
   if M.phoneUp and menuOpen then phone.update(dtReal) end
   if M.mapT then openMap(dtReal) end
+  M.tickBook(dtReal)
   -- a banner shows for BANNER_S, whatever the rod is doing (a new one starts its own time)
   if st.banner ~= bannerShown then bannerShown, bannerAt = st.banner, clock end
   if st.banner and clock - bannerAt > M.BANNER_S then st.banner, bannerShown = nil, nil end
@@ -3503,7 +3571,7 @@ local function onPreRender(dtReal)
   visuals.motes.update(dt)                             -- (the spray, the smoke: what the last frame asked for)
   local ok, err = pcall(drawCamp, dt, keep)
   if not ok then drawFailed(err) end
-  ok, err = pcall(outing.draw, keep)                   -- (what's packed in the cars)
+  ok, err = pcall(outing.draw, keep, dt)                   -- (what's packed in the cars)
   if not ok then drawFailed(err) end
   M.company.begin()
   ok, err = pcall(M.company.draw, math.min(0.1, dtReal or 0), keep, M.angler.drawRod, dt <= 0)
@@ -3933,6 +4001,11 @@ local function onExtensionLoaded()
     end })
   outing.setup({ P = P, save = save, st = function() return st end, send = function() sendHud() end, player = player,
     probe = function(x, y) return probe(x, y) end, readWater = readWater, water = water, setMap = setMap, drop = setDown,
+    yours = function(id)                                 -- (on the road: not a wreck's boot, which goes with it)
+      if not M.trip.active() then local own = require('beamngFishing/trunk').own return own == nil or own(id) end
+      local rec = require('beamngFishing/trip/cars').of(id)
+      return rec ~= nil and (rec.owner == 'you' or rec.owner == 'lent')
+    end,
     weightText = weightText, loadText = M.loadText, imperial = imperialLength,
     distText = function(m) return locate.distText(m, imperialLength()) end,
     wind = function()
@@ -3957,8 +4030,10 @@ local function onExtensionLoaded()
   M.trip.setup({ P = P, save = save, st = function() return st end, send = function() if sendHud then sendHud() end end, player = player,
     hands = M.hands, water = water, hour = hourNow, earth = earthHas, air = airTemp, rain = M.rainNow, passTime = M.passTime, drop = setDown, menuOpen = function() return menuOpen == true end,
     message = function(text, secs) message(text, secs or 6, true) end, setMap = setMap, weightText = weightText, weigh = weighBox,
-    road = function() return cfg.road == true and cfg.chosen == true end, roadHard = function() return cfg.roadHard end,
-    changePurse = M.changePurse, ensureHud = function() ensureHud() end, close = function() M.uiClose() end, outing = outing, connected = function() return M.company.connected() end })
+    watched = function(p) return st.phase ~= 'off' and st.phase ~= 'ready' or M.campsite.watched(p) end,
+    detector = function() return cfg.detector ~= false end,
+    road = function() return cfg.road == true and cfg.chosen == true end, roadHard = function() return cfg.roadHard end, modCars = function() return cfg.modCars ~= false end,
+    changePurse = M.changePurse, openBook = function() M.openBook() end, ensureHud = function() ensureHud() end, close = function() M.uiClose() end, outing = outing, connected = function() return M.company.connected() end })
   M.first.setup({ cfg = cfg, set = M.setOption, save = saveSettings, menuOpen = function() return menuOpen == true end, navigate = navigate, trip = M.trip,
     close = function() M.uiClose() end, connected = function() return M.company.connected() end,
     at = function()
@@ -4108,6 +4183,7 @@ M.onVehicleSwitched = function()
   elseif st.phase == 'hooked' then lose('You let go of the rod and the fish got away.')
   elseif st.phase ~= 'off' and st.phase ~= 'ready' then reelIn() end
 end
+M.onVehicleResetted = function(id) outing.carReset(id) end
 M.onBeamNGEarthTeleported = function()
   if st.phase ~= 'off' then reelIn() end
   water.forget()
@@ -4118,8 +4194,9 @@ M.onBeamNGEarthTeleported = function()
   M.evening.forget()
   M.company.rebased()
 end
-M.onModActivated = function() M.swap.check() end
-M.onModDeactivated = function(mod) M.swap.turnedOff(mod) end
+M.onRecentDevicesChanged = function() M.trip.touched() end          -- (another device was used last: the engine tells)
+M.onModActivated = function() require('beamngFishing/trip/known').forget() M.swap.check() end
+M.onModDeactivated = function(mod) require('beamngFishing/trip/known').forget() M.swap.turnedOff(mod) end
 M.onBeamNGEarthWorldReady = function() water.forget() scout.forget(scouting) end
 M.onBeamNGEarthRebased = onBeamNGEarthRebasedAll
 M.onBeamNGEarthAddonOptions = onBeamNGEarthAddonOptions

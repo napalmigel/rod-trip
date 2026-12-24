@@ -30,6 +30,17 @@ function T.aToolStaysAndIsAsked()
   inHand = nil
 end
 
+-- (a tool in the hands pushes nothing, whichever it is; it's drawn back before what's near, not through it)
+function T.aToolHasNoBodyInYourHands()
+  local items = require('beamngFishing/items')
+  local tool = { kinds = { somewrench = true } }
+  h.eq(items.AIR.somewrench, nil)
+  hands.register(tool) h.eq(items.AIR.somewrench, true) hands.unregister(tool)
+  h.eq(items.AIR.part, true)
+  h.eq(items.drawn(0.74, nil), 0.74) h.eq(items.drawn(0.74, 3), 0.74) h.near(items.drawn(0.74, 0.8), 0.46, 1e-9) h.eq(items.drawn(0.74, 0.1), items.DRAWN_LEAST)
+  items.AIR.somewrench = nil
+end
+
 function T.whatIsLookedAt()
   local used, held = 0, nil
   local far = { order = 90, look = function() return { name = 'far', keys = {} } end }

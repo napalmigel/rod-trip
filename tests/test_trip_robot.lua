@@ -40,9 +40,9 @@ be.getObjectCount = function() return 1 end
 be.getObject = function() return car end
 getPlayerVehicle(0).getId = function() return 1 end
 
-local battery = 1
-local fluids = { read = function() return { battery = battery } end, apply = function(_, r) battery = r.battery or battery end,
-  draw = function(_, rate, dt) if battery <= 0 then return false end battery = math.max(0, battery - rate * dt) return true end }
+local battery, running, silent, rebuilding, recs = 1, false, false, false, {}
+local fluids = { read = function() return { battery = battery } end, apply = function(_, r) battery = r.battery or battery end, engine = function() return { running = running } end,
+  draw = function(_, rate, dt) if battery <= 0.02 or silent then return false end battery = math.max(0, battery - rate * dt) return true end }
 
 local money = 0
 local career = { pumps = function() return { { x = -20, y = 0, z = 0, name = 'North Pump' }, { x = -40, y = 0, z = 0, name = 'South Pump' } } end, price = function() return 1 end,
@@ -56,7 +56,7 @@ local ctx = { st = function() return st end, send = function() end, save = funct
   area = function(n) return n == 'fluids' and fluids or n == 'career' and career or nil end, emit = function(e, ...) events[#events + 1] = e end, on = function(e, fn) ears[e] = fn end,
   clock = function() return now end, trip = function() return { seed = 5 } end, message = function(t) words[#words + 1] = t end,
   tell = function(id, lua) local o = be:getObjectByID(id) if o then o:queueLuaCommand(lua) end return o ~= nil end,
-  passTime = function(hours) slept = slept + hours ears.slept(hours) end, cars = {} }
+  passTime = function(hours) slept = slept + hours ears.slept(hours) end, cars = { of = function(id) return recs[id] end, busy = function() return rebuilding end } }
 local hour = 22
 ctx.hour = function() return hour end
 beamngFishing_core = { campsite = { seated = function() return false end, wake = function() return 6, 8 end,
@@ -147,17 +147,56 @@ function T.theLighter()
   pl.pos = vec3(1.6, 6, 0)
   robot.dev.key()
   h.eq(robot.plugged().kind, 'car')
+  h.eq(st.banner, 'Plugged into the lighter: full in 6 min. Its engine is off: you empty its battery')
   play(60)
-  assert(s.charge > 0.505 and s.charge < 0.52, 'slow: ' .. s.charge)
-  assert(battery < 1 and battery > 0.98, 'and it pays: ' .. battery)
+  h.near(s.charge, 0.5 + 1 / body.LIGHTER_MIN, 0.005, 'a per cent every 7 s')
+  h.near(battery, 1 - body.LIGHTER_CAR / body.LIGHTER_MIN, 0.001, 'and it pays')
   ctx.passTime(8)
   h.eq(battery, 0, 'forgotten over night') h.eq(robot.plugged(), nil)
-  h.near(s.charge, 0.95, 0.06)
+  h.near(s.charge, 0.9, 0.06)
   battery = 1
   robot.dev.key()
   pl.pos = vec3(9, 6, 0)
   play(0.2)
   h.eq(robot.plugged(), nil, 'walked off: the cord comes out')
+  robot.stop()
+end
+
+-- At the wheel: the gauge goes up while you drive; the cord stays yours when the car is made anew under you, when you get out and in again, when the road is gone on with.
+function T.theCordStaysInTheLighter()
+  local s = begin({ charge = 0.4 })
+  recs, running = { [77] = { id = 'mine1' } }, true
+  pl = { walking = false, pos = car.at, speed = 15, veh = car }
+  local sent, send = 0, ctx.send
+  ctx.send = function() sent = sent + 1 end
+  robot.key('plug', true) robot.key('plug', false)
+  h.eq(robot.plugged().kind, 'car') h.eq(st.banner, 'Plugged into the lighter: full in 8 min. With its engine off you empty its battery')
+  sent = 0
+  play(60)
+  h.near(s.charge, 0.4 + 1 / body.LIGHTER_MIN, 0.005) h.near(battery, 1 - body.LIGHTER_RUN / body.LIGHTER_MIN, 0.001, 'the engine carries the rest')
+  assert(sent >= 7 and sent < 30, 'seen at every per cent: ' .. sent)
+  local hud = { gauges = {} }
+  robot.hud(hud) h.eq(hud.gauges[1].on, true) h.eq(hud.gauges[1].keyText, 'unplug')
+  -- the workshop makes it anew: its battery isn't heard of for some seconds
+  silent, rebuilding = true, true play(6) rebuilding = false play(2)
+  h.eq(robot.plugged().kind, 'car', 'still in') h.eq(st.banner ~= 'Its battery is flat', true)
+  silent = false local was = s.charge play(10) assert(s.charge > was + 0.01, 'and it goes on')
+  silent = true play(4) h.eq(robot.plugged(), nil) h.eq(st.banner, 'There is no battery in it') silent = false
+  -- out of the car and away, back in: by itself, once its engine runs
+  robot.key('plug', true) robot.key('plug', false)
+  pl = { walking = true, pos = vec3(12, 6, 0), speed = 0, veh = getPlayerVehicle(0) } play(1)
+  h.eq(robot.plugged(), nil) h.eq(st.banner, 'Your cord came out of the lighter')
+  running = false pl = { walking = false, pos = car.at, speed = 0, veh = car } play(3)
+  h.eq(robot.plugged(), nil, 'its engine off: that would only empty it')
+  running = true play(1.5) h.eq(robot.plugged().kind, 'car', 'again')
+  -- the road left and gone on with
+  robot.stop() robot.start(s, { trouble = 1 }) play(1.5)
+  h.eq(robot.plugged().kind, 'car', 'gone on') was = s.charge play(20) assert(s.charge > was + 0.02)
+  -- another car isn't the one; pulled out by hand it stays out
+  recs[77] = { id = 'other' } robot.stop() robot.start(s, { trouble = 1 }) play(2) h.eq(robot.plugged(), nil) recs[77] = { id = 'mine1' } play(1.5) h.eq(robot.plugged().kind, 'car')
+  robot.key('plug', true) robot.key('plug', false) play(3)
+  h.eq(robot.plugged(), nil, 'by hand') h.eq(s.cord, nil)
+  ctx.send, recs, running = send, {}, false
   robot.stop()
 end
 
@@ -172,7 +211,7 @@ function T.aNightInTheCarOnTheLighter()
   robot.key('plug', false)
   play(9)
   h.eq(robot.busy(), false) h.eq(slept, 8) h.eq(hour, 6)
-  assert(s.charge > 0.9, 'you are full: ' .. s.charge)
+  assert(s.charge > 0.85, 'you are full: ' .. s.charge)
   h.eq(battery, 0, 'the car is not') h.eq(s.outs, 0, 'no shutdown') h.eq(robot.plugged(), nil)
   battery = 1
   robot.key('plug', true) robot.key('plug', false)
@@ -246,6 +285,36 @@ function T.theReactorFedAndPluggedInto()
   h.eq(hands.grabThing(10), false, 'cold: it can be carried')
   robot.stop()
   h.eq(hands.letGoOver(12, 10), false, 'no trip: an odd-looking pot')
+end
+
+-- Ten seconds for all of you; a cell with less in it says so, and it goes on by itself.
+function T.theReactorIsQuickAndSaysWhyItStops()
+  local s = begin({ charge = 0 })
+  s.charge = 0.02
+  world[10] = { kind = 'reactor', data = { cell = 1.4 }, at = vec3(0, 1.2, 0.32) }
+  play(0.1)
+  robot.dev.key()
+  h.eq(robot.plugged().kind, 'reactor') h.eq(st.banner, '140 % in its cell')
+  play(5) assert(s.charge > 0.48 and s.charge < 0.56, 'half way: ' .. s.charge)
+  play(5.2) h.eq(robot.plugged(), nil) h.eq(st.banner, 'Full to the brim') assert(s.charge > 0.995)
+  -- a third of a charge in it, and a fish on the boil
+  s.charge = 0.1
+  world[10].data = require('beamngFishing/trip/reactor').normalize({ cell = 0.3 })
+  world[11] = { kind = 'fish', data = { id = 'perch', name = 'European perch', kg = 0.4, alive = 0, fresh = 1 }, at = vec3(0, 1.2, 0.8) }
+  inHand = 11
+  h.eq(hands.letGoOver(11, 10), true)
+  robot.dev.key() h.eq(st.banner, '30 % in its cell')
+  local function gauge() local hud = { gauges = {}, walking = true } robot.hud(hud) return hud.gauges[1] end
+  play(2) h.eq(gauge().keyText, 'unplug') h.eq(gauge().on, true)
+  play(3) h.near(s.charge, 0.42, 0.03) h.eq(st.banner, robot.DRY.cooks) h.eq(gauge().keyText, 'unplug · comes as it cooks') h.eq(gauge().on, true)
+  local was = s.charge
+  play(10) assert(s.charge > was + 0.04, 'slowly, by itself') st.banner = nil
+  play(30) h.eq(st.banner, robot.DRY.empty) h.eq(gauge().keyText, 'unplug · it wants a fish') h.eq(gauge().on, nil) h.eq(robot.plugged().kind, 'reactor', 'still in')
+  world[12] = { kind = 'fish', data = { id = 'perch', name = 'European perch', kg = 0.4, alive = 0, fresh = 1 }, at = vec3(0, 1.2, 0.8) }
+  inHand = 12
+  h.eq(hands.letGoOver(12, 10), true)
+  was = s.charge play(10) assert(s.charge > was + 0.04, 'another fish: it goes on') h.eq(gauge().on, true)
+  robot.stop()
 end
 
 function T.aStormOutsideAndInACar()

@@ -28,6 +28,7 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
             <span v-if="target.grade" class="grade" :class="'g-' + target.grade.toLowerCase()">{{ target.grade }}</span>
             <span class="aim-sub" v-if="target.detail">{{ target.detail }}</span>
           </div>
+          <div v-if="target.wanted" class="aim-want">{{ target.wanted }}</div>
           <div v-for="(k, i) in keys" :key="i" class="aim-row" :class="{ extra: k.extra, tip: !k.key }">
             <span v-if="k.key" class="aim-key"><BngBinding :action="k.act || ACTIONS[k.key]" show-unassigned /></span>{{ k.text }}
           </div>
@@ -150,9 +151,25 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
 
     <!-- a tool in hand (the debender): its card down here, not over the metal you work on: what it's at, how much of the
          bend is out, the keys in one row -->
-    <div v-if="s.tool && target" class="bt-strip">
-      <div class="bt-head">
-        <b>{{ target.name }}</b><span class="dim">{{ target.detail }}</span>
+    <div v-if="s.tool && target" class="bt-strip" :class="{ solid: s.tool.can }">
+      <!-- a jerry can: what's in it, how much; at a car, a pond, a pump which way it goes, as an arrow between the two -->
+      <div v-if="s.tool.can" class="cn">
+        <div class="cn-side">
+          <span class="lq" :class="'lq-' + (s.tool.can.liquid || 'none')"><svg viewBox="0 0 24 24"><path :d="LIQUID[s.tool.can.liquid || 'can']" /></svg></span>
+          <div class="cn-text"><b>{{ target.name }}</b><span class="dim">{{ s.tool.can.name }}{{ s.tool.can.tips ? ', tipping it out' : '' }}</span></div>
+          <span class="cn-bar"><i :class="'lq-' + (s.tool.can.liquid || 'none')" :style="{ width: pc(s.tool.can.level) }"></i></span><span class="cn-l">{{ s.tool.can.words }}</span>
+        </div>
+        <template v-if="flow">
+          <svg class="cn-way" :class="[flow.way, { off: !flow.ok, busy: flow.busy }]" viewBox="0 0 64 28"><path d="M3 9.500H40V2L61 14 40 26V18.500H3Z" /></svg>
+          <div class="cn-side" :class="{ off: !flow.ok }">
+            <span class="lq" :class="'lq-' + flow.liquid"><svg viewBox="0 0 24 24"><path :d="LIQUID[flow.liquid]" /></svg></span>
+            <div class="cn-text"><b>{{ flow.name }}</b><span class="dim">{{ flow.of || (flow.way === 'in' ? '' : 'as much as you like') }}</span></div>
+          </div>
+        </template>
+      </div>
+      <div v-if="flow && flow.why" class="cn-why">{{ flow.why }}</div>
+      <div v-if="!s.tool.can" class="bt-head">
+        <b>{{ target.name }}</b><span class="dim">{{ target.detail }}</span><span v-if="target.wanted" class="aim-want">{{ target.wanted }}</span>
         <b v-if="s.tool.hot" class="bt-hot">{{ s.tool.hot }}</b>
         <span v-if="s.tool.out != null" class="bt-track"><i :style="{ width: Math.round(100 * s.tool.out) + '%' }" :class="{ done: s.tool.out >= 1 }"></i></span>
       </div>
@@ -161,13 +178,33 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
       </div>
     </div>
 
+    <!-- under a bonnet: a row for each liquid, the battery, the engine: how much of it, what comes in or goes now, and what to do about what's low -->
+    <Teleport to="body"><div v-if="s.panel && s.panel.car" class="fl">
+      <div class="fl-title">{{ s.panel.title }}</div>
+      <div v-for="r in list(s.panel.rows)" :key="r.id" class="fl-row" :class="[r.tone, { sel: r.sel }]">
+        <span class="lq" :class="'lq-' + r.icon"><svg viewBox="0 0 24 24"><path :d="LIQUID[r.icon]" /></svg></span>
+        <span v-if="r.way" class="fl-way" :class="[r.way, { off: r.idle }]"><svg viewBox="0 0 64 28"><path d="M3 9.500H40V2L61 14 40 26V18.500H3Z" /></svg></span>
+        <span class="fl-name">{{ r.name }}</span>
+        <span class="fl-much">{{ r.detail }}</span>
+        <span v-if="r.value != null" class="fl-bar"><i :class="'lq-' + r.icon" :style="{ width: pc(r.value) }"></i>
+          <i v-if="r.from != null" class="fl-new" :class="r.way" :style="{ left: pc(Math.min(r.from, r.value)), width: pc(Math.abs(r.value - r.from)) }"></i></span>
+        <span v-if="r.say" class="fl-say">{{ r.say }}</span>
+      </div>
+    </div></Teleport>
+
     <!-- trip mode (trip/mode.lua's hud): small bars, on foot and in a car; a list of what is looked into (under a bonnet) at the right -->
     <div v-if="bars.length || (!s.walking && chips.length)" class="tg-strip">
       <template v-if="!s.walking">
+      <svg v-if="seek" class="seek" :class="{ quiet: seek.quiet, here: seek.here }" viewBox="-13 -13 26 26">
+        <circle r="11.500" class="sk-rim" /><circle r="6" class="sk-in" />
+        <g class="sk-way" :style="{ transform: `rotate(${seek.turn}deg)` }"><path :d="wedge(seek.half)" class="sk-wedge" :style="{ opacity: 0.3 + 0.55 * seek.near }" /></g>
+        <path d="M0 0V-11.500" class="sk-sweep" /><circle r="1.500" class="sk-you" />
+      </svg>
         <span v-for="g in chips" :key="g.id" class="chip" :class="[g.tone, { on: g.on }]" :title="g.label">
           <svg viewBox="0 0 24 24"><path :d="CHIPS[g.icon].line" class="c-line" /><g :clip-path="'url(#tgc-' + g.icon + ')'"><rect x="0" :y="chipTop(g)" width="24" height="24" class="c-fill" /></g><path v-if="g.on" d="M13.300 7.500 9.300 13.200h2.500l-1.100 4.300 4.200-5.900h-2.600Z" class="c-bolt" /></svg>{{ g.text }}
           <span v-if="g.key" class="key less"><BngBinding :action="g.key" show-unassigned />{{ g.keyText }}</span>
         </span>
+        <span v-if="s.standby" class="standby">standby</span>
       </template>
       <span v-for="g in bars" :key="g.id" class="tg" :class="g.tone">
         <span class="tg-name">{{ g.label }}</span><span class="tg-track"><i :style="{ width: Math.round(100 * Math.max(0, Math.min(1, g.value))) + '%' }"></i></span>
@@ -175,7 +212,7 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
       </span>
     </div>
     <Teleport to="body"><div v-if="s.build" class="tg-build">{{ s.build }}</div></Teleport>
-    <Teleport to="body"><div v-if="s.panel" class="tg-panel">
+    <Teleport to="body"><div v-if="s.panel && !s.panel.car" class="tg-panel">
       <div class="tg-title">{{ s.panel.title }}</div>
       <div v-for="(r, i) in list(s.panel.rows)" :key="i" class="tg-row" :class="[r.tone, { sel: r.sel }]">
         <span class="tg-what">{{ r.name }}</span><span class="tg-detail">{{ r.detail }}</span>
@@ -190,6 +227,7 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
           <template v-if="!it.empty">
             <img v-if="it.id !== 'none'" :src="icon(it.icon || 'bait_' + it.id)" />
             <span v-else class="bare">∅</span>
+            <u v-if="it.can" class="full"><s :class="'lq-' + (it.can.liquid || 'none')" :style="{ width: pc(it.can.level) }"></s></u>
             <b v-if="it.kind !== 'rod' && it.count >= 0 && !it.durable">{{ it.count }}</b>
           </template>
           <i>{{ k + 1 }}</i>
@@ -207,9 +245,17 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
          bar they would make it wider than the app) -->
     <div class="below" v-if="s.walking">
     <div v-if="chips.length" class="vitals">
+      <!-- a part you look for is near (trip/sense.lua): roughly which way, as a sector that narrows as you come closer. No arrow, no distance -->
+      <svg v-if="seek" class="seek" :class="{ quiet: seek.quiet, here: seek.here }" viewBox="-13 -13 26 26">
+        <circle r="11.500" class="sk-rim" /><circle r="6" class="sk-in" />
+        <g class="sk-way" :style="{ transform: `rotate(${seek.turn}deg)` }"><path :d="wedge(seek.half)" class="sk-wedge" :style="{ opacity: 0.3 + 0.55 * seek.near }" /></g>
+        <path d="M0 0V-11.500" class="sk-sweep" /><circle r="1.500" class="sk-you" />
+      </svg>
       <span v-for="g in chips" :key="g.id" class="chip" :class="[g.tone, { on: g.on }]">
         <svg viewBox="0 0 24 24"><path :d="CHIPS[g.icon].line" class="c-line" /><g :clip-path="'url(#tgc-' + g.icon + ')'"><rect x="0" :y="chipTop(g)" width="24" height="24" class="c-fill" /></g><path v-if="g.on" d="M13.300 7.500 9.300 13.200h2.500l-1.100 4.300 4.200-5.900h-2.600Z" class="c-bolt" /></svg>{{ g.text }}
+        <span v-if="g.key" class="key less"><BngBinding :action="g.key" show-unassigned />{{ g.keyText }}</span>
       </span>
+      <span v-if="s.standby" class="standby">standby</span>
     </div>
     <div class="under">
       <template v-if="s.rest">
@@ -277,10 +323,37 @@ const CHIPS = {
   oil: { line: "M12 2.500c3.600 4.900 6.300 8.200 6.300 12a6.300 6.300 0 0 1-12.600 0c0-3.800 2.700-7.100 6.300-12Z", fill: "M12 5.300c2.800 3.900 4.700 6.400 4.700 9.200a4.700 4.700 0 0 1-9.400 0c0-2.800 1.900-5.300 4.700-9.200Z", bottom: 19.2, top: 5.3 },
   rust: { line: "M7.300 3.800h9.400L21.400 12l-4.700 8.200H7.300L2.600 12Z M12 8.600a3.400 3.400 0 1 0 0 6.800 3.400 3.400 0 0 0 0-6.800Z", fill: "M8.200 5.400h7.600l3.800 6.600-3.800 6.600H8.200L4.400 12Z", bottom: 18.6, top: 5.4 },
 }
+// what runs in a car and in a can: a picture and a colour for each (TackleBox.vue's FILL), the same wherever one is shown
+const LIQUID = {
+  fuel: "M4 21V4.500A1.500 1.500 0 0 1 5.500 3h7A1.500 1.500 0 0 1 14 4.500V12h1.200A2.300 2.300 0 0 1 17.500 14.300V17a.9.9 0 0 0 1.800 0V10.500L16.500 7.700 17.800 6.400 21.100 9.700V17a2.700 2.700 0 0 1-5.400 0V14.300a.5.5 0 0 0-.5-.5H14V21ZM6 5.200V9.500h6V5.200Z",
+  oil: "M1.500 9.500 3 8l3.500 2.200H8V8H6.500V6h6v2H11v2.200h5l4.800-2.700 1.700.9L16.800 18H6v-3.200L1.500 11.800ZM4 11.600 6 12.900V11.500ZM21.500 13c1 1.500 1.500 2.300 1.500 3.200a1.500 1.500 0 0 1-3 0c0-.9.5-1.700 1.500-3.200Z",
+  coolant: "M9.500 3.500a2.500 2.500 0 0 1 5 0V5H18v1.800h-3.500V8.500H17v1.800h-2.500v3a4 4 0 1 1-5 0ZM2 18.500c1.700 0 1.700 1.300 3.400 1.300v1.800C3 21.600 3 20.300 2 20.300ZM22 18.500c-1.700 0-1.700 1.300-3.400 1.300v1.800c2.400 0 2.400-1.300 3.400-1.300Z",
+  water: "M12 2.500c4 5.300 6.800 8.700 6.800 12.300a6.800 6.800 0 0 1-13.600 0C5.200 11.200 8 7.800 12 2.500ZM8 14.500a4 4 0 0 0 4 4.200v-1.700a2.400 2.400 0 0 1-2.400-2.500Z",
+  battery: "M5 5.500h4V7.500h6V5.500h4V7.500h1.500A1.500 1.500 0 0 1 22 9v9a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 2 18V9A1.500 1.500 0 0 1 3.500 7.500H5ZM5 12.200v1.800h5v-1.800ZM15.600 10.600v1.600H14v1.800h1.600v1.600h1.800v-1.600H19v-1.800h-1.600v-1.600Z",
+  engine: "M8 4.500h7v2h-2.500v2h3L18 11h1.500V9.500H22v8h-2.500V16H18l-2 3.500H9.500L7 17H5v-2.500H3.500V17H1.500V9.500h2V12H5V9.500h2.500l1-1H10v-2H8Z",
+  pan: "M3 6h18v5h-2.500L16.500 16H12L9.500 13.500H3ZM12 17.500c1 1.400 1.500 2.200 1.500 3a1.500 1.500 0 0 1-3 0c0-.8.5-1.600 1.500-3Z",
+  radiator: "M3 4h18v16H3ZM5.500 6.500v11H7v-11ZM9 6.500v11h1.500v-11ZM13 6.500v11h1.500v-11ZM17 6.500v11h1.500v-11Z",
+  can: "M7 3h5v2.500h4L19 9v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8l2-2.500ZM8.500 11 11 14l-2.500 3h1.900l1.600-2 1.600 2h1.900L13 14l2.500-3h-1.900L12 13l-1.600-2Z",
+}
+const pc = x => 100 * Math.max(0, Math.min(1, x || 0)) + "%"
+const flow = computed(() => (s.value && s.value.tool && s.value.tool.flow) || null)
 const gauges = computed(() => list(s.value && s.value.gauges))
 const chips = computed(() => gauges.value.filter(g => CHIPS[g.icon]))
 const bars = computed(() => gauges.value.filter(g => !CHIPS[g.icon]))
 const chipTop = g => { const c = CHIPS[g.icon]; return c.bottom - (c.bottom - c.top) * Math.max(0, Math.min(1, g.value)) }
+// the sense for a part you look for: its own word, some ten a second. turn: mid, unwrapped, so that it takes the short way round
+const seek = ref(null)
+let turn = 0
+function onSense(d) {
+  if (!d || d.off) { seek.value = null; return }
+  turn += ((d.mid - turn) % 360 + 540) % 360 - 180
+  seek.value = { ...d, turn }
+}
+const wedge = half => {
+  if (half >= 179) return "M0-11.500a11.500 11.500 0 1 1-.01 0Z"
+  const a = (half * Math.PI) / 180, x = (11.5 * Math.sin(a)).toFixed(2), y = (-11.5 * Math.cos(a)).toFixed(2)
+  return `M0 0L-${x} ${y}A11.5 11.5 0 ${half > 90 ? 1 : 0} 1 ${x} ${y}Z`
+}
 const comfort = computed(() => list(s.value && s.value.comfort))
 // the key line under the hotbar
 const lineKeys = computed(() => {
@@ -413,10 +486,11 @@ function onHud(data) {
 }
 onMounted(() => {
   events.on("BeamNGFishingHud", onHud)
+  events.on("BeamNGFishingSense", onSense)
   lua("beamngFishing_core.hudMounted(true)")
 })
 onUnmounted(() => {
-  if (events.off) events.off("BeamNGFishingHud", onHud)
+  if (events.off) { events.off("BeamNGFishingHud", onHud); events.off("BeamNGFishingSense", onSense) }
   lua("beamngFishing_core.hudMounted(false)")
 })
 </script>
@@ -455,7 +529,7 @@ $head: Overpass, var(--fnt-defs);
 @keyframes bf-fall { 0% { opacity: 0; } 12% { opacity: 0.55; } 20% { opacity: 0.15; } 45% { opacity: 0.7; } 52% { opacity: 0.35; } 100% { opacity: 1; } }
 .bf-crt { position: absolute; left: 50%; top: 50%; width: 0; height: 2px; background: #dff; opacity: 0; animation: bf-line 1.300s 1.300s ease-out both; }
 @keyframes bf-line { 0% { left: 10%; width: 80%; opacity: 0; } 15% { opacity: 0.9; } 70% { left: 49.500%; width: 1%; opacity: 0.9; } 100% { left: 50%; width: 0; opacity: 0; } }
-.bf-boot { width: 32rem; font: 500 1.250rem/1.9 "Consolas", monospace; color: #b8c7bd; letter-spacing: 0.06em;
+.bf-boot { text-transform: uppercase; width: 32rem; font: 500 1.250rem/1.9 "Consolas", monospace; color: #b8c7bd; letter-spacing: 0.06em;
   div { display: flex; align-items: baseline; gap: 0.6rem; } i { flex: 1; border-bottom: 2px dotted rgba(184, 199, 189, 0.28); transform: translateY(-0.250rem); } b { font-weight: 700; color: #e8efe9; } }
 .bf-night { position: fixed; inset: 0; background: #000; z-index: 5; pointer-events: none; display: flex; align-items: center; justify-content: center; }
 .bf-night-enter-active { transition: opacity 1.1s ease-in; } .bf-night-leave-active { transition: opacity 2.2s ease-out; }
@@ -490,7 +564,40 @@ $head: Overpass, var(--fnt-defs);
 .bt-track { display: inline-block; width: 9rem; height: 0.35rem; border-radius: 0.2rem; background: rgba(var(--bng-off-white-rgb), 0.18); overflow: hidden;
   i { display: block; height: 100%; background: $accent; transition: width 0.12s linear; &.done { background: $green; } } }
 .bt-hot { color: $red; }
-.bt-keys { display: flex; align-items: center; gap: 0.9rem; font-size: 0.9rem; white-space: nowrap; .less { color: $muted; font-size: 0.85rem; } }
+.bt-keys { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.25rem 0.9rem; font-size: 0.9rem; white-space: nowrap; .less { color: $muted; font-size: 0.85rem; } }
+
+/* the liquids' colours (TackleBox.vue's FILL): a badge with its picture, a bar */
+.lq { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.9rem; height: 1.9rem; border-radius: var(--bng-corners-1); svg { width: 1.45rem; height: 1.45rem; }
+  path { fill: #14181b; fill-rule: evenodd; } }
+.lq-fuel { background: #d9a53c; } .lq-oil { background: #8a5a2b; path { fill: #fff3e2; } } .lq-coolant { background: #46c871; } .lq-water { background: #9cc4de; }
+.lq-battery, .lq-engine, .lq-pan, .lq-radiator { background: #c3cad0; } .lq-none { background: rgba(var(--bng-off-white-rgb), 0.16); path { fill: rgba(var(--bng-off-white-rgb), 0.75); } }
+
+/* the can in your hands: it, the arrow, what it's held to */
+.bt-strip.solid { background: #15191c; padding: 0.45rem 1.1rem 0.5rem; .cn-text b { font-size: 1.05rem; } .bt-keys { margin-top: 0.15rem; } }
+.cn { display: flex; align-items: center; gap: 1rem; white-space: nowrap; padding: 0.15rem 0; }
+.cn-side { display: flex; align-items: center; gap: 0.6rem; &.off { opacity: 0.45; } }
+.cn-text { display: flex; flex-direction: column; line-height: 1.2; .dim { font-size: 0.85rem; } }
+.cn-bar { width: 7rem; height: 0.55rem; border-radius: 0.3rem; background: rgba(var(--bng-off-white-rgb), 0.18); overflow: hidden; i { display: block; height: 100%; } }
+.cn-l { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 5.4rem; }
+.cn-way { width: 4rem; height: 1.75rem; path { fill: $accent; } &.out { transform: scaleX(-1); } &.off path { fill: rgba(var(--bng-off-white-rgb), 0.28); }
+  &.busy { animation: charging 0.7s ease-in-out infinite; } }
+.cn-why { color: $accent; font-weight: 700; }
+
+/* under a bonnet: a proper dark plate, to be read over snow and sky */
+.fl { position: fixed; right: 2rem; top: 24%; width: 25rem; padding: 0.7rem 0.8rem 0.8rem; pointer-events: none; z-index: 1; font-family: var(--fnt-defs); color: $text; background: #15191c;
+  border-radius: var(--bng-corners-2); box-shadow: 0 0.5rem 1.6rem rgb(0 0 0 / 45%); }
+.fl-title { font: 800 italic 1.25rem/1.2 $head; padding: 0 0.4rem 0.45rem; }
+.fl-row { position: relative; display: grid; grid-template-columns: 2.9rem 1fr auto; align-items: center; column-gap: 0.1rem; row-gap: 0.25rem; padding: 0.42rem 0.4rem; border-radius: var(--bng-corners-1);
+  & + & { border-top: 1px solid rgba(var(--bng-off-white-rgb), 0.09); } .lq { grid-row: 1 / span 2; align-self: center; width: 2.2rem; height: 2.2rem; svg { width: 1.7rem; height: 1.7rem; } }
+  &.sel { background: #2b3238; box-shadow: inset 0.22rem 0 0 $accent; border-top-color: transparent; }
+  &.low { .fl-much, .fl-say { color: #ffbe4d; } } &.bad { .fl-much, .fl-say { color: #ff6f61; } } }
+.fl-name { font-weight: 700; font-size: 1.1rem; }
+.fl-way { position: absolute; left: -4.4rem; top: 50%; margin-top: -1.1rem; width: 3.4rem; height: 2.2rem; padding: 0.35rem 0.3rem; border-radius: var(--bng-corners-1); background: #15191c;
+  svg { display: block; width: 100%; height: 100%; } path { fill: $accent; } &.out svg { transform: scaleX(-1); } &.off path { fill: rgba(var(--bng-off-white-rgb), 0.28); } }
+.fl-much { font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.fl-bar { grid-column: 2 / span 2; position: relative; height: 0.6rem; border-radius: 0.3rem; background: rgba(var(--bng-off-white-rgb), 0.14); overflow: hidden;
+  i { position: absolute; left: 0; top: 0; bottom: 0; transition: width 0.15s linear; } .fl-new { background: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.85) 0 4px, rgba(255, 255, 255, 0.45) 4px 8px); } }
+.fl-say { grid-column: 2 / span 2; font-size: 0.95rem; }
 
 /* trip mode's small bars, and its list */
 .tg-strip { @extend %plate; display: flex; align-items: center; gap: 1rem; padding: 0.25rem 0.8rem; margin-bottom: 0.35rem; font-size: 0.85rem; }
@@ -587,6 +694,7 @@ $head: Overpass, var(--fnt-defs);
   b { position: absolute; right: 0.25rem; bottom: 0.1rem; font-size: 0.8rem; font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
   i { position: absolute; left: 0.25rem; top: 0.05rem; font-style: normal; font-size: 0.7rem; font-weight: 600; color: $muted; }
   .bare { font-size: 1.1rem; color: $muted; }
+  .full { position: absolute; left: 0.25rem; right: 0.25rem; bottom: 0.2rem; height: 0.3rem; border-radius: 0.15rem; background: rgba(var(--bng-off-white-rgb), 0.28); overflow: hidden; text-decoration: none; s { display: block; height: 100%; } }
 }
 .cooler {
   display: flex; align-items: center; gap: 0.4rem; min-width: 4rem; font-size: 0.95rem; font-weight: 600;
@@ -601,6 +709,12 @@ $head: Overpass, var(--fnt-defs);
   .c-bolt { fill: var(--bng-off-black); stroke: var(--bng-off-white); stroke-width: 0.700; }
   &.low { color: $accent; .c-fill { fill: $accent; } .c-line { stroke: $accent; } } &.bad { color: $red; .c-fill { fill: $red; } .c-line { stroke: $red; } }
   &.on .c-fill { fill: $green; animation: charging 1.6s ease-in-out infinite; } }
+.seek { width: 2.1rem; height: 2.1rem; margin: -0.15rem 0; .sk-rim { fill: rgba(var(--bng-off-black-rgb), 0.5); stroke: rgba(var(--bng-off-white-rgb), 0.45); stroke-width: 0.800; }
+  .sk-in { fill: none; stroke: rgba(var(--bng-off-white-rgb), 0.18); stroke-width: 0.600; } .sk-way { transition: transform 0.25s linear; } .sk-wedge { fill: $accent; transition: opacity 0.4s; }
+  .sk-sweep { stroke: rgba(var(--bng-off-white-rgb), 0.5); stroke-width: 0.700; animation: sweep 2.4s linear infinite; } .sk-you { fill: var(--bng-off-white); }
+  &.here .sk-wedge { animation: charging 1.2s ease-in-out infinite; } &.quiet { opacity: 0.7; .sk-sweep { opacity: 0.4; } } }
+.aim-want { font-size: 0.85rem; font-weight: 600; color: $accent; padding: 0 0.5rem 0.15rem; }
+.standby { color: $muted; font-size: 0.85rem; animation: fade 3s ease-out; }
 .tg-clips { position: absolute; }
 .below { display: flex; align-items: stretch; gap: 0.35rem; margin-top: 0.3rem; .under { margin-top: 0; } }
 .vitals { @extend %plate; display: flex; align-items: center; gap: 0.8rem; padding: 0.2rem 0.8rem; font-size: 0.95rem; }
@@ -609,6 +723,7 @@ $head: Overpass, var(--fnt-defs);
 .key { display: inline-flex; align-items: center; gap: 0.35rem; }
 
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @keyframes charging { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @keyframes blink { from { opacity: 1; } to { opacity: 0.35; } }
 @keyframes buzz { 0% { transform: translate(0.08rem, -0.06rem); } 33% { transform: translate(-0.09rem, 0.05rem); } 66% { transform: translate(0.05rem, 0.09rem); } 100% { transform: translate(-0.06rem, -0.08rem); } }

@@ -51,7 +51,7 @@ local o = be:getObjectByID(rec.vid or -1)
 local fl, rb = c.trip.area('fluids'), c.trip.area('robot')
 local e = fl and fl.engine and rec.vid and fl.engine(rec.vid) or {}
 local out = { played = math.floor(c.trip.current().played), km = st.log.km, leg = st.leg, legs = #st.road.stops, money = c._profile().money, hour = st.hour, walking = gameplay_walk.isWalking(),
-  v = o and o:getVelocity():length() * 3.6 or nil, lv = fl and fl.read and rec.vid and fl.read(rec.vid) or nil, temp = e.tempC, wear = e.wear, said = rawget(_G, 'tripSaid') or {}, banner = c.state().banner,
+  v = o and o:getVelocity():length() * 3.6 or nil, lv = fl and fl.read and rec.vid and fl.read(rec.vid) or nil, temp = e.tempC, engineKm = e.km, harm = e.harm, said = rawget(_G, 'tripSaid') or {}, banner = c.state().banner,
   fps = 1 / math.max(1e-3, beamngFishingFrame or 0.016), cars = 0, items = 0 }
 if rb and rb.view then local ok, r = pcall(rb.view) if ok and type(r) == 'table' then out.charge, out.oil = r.charge, r.oil end end
 for i = 0, be:getObjectCount() - 1 do local x = be:getObject(i) if x:getActive() and x:getJBeamFilename() ~= 'unicycle' then if x:getJBeamFilename() == 'bfish_item' then out.items = out.items + 1 else out.cars = out.cars + 1 end end end

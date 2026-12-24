@@ -23,6 +23,9 @@ M.HOLD_S = 0.7              -- s U is held, sitting in a car that stands, before
 M.LIMP_S = 9                -- s a car you drive rolls to a stop under your dead hands, at most
 M.CORD_M = 3.4              -- m your cord reaches
 M.CAR_M = 1.5               -- m from a car's side you can plug in
+M.HINT = 0.7                -- your charge, sitting in a car: under it the gauge names the key
+M.DRY = { cooks = 'Its cell is empty: the rest comes as it cooks', empty = 'Its cell is empty and nothing is on the boil: it wants a fish' }
+M.DRY_SHORT = { cooks = 'comes as it cooks', empty = 'it wants a fish' }
 M.FLAT = 0.15               -- a car's battery: under this it needs you (jump-start)
 M.LICK_MIN = 0.03           -- ... over this there's something to lick
 M.KEEP = 0.12               -- of your charge: less than this left over and you won't jump-start anything
@@ -55,6 +58,8 @@ local air = 0               -- how strong the storm or the place is
 local felt = 0              -- what reaches you of the storm and the place, 0..1
 local wild = {}             -- cars whose lights go mad: id -> true
 local lightsT = 0
+
+local function pct(v) return math.max(v > 0 and 1 or 0, math.floor(100 * v + 0.5)) end
 
 function M.state() return s end
 function M.busy() return out ~= nil end
@@ -242,11 +247,32 @@ local function draw(id, rate, dt)
   return ok
 end
 
-function M.unplug(why, quiet)
+-- keep: only the cord came out (you walked off): it goes back in when you sit in that car again (record).
+function M.unplug(why, quiet, keep)
   if not plug then return end
+  if s and plug.kind == 'car' and not keep then s.cord = nil end
   plug = nil
   cx.sfx.play('unplug', quiet and 0.4 or 0.7)
   if why then cx.st().banner = why end
+  hud()
+end
+
+local function carRec(id) return cx.cars and cx.cars.of and cx.cars.of(id) or nil end
+-- (as the car itself tells once a second)
+local function runs(id)
+  local f = cx.area('fluids')
+  local e = f and f.engine and f.engine(id)
+  return e ~= nil and e.running == true
+end
+
+-- Your cord is one that stays in the lighter: back at the wheel of the car you were plugged into, its engine running, you're plugged in again; so you are when the road is gone on with.
+local function record(pl)
+  if plug or jump or not s.cord or pl.walking or pl.boat then return end
+  local id = pl.veh:getId()
+  local rec = carRec(id)
+  if not (rec and rec.id == s.cord and runs(id)) then return end
+  plug = { kind = 'car', id = id, t = 0 }
+  cx.sfx.play('plug', 0.5)
   hud()
 end
 
@@ -258,9 +284,11 @@ function M.plugInto(kind, id)
   if kind == 'car' then
     local b = battery(id)
     if b and b < 0.02 then plug = nil say('Its battery is flat: nothing comes', 'fail') return true end
-    say('Plugged into the lighter: slow, and with its engine off you empty its battery')
+    s.cord = (carRec(id) or {}).id
+    say(string.format('Plugged into the lighter: full in %d min. %s', math.ceil(body.LIGHTER_MIN * (1 - s.charge)), runs(id) and 'With its engine off you empty its battery' or 'Its engine is off: you empty its battery'))
   else
-    say(nil)
+    local r = M.boiler.get(id)
+    say(r and (r.cell or 0) >= 0.01 and string.format('%d %% in its cell', math.floor(100 * r.cell + 0.5)) or nil)
   end
   return true
 end
@@ -269,10 +297,11 @@ end
 local function post(p)
   local c = cx.area('career')
   local best
-  for _, q in ipairs(c and c.pumps and c.pumps() or {}) do
+  local posts = c and (c.posts or c.pumps)
+  for _, q in ipairs(posts and posts() or {}) do
     local at = vec3(q.x, q.y, q.z + 0.9)
     local d = (at - p):length()
-    if d < M.CORD_M and (not best or d < best.far) then best = { name = tostring(q.name), at = at, far = d } end
+    if d < M.CORD_M and (not best or d < best.far) then best = { name = tostring(q.name), key = q.key, at = at, far = d } end
   end
   return best
 end
@@ -280,7 +309,7 @@ end
 -- Has it power now? (The same station has it, or not, for the whole of a road; the sun on its roof.)
 local function alive(q)
   local t = cx.trip and cx.trip()
-  if director.roll(t and t.seed or 1, 'power', q.name) >= body.STATION_ALIVE then return false, 'The post is dead. So is its roof' end
+  if director.roll(t and t.seed or 1, 'power', q.key or q.name) >= body.STATION_ALIVE then return false, 'The post is dead. So is its roof' end
   local h = tonumber(cx.hour())
   if h and (h < body.STATION_H[1] or h > body.STATION_H[2]) then return false, 'The post runs on the sun on its roof: by day' end
   return true
@@ -366,6 +395,7 @@ end
 
 -- Your own charge into a car's flat battery: enough to turn its engine over once or twice.
 function M.cut() press = nil end                       -- (U was held: let go of, unheard)
+function M.watched(pl) return plug ~= nil or jump ~= nil or M.boiler.cooksNear(pl) end      -- (one sits and looks at that: rest.lua)
 function M.jumpStart(id, b)
   if s.charge < body.JUMP_COST + M.KEEP then say('You need it yourself: ' .. math.floor(100 * (body.JUMP_COST + M.KEEP)) .. ' % at least', 'fail') return end
   jump = { id = id, t = 0, from = b, had = s.charge }
@@ -416,24 +446,34 @@ local function updatePlug(dt, pl)
     local o = be:getObjectByID(plug.id)
     local inIt = pl and pl.veh and pl.veh:getId() == plug.id
     if not o then plug = nil return end
-    if not inIt and (not pl or farFrom(o, pl.pos) > M.CORD_M) then M.unplug('Your cord came out of the lighter') return end
-    local give, ask = body.lighter(s)
+    if not inIt and (not pl or farFrom(o, pl.pos) > M.CORD_M) then M.unplug('Your cord came out of the lighter', nil, true) return end
+    local give, ask = body.lighter(s, runs(plug.id))
     local ok = draw(plug.id, ask, dt)
-    plug.t = plug.t + dt
-    if ok == nil and plug.t < 3 then return end
-    if not ok then M.unplug(ok == nil and 'There is no battery in it' or 'Its battery is flat') return end
+    if not ok then
+      local b = battery(plug.id)
+      if b and b <= 0.02 then M.unplug('Its battery is flat') return end
+      -- (the car hasn't said yet what's in it: just sat in, or made anew by the workshop)
+      if not (cx.cars and cx.cars.busy and cx.cars.busy(plug.id)) then plug.t = plug.t + dt end
+      if plug.t >= 3 then M.unplug('There is no battery in it') end
+      return
+    end
+    plug.t = 0
     act.plugged = give
     cx.sfx.loop('robotHum', 'hum', { near = true, volume = s.charge < 0.999 and 0.10 or 0.04, pitch = 0.8 })
   else
     local r, at = M.boiler.get(plug.id)
     if not r or not pl or not pl.walking or (at - pl.pos):length() > M.CORD_M then M.unplug('Your cord came out') return end
-    local got = require('beamngFishing/trip/reactor').give(r, dt, s.charge)
+    local rules = require('beamngFishing/trip/reactor')
+    local got = rules.give(r, dt, s.charge)
     s.charge = math.min(1, s.charge + got)
-    if got > 0 then
-      cx.sfx.loop('robotHum', 'hum', { near = true, volume = 0.4, pitch = 0.9 + 0.5 * s.charge })
-      plug.dry = nil
-    elseif s.charge >= 0.999 then M.unplug('Full to the brim', true) cx.sfx.play('robotFull', 0.7)
-    elseif not plug.dry then plug.dry = true say(#r.stomach > 0 and 'That was all of it so far: it comes as it cooks' or 'Its cell is empty') end
+    if s.charge >= 0.999 then M.unplug('Full to the brim', true) cx.sfx.play('robotFull', 0.7) return end
+    -- (its cell has more; or that's all, and it comes as it cooks; or nothing's on the boil. You stay plugged in, and it goes on by itself)
+    local dry = r.cell <= 0 and (rules.cooking(r) and 'cooks' or 'empty') or nil
+    if got > 0 then cx.sfx.loop('robotHum', 'hum', dry and { near = true, volume = 0.16, pitch = 0.75 } or { near = true, volume = 0.45, pitch = 0.9 + 0.5 * s.charge }) end
+    if dry ~= plug.dry then
+      plug.dry = dry
+      if dry then say(M.DRY[dry]) else hud() end
+    end
   end
 end
 
@@ -520,7 +560,7 @@ local function shutDown(pl)
     if cx.items.carried() then cx.items.drop() end
   end
   out = { t = 0, lines = body.bootLines(s) }
-  if plug then M.unplug(nil, true) end
+  if plug then M.unplug(nil, true, true) end
   jump = nil
   cx.sfx.play('robotOff', 0.9)
   if onFoot then
@@ -647,6 +687,7 @@ end
 function M.update(dt, pl)
   if not s then return end
   if dt > 0 and M.boiler then M.boiler.tick(dt, pl) end
+  if M.seeker then M.seeker.update(dt, pl) end
   if out then
     if dt > 0 then updateOut(dt, pl) end
     return
@@ -670,6 +711,7 @@ function M.update(dt, pl)
     local keep = act
     if since >= M.ACT_S then
       act = doing(pl)
+      record(pl)
       act.roof = (w and storm.level(w, cx.clock()) > 0 or bad.t > 0) and pl.walking and underRoof(pl.pos) or nil
     end
     act.plugged = keep.plugged
@@ -681,6 +723,8 @@ function M.update(dt, pl)
     end
     local news = body.live(s, since, act)
     since = 0
+    -- (what goes into you is seen going in: the gauge at every per cent)
+    if plug and pct(s.charge) ~= plug.pct then plug.pct = pct(s.charge) hud() end
     heard(news, pl)
     if not out then pace() end
     local low = s.charge < body.LOW
@@ -713,15 +757,15 @@ end
 ------------------------------------------------------------------------------------------
 -- the HUD, the phone
 
-local function pct(v) return math.max(v > 0 and 1 or 0, math.floor(100 * v + 0.5)) end
-
 function M.hud(st)
   if not s then return end
+  if M.seeker then M.seeker.hud(st) end
   local g = st.gauges
   local c = s.charge
   g[#g + 1] = { id = 'charge', icon = 'charge', label = 'You', value = c, text = pct(c) .. '', tone = c < body.FLICKER and 'bad' or c < body.LOW and 'low' or nil,
-    on = (plug ~= nil and (act.plugged or 0) > 0 or plug and plug.kind == 'reactor' and not plug.dry) or nil,
-    key = (plug or (not st.walking and c < 0.5)) and 'beamngFishing_plug' or nil, keyText = plug and (st.walking and 'unplug' or standing(cx.player()) and 'unplug · hold: doze' or 'unplug') or 'lighter' }
+    on = (plug ~= nil and (act.plugged or 0) > 0 or plug and plug.kind == 'reactor' and plug.dry ~= 'empty') or nil,
+    key = (plug or (not st.walking and c < M.HINT)) and 'beamngFishing_plug' or nil,
+    keyText = plug and ('unplug' .. (plug.dry and ' · ' .. M.DRY_SHORT[plug.dry] or not st.walking and standing(cx.player()) and ' · hold: doze' or '')) or 'lighter' }
   if s.oil <= body.SQUEAK or shown.oil then
     g[#g + 1] = { id = 'oil', icon = 'oil', label = 'Joints', value = s.oil, text = pct(s.oil) .. '', tone = s.oil <= body.DRY and 'bad' or s.oil <= body.SQUEAK and 'low' or nil }
   end
@@ -781,8 +825,10 @@ end
 function M.setup(ctx)
   cx = ctx
   M.boiler, M.joints = require('beamngFishing/trip/boiler'), require('beamngFishing/trip/joints')
+  M.seeker = require('beamngFishing/trip/seeker')
   M.boiler.setup(ctx, M)
   M.joints.setup(ctx, M)
+  M.seeker.setup(ctx)
   cx.hands.looker(looker)
   cx.on('how', function(how) trouble = tonumber(how and how.trouble) or 1 end)
   cx.on('slept', function(hours)
@@ -808,6 +854,7 @@ function M.start(state, how)
   end
   M.boiler.start()
   M.joints.start()
+  M.seeker.start()
 end
 
 function M.stop()
@@ -823,6 +870,7 @@ function M.stop()
   if camp then camp.also = nil end
   M.boiler.stop()
   M.joints.stop()
+  M.seeker.stop()
   s, out, plug, jump, act = nil, nil, nil, nil, {}
 end
 
@@ -868,6 +916,7 @@ M.dev = {
   key = function() M.key('plug', true) M.key('plug', false) end,
   doze = function() M.doze() end,
   reactor = function() return M.boiler end,
+  seeker = function() return M.seeker.dev end,
   storm = function(inS) if inS then w.at, w.told = cx.clock() + inS, nil end return w, storm.level(w, cx.clock()) end,      -- (a storm so many s from now)
 }
 

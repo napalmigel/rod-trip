@@ -299,4 +299,40 @@ function T.what_tore_is_put_as_the_model_has_it_and_known_from_then_on()
   w.back()
 end
 
+-- A door taken off without the car made anew stops being a door: its handles go, and the lever that works its latch; back it comes with the car made anew only.
+function T.a_door_out_of_sight_has_no_handle()
+  local w = world()
+  local o, got = be:getObjectByID(9), nil
+  o.setMeshAlpha = function() end
+  cars.hide(9, { id = 'door_FL', path = '/body/door/' }, { 'm' }, function(ok, a) got = ok and a end, true)
+  local file, t = w.said[#w.said]:match('snip%("(.-)","(.-)"')
+  w.files[file] = { cut = { nodes = {} } }
+  cars.says(9, { saved = t })
+  assert(got and got.cut) h.eq(got.mark, nil) h.eq(cars.show(9, 'door_FL', nil), false) h.eq(cars.show(9, 'door_FL', got.mark), false)
+  assert(w.said[#w.said]:find('hide%("/body/door/",nil,true,true%)'), w.said[#w.said])
+  assert(cars.hidden(9).door_FL)
+  w.back()
+  local d = { controller = { { name = 'door_L_coupler', partPath = '/body/door/' }, { name = 'hood_latch', partPath = '/body/hood/' } },
+    triggers = { [0] = { cid = 0, abid = 0, partPath = '/body/door/' }, { cid = 1, abid = 1, partPath = '/body/hood/' }, { cid = 2, abid = 2, partPath = '/body/' }, { cid = 3, abid = 3, partPath = '/body/' } },
+    triggerEventLinksDict = { [2] = { action0 = { { inputAction = 'lever' } } }, [3] = { action0 = { { inputAction = 'horn' } } } },
+    inputActions = { lever = { onDown = "controller.getControllerSafe('hood_latch').toggleGroup()" }, horn = { onDown = 'electrics.horn(true)' } } }
+  h.eq(table.concat(cars.handlesOf(d, '/body/door/'), ' '), '0') h.eq(table.concat(cars.handlesOf(d, '/body/hood/'), ' '), '1 2', 'and the lever inside')
+  h.eq(#cars.handlesOf({}, '/body/'), 0)
+end
+
+-- A wreck comes back into view with all of its meshes shown at once: what came off it and is only out of sight stays so. And after BeamNG.Earth's origin moved such a part goes on the long way.
+function T.what_is_off_stays_out_of_sight()
+  local w = world()
+  local alpha, mark, o = {}, nil, be:getObjectByID(9)
+  o.setMeshAlpha, o.getMeshAlpha = function(_, x, m) alpha[m] = x end, function(_, m) return alpha[m] end
+  cars.hide(9, { id = 'bumper_F', path = '/body/door/' }, { 'bumper' }, function(_, a) mark = a.mark end)
+  local file, t = w.said[#w.said]:match('snip%("(.-)","(.-)"')
+  w.files[file] = { cut = {} }
+  cars.says(9, { saved = t })
+  h.eq(alpha.bumper, 0) alpha.bumper = 1 cars.update(0.1) cars.update(cars.SEE_S) h.eq(alpha.bumper, 0)
+  alpha.bumper = 1 cars.unseen(9) h.eq(alpha.bumper, 0, 'asked for') cars.unseen(12)
+  cars.rebased() h.eq(cars.show(9, 'bumper_F', mark), false)
+  w.back()
+end
+
 return T

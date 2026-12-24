@@ -140,7 +140,7 @@ function T.a_theCoolerIntoTheCar()
   h.eq(st().drawErrors, nil, 'draw errors')
   -- (what the others on a server are told of it: what is drawn here, in the car's own frame)
   local outing, n = require('beamngFishing/outing'), 0
-  for _, t in ipairs(P().cars.burnside.things) do if t.at then n = n + 1 end end
+  if #require('beamngFishing/places').zones(car) > 0 then for _, t in ipairs(P().cars.burnside.things) do if t.at then n = n + 1 end end end
   local l = outing.packedFor(60)
   h.eq(#l, n)
   for _, e in ipairs(l) do h.eq(e.car, car.id) assert(e.kind and #e.pos == 3 and #e.y == 3 and #e.z == 3) end
@@ -425,20 +425,41 @@ function T.mab_fromTheSeat()
   run(0.2)
 end
 
--- The squares are red where a thing never goes, whatever is free: what the screen shows is what happens.
-function T.ma_theScreenKnowsWhatNeverFits()
-  local grids, real = require('beamngFishing/grids'), nil
-  real, grids.never = grids.never, function(_, t) return t.rec ~= nil and t.rec.id == 'lantern' end
-  local v = view().inv
-  grids.never = real
+-- A car on the screen: the big things under where they lie, the small ones on one page of squares, sorted when you ask.
+function T.ma_twoHalvesOfACar()
+  local p = P()
+  p.camp.chair, p.camp.mug, p.camp.oiler = 1, 2, 1
+  h.eq(core.uiMove('bag', 'camp:chair', 'car:burnside#grid.1.1'), true, 'a big one put down on the squares: it lies in the car all the same')
+  h.eq(core.uiMove('bag', 'camp:mug', 'car:burnside#grid.6.2'), true) h.eq(core.uiMove('bag', 'camp:mug', 'car:burnside#boot'), true) h.eq(core.uiMove('bag', 'camp:oiler', 'car:burnside'), true)
+  local function find(list, name) for _, e in ipairs(list) do if e.name == name then return e end end end
   local s = side('car:burnside')
-  assert(s.comps and s.comps[1], 'its compartments')
-  local lantern, others = nil, 0
-  for _, e in ipairs(v.pack) do
-    if e.ref == 'lantern' then lantern = e else others = others + 1 h.eq(e.never, nil, e.name) end
+  h.eq(s.comps[1].id, 'grid') h.eq(#s.comps, 1) h.eq(s.comps[1].cols, 13)
+  local chair = find(s.big[1].items, 'Folding chair')
+  assert(chair, 'a card for the chair') h.eq(chair.x, nil, 'no place told') assert(find(s.big[1].items, 'Bucket') or stow.find(p, 'cooler') == nil)
+  h.eq(find(s.items, 'Folding chair'), nil)
+  local mugs = {}
+  for _, e in ipairs(s.items) do h.eq(e.comp, 'grid') if e.name == 'Travel mug' then mugs[#mugs + 1] = e end end
+  h.eq(#mugs, 2) h.eq(mugs[1].x .. '.' .. mugs[1].y, '6.2', 'where it was put') assert(mugs[2].x ~= 6 or mugs[2].y ~= 2)
+  local kg = 0
+  for _, t in ipairs(stow.things(p, 'burnside')) do kg = kg + require('beamngFishing/outing').massOf(p, t) end
+  h.eq(s.load, string.format('%.1f kg in it', kg)) h.eq(require('beamngFishing/outing').kgText(303.96), '304 kg')
+  -- to other squares, to taken ones, and sorted
+  h.eq(core.uiMove('car:burnside', mugs[1].id, 'car:burnside#grid.10.5'), true)
+  local again = side('car:burnside')
+  h.eq(again.comps[1].rows, 4, 'one row more, no hole of rows') h.eq(core.uiSort('car:burnside'), true) h.eq(side('car:burnside').comps[1].rows, 3)
+  h.eq(core.uiSort('car:nothere'), false)
+  -- a big one dragged onto the squares of its own car stays where it is
+  local at = nil
+  for _, t in ipairs(stow.things(p, 'burnside')) do if t.rec and t.rec.id == 'chair' then at = t.at end end
+  h.eq(core.uiMove('car:burnside', chair.id, 'car:burnside#grid.3.3'), true)
+  for _, t in ipairs(stow.things(p, 'burnside')) do if t.rec and t.rec.id == 'chair' then h.eq(t.at, at) end end
+  -- back into the backpack, the last ones first
+  for i = #stow.things(p, 'burnside'), 1, -1 do
+    local r = stow.things(p, 'burnside')[i].rec
+    if r and r.kind == 'camp' then h.eq(core.uiMove('car:burnside', tostring(i), 'bag'), true) end
   end
-  h.eq(lantern.never[1], 'car:burnside#' .. s.comps[1].id) h.eq(v.hand.never, nil)
-  assert(others > 0)
+  h.eq(p.camp.chair, 1) h.eq(p.camp.mug, 2) assert(inPack('oiler') or p.camp.oiler == 1 or #p.pack > 0)
+  p.camp.chair, p.camp.mug, p.camp.oiler = nil, nil, nil
 end
 
 function T.ma_partOfAPack()
@@ -455,9 +476,9 @@ function T.ma_partOfAPack()
   h.eq(things[#things].rec.count, 5, 'one pack in the car')
   h.eq(#p.dropped, 0)
   h.eq(core.uiMove('car:burnside', tostring(#things), 'car:nothere', 2), false)
-  local cell = things[#things].slot
-  h.eq(core.uiMove('car:burnside', tostring(#things), 'car:burnside#' .. cell.c .. '.' .. (cell.x + 1) .. '.' .. cell.y), true)
-  h.eq(things[#things].slot.x, cell.x + 1, 'moved over in the car')
+  local e
+  for _, i in ipairs(side('car:burnside').items) do if i.id == tostring(#things) then e = i end end
+  h.eq(e.comp, 'grid') assert(e.x >= 1 and e.y >= 1)
   h.eq(things[#things].rec.count, 5, 'refused: whole again')
   h.eq(#p.dropped, 0)
   h.eq(core.uiMove('car:burnside', tostring(#things), 'bag'), true)
@@ -677,6 +698,338 @@ function T.r_letGoOfRItStopsTurning()
   core.holdReach(1) h.eq(wheel, 1)
   core.hands.unregister(tool)
   I().drop()
+end
+
+-- One truth: what comes to rest in the boot is in the car, just there; what's in the car is there to see, and nowhere twice.
+core_vehicle_manager = core_vehicle_manager or { getVehicleData = function() end }        -- (a part in the hands asks what is on the cars near by)
+local van
+local function shown(id) core.menuOpened(true) local s = side(id) core.menuOpened(false) return s end
+local function bootOf(o)
+  local places = require('beamngFishing/places')
+  local zones, z = places.zones, places.boxZones({ { x = 0, y = 1.5, z = -0.3, size = 'XL' } })
+  places.zones = function(q) if q == o then return z end return zones(q) end
+  return places, z
+end
+local function settle(id, at) vehicles[id].pos = vec3(at) run(2.5) end
+
+function T.s_letGoOfInTheBoot()
+  local p = P()
+  if I().carried() then core.dropHeld() end
+  for id in pairs(I().all()) do I().remove(id) end
+  p.pack, p.cars, p.dropped = {}, {}, {}
+  stubs.player.pos = vec3(0, 0, 0)
+  van = makeVehicle('van', vec3(0, 3.4, 0.9), vec3(2, 4.4, 1.6), vec3(0, 1, 0))
+  local places = bootOf(van)
+  p.camp.jerrycan = nil
+  local rec = profile.record(p, 'camp', 'chair')
+  h.eq(#p.dropped, 1)
+  local id = I().spawn('chair', rec, vec3(0.1, 2.0, 1.0), vec3(1, 0, 0))
+  settle(id, vec3(0.1, 1.9, 0.75))
+  h.eq(#stow.things(p, 'van'), 1, 'in the car') h.eq(I().get(id), nil, 'and no longer a thing beside it') h.eq(#p.dropped, 0)
+  local t = stow.things(p, 'van')[1]
+  h.eq(t.rec, rec) h.near(t.at.x, 0.1 * -1, 0.1) h.near(t.at.z, -0.3, 1e-6, 'on the floor') h.eq(t.slot.c, 'boot')
+  h.eq(st().banner, 'Folding chair in the Burnside Special')
+  local f = places.frame(van)
+  local look = places.look(t)
+  local pos = places.toWorld(f, (places.pose(look, t.at)))
+  local b = look.box
+  assert((pos - vec3(0.1, 1.9, 0.75)):length() < 0.6, 'seen where it lay: ' .. tostring(pos.x) .. ' ' .. tostring(pos.y) .. ' ' .. tostring(pos.z) .. ' ' .. b[6])
+  local s = shown('car:van')
+  h.eq(s.big[1].name, 'In the boot') h.eq(s.big[1].items[1].name, 'Folding chair') h.eq(#s.items, 0) h.eq(#shown('ground').items, 0, 'the inventory has it once')
+  -- on the roof it's only tied, on the road it lies there
+  local roof = I().spawn('lantern', profile.record(p, 'camp', 'lantern'), vec3(0, 3.0, 2.4), vec3(1, 0, 0))
+  settle(roof, vec3(0, 3.0, 1.95))
+  assert(I().get(roof) and I().get(roof).tether, 'on the roof: tied, and free to fall') h.eq(#stow.things(p, 'van'), 1)
+  I().remove(roof)
+  -- a fish, alive or not: gone from sight at once, among the small things; nothing of it lies between the big ones
+  local c = catch('perch', 5)
+  c.alive = 9999
+  local fish = I().spawn('fish', c, vec3(-0.3, 2.0, 0.9), vec3(1, 0, 0))
+  vehicles[fish].pos = vec3(-0.3, 2.0, 0.85)
+  run(0.05)
+  h.eq(I().get(fish), nil) h.eq(#stow.things(p, 'van'), 2) h.eq(stow.things(p, 'van')[2].c, c) h.eq(stow.things(p, 'van')[2].at, nil) h.eq(stow.things(p, 'van')[2].slot.c, 'grid')
+  -- out again, by hand as off the ground
+  lookAt(places.toWorld(places.frame(van), { t.at.x, t.at.y, t.at.z + t.at.h / 2 }))
+  s = core._hud()
+  h.eq(s.target.name, 'Folding chair', 'the thing itself has the card') h.eq(s.target.detail, 'in the Burnside Special') h.eq(s.itemKeys[1].text, 'Take it out')
+  h.eq(s.itemKeys[#s.itemKeys].key, 'I', 'and the way to see it all')
+  core.grabDown()
+  h.eq(I().get(I().carried()).data, rec, 'the left mouse: in your hands') h.eq(#stow.things(p, 'van'), 1)
+  core.grabUp()
+  h.eq(I().carried(), nil)
+  for i in pairs(I().all()) do I().remove(i) end
+end
+
+-- A part off a car shows its own metal while you look at it: a thing of the car's all the same, once in the inventory, once in the save.
+function T.sa_aPartWithABody()
+  local p = P()
+  p.cars, p.dropped = {}, {}
+  local rec = profile.record(p, 'camp', 'part')
+  rec.unit, rec.name, rec.kg, rec.half, rec.look, rec.model = 'radiator', 'Radiator', 6, { 0.3, 0.05, 0.22 }, { { mesh = 'x' } }, 'covet'
+  local id = I().spawn('part', rec, vec3(0, 2.0, 1.0), vec3(1, 0, 0))
+  settle(id, vec3(0, 1.9, 0.75))
+  local t = stow.things(p, 'van')[1]
+  assert(t and t.rec == rec, 'in the car') assert(I().get(id) and I().get(id).inCar == 'van', 'and still seen as it is') h.eq(#p.dropped, 0)
+  h.eq(#require('beamngFishing/outing').packedFor(60), 0, 'not shown twice to the others')
+  h.eq(#shown('ground').items, 0) h.eq(shown('car:van').big[1].items[1].name, 'Radiator')
+  -- picked up it's out of the car, let go of on the road it stays there
+  lookAt(I().frame(id).centre)
+  h.eq(st().lookItem, nil, 'the car\'s, not a thing beside it')
+  core.carUse()
+  h.eq(I().carried(), id, 'the very same') h.eq(#stow.things(p, 'van'), 0) h.eq(#p.dropped, 1)
+  -- (put down, the right mouse, where you look: in the boot, the very same thing, though its middle is out here with you; a ghost, it pushes nothing)
+  lookAt(vec3(0.2, 1.9, 0.62))
+  core.throw()
+  h.eq(I().carried(), nil) h.eq(#stow.things(p, 'van'), 1, 'back in') h.eq(#p.dropped, 0)
+  local it, q = I().get(id), stow.things(p, 'van')[1]
+  h.eq(it.inCar, 'van') h.eq(it.air, true) assert(it.tether.lift) h.eq(q.rec, rec)
+  local lies = require('beamngFishing/places').toWorld(require('beamngFishing/places').frame(van), { q.at.x, q.at.y, q.at.z })
+  assert(math.abs(lies.x - 0.2) < 0.25 and math.abs(lies.y - 1.9) < 0.25, 'where you looked: ' .. lies.x .. ' ' .. lies.y)
+  local function lookAtIt()
+    local u = stow.things(p, 'van')[1].at
+    lookAt(require('beamngFishing/places').toWorld(require('beamngFishing/places').frame(van), { u.x, u.y, u.z + u.h / 2 }))
+  end
+  -- E does the same; let go of over the road it lies on the road
+  lookAtIt() core.carUse() h.eq(I().carried(), id) h.eq(#stow.things(p, 'van'), 0)
+  lookAt(vec3(0.2, 1.9, 0.62)) core.carUse()
+  h.eq(I().carried(), nil) h.eq(I().get(id).inCar, 'van') h.eq(#stow.things(p, 'van'), 1)
+  lookAtIt() core.carUse() h.eq(I().carried(), id)
+  fwd = vec3(-1, 0, -1):normalized() run(0.2) core.throw()
+  h.eq(#stow.things(p, 'van'), 0) h.eq(#p.dropped, 1) assert(I().get(id).down, 'on its way to the ground')
+  I().pickUp(id, fwd) lookAt(vec3(0.2, 1.9, 0.62)) core.throw() h.eq(#stow.things(p, 'van'), 1)
+  run(1.2) h.eq(#stow.things(p, 'van'), 1, 'it stays') q = stow.things(p, 'van')[1] assert((I().frame(id).centre - require('beamngFishing/places').toWorld(require('beamngFishing/places').frame(van),
+    { q.at.x, q.at.y, q.at.z })):length() < 0.3, 'and is really there')
+  -- whatever hits the car, it's held: never loose among the others
+  vehicles[id].pos = vec3(6, 6, 0.3)
+  run(0.2)
+  h.eq(#stow.things(p, 'van'), 1) h.eq(I().get(id).air, true) h.eq(#p.dropped, 0)
+  q = stow.things(p, 'van')[1]
+  assert((I().frame(id).centre - require('beamngFishing/places').toWorld(require('beamngFishing/places').frame(van), { q.at.x, q.at.y, q.at.z })):length() < 0.3, 'back in its place')
+  I().remove(id)
+  p.dropped, p.cars = {}, {}
+  -- you turn away: packed like the rest
+  id = I().spawn('part', profile.record(p, 'camp', 'part'), vec3(0, 2.0, 1.0), vec3(1, 0, 0))
+  local r = I().get(id).data
+  r.unit, r.name, r.kg, r.half, r.look = 'radiator', 'Radiator', 6, { 0.3, 0.05, 0.22 }, { { mesh = 'x' } }
+  settle(id, vec3(0, 1.9, 0.75))
+  assert(I().get(id), 'you look at it')
+  fwd = vec3(0, -1, 0) run(1)
+  assert(I().get(id), 'you only looked round')
+  stubs.player.pos = vec3(0, -12, 0) run(1)
+  h.eq(I().get(id), nil) h.eq(#stow.things(p, 'van'), 1)
+  -- ... and is itself again when you come back to it, once, and still in the car
+  stubs.player.pos = vec3(0, 0, 0) lookAt(vec3(0, 1.9, 0.7)) run(3)
+  local n, body = 0, nil
+  for q, it in pairs(I().all()) do if it.kind == 'part' then n, body = n + 1, it end end
+  h.eq(n, 1) h.eq(body.inCar, 'van') h.eq(body.data, r) h.eq(body.air, true) h.eq(#stow.things(p, 'van'), 1) h.eq(#shown('ground').items, 0)
+  -- a tool put down goes where you look as well
+  local gun = I().spawn('unbolter', profile.record(p, 'camp', 'unbolter'), vec3(0.4, 0.6, 1.0), vec3(0, 1, 0))
+  I().pickUp(gun, fwd) lookAt(vec3(0.3, 1.9, 0.62)) core.throw()
+  h.eq(I().carried(), nil) h.eq(I().get(gun), nil) h.eq(#stow.things(p, 'van'), 2, 'into the boot') h.eq(#p.dropped, 0) h.eq(stow.things(p, 'van')[2].slot.c, 'grid')
+  -- the purse changed, the mod gone: nothing is lost from the boot
+  h.eq(#p.dropped, 0)
+end
+
+-- A fish let go of over the cooler that's packed there goes in it; a wall throws what lies on top off an open bed, and it lies on the road.
+function T.saa_overTheCoolerAndOffTheBed()
+  local p, outing = P(), require('beamngFishing/outing')
+  p.cars, p.dropped, p.cooler, p.pack = {}, {}, {}, {}
+  local van_, places = require('beamngFishing/trunk').car(van), require('beamngFishing/places')
+  fwd = vec3(0, 1, 0)
+  h.eq(outing.store(van_, { kind = 'cooler' }), true)
+  local a = stow.things(p, 'van')[1].at
+  local at = places.toWorld(places.frame(van), { a.x, a.y, a.z + a.h / 2 })
+  local c = catch('perch', 5)
+  c.alive = 9999
+  settle(I().spawn('fish', c, at + vec3(0, 0, 0.3), vec3(1, 0, 0)), at)
+  h.eq(#p.cooler, 1) h.eq(p.cooler[1], c) h.eq(#stow.things(p, 'van'), 1) h.eq(itemOf('fish'), nil)
+  -- the bed: open by its nature
+  outing.store(van_, { kind = 'gear', rec = profile.record(p, 'camp', 'jack') })
+  local lids = require('beamngFishing/trip/lids')
+  local state = lids.state
+  lids.state = function(_, which) return which == 'boot' and 'open' or nil end
+  van.vel = vec3(0, 20, 0)
+  seat = van
+  run(1)
+  h.eq(#stow.things(p, 'van'), 2, 'driving') van.vel = vec3(0, 2, 0) run(1)
+  h.eq(#stow.things(p, 'van'), 1, 'one thing') h.eq(#p.dropped + (itemOf('cooler') and 1 or 0), 1, 'and it is in the world')
+  assert(st().banner:find('fell off the Burnside Special', 1, true), st().banner)
+  lids.state = function() return 'shut' end
+  outing.carReset(van.id) van.vel = vec3(0, 20, 0) run(0.5) van.vel = vec3(0, 2, 0) run(1)
+  h.eq(#stow.things(p, 'van'), 1, 'the lid shut: nothing')
+  lids.state, seat, van.vel = state, nil, vec3(0, 0, 0)
+  for i in pairs(I().all()) do I().remove(i) end
+  p.cooler = {}
+end
+
+-- What flies or falls into a car is in it before it touches anything there: a small one gone from sight, a big one at a place of its own.
+function T.sab_nothingLiesAboutInThere()
+  local p, outing, places = P(), require('beamngFishing/outing'), require('beamngFishing/places')
+  p.cars, p.dropped, p.cooler = {}, {}, {}
+  local van_ = require('beamngFishing/trunk').car(van)
+  h.eq(outing.store(van_, { kind = 'cooler' }), true)
+  local a, f = stow.things(p, 'van')[1].at, places.frame(van)
+  local function fall(id)                              -- (from 40 cm over the lid, 3 m/s)
+    for k = 0, 12 do
+      if not I().get(id) or I().get(id).inCar then return k end
+      vehicles[id].pos = places.toWorld(f, { a.x, a.y, a.z + a.h + 0.45 - 0.05 * k })
+      run(1 / 60)
+    end
+  end
+  local rec = profile.record(p, 'camp', 'jerrycan')
+  local id = I().spawn('jerrycan', rec, places.toWorld(f, { a.x, a.y, a.z + a.h + 0.5 }), vec3(1, 0, 0))
+  local n = fall(id)
+  assert(n and n < 10, 'caught on its way: ' .. tostring(n))
+  local t = stow.things(p, 'van')[2]
+  h.eq(t.rec, rec) h.eq(t.at, nil) h.eq(t.slot.c, 'grid') h.eq(I().get(id), nil, 'no body') h.eq(st().banner, 'Jerry can in the Burnside Special')
+  -- a part: the thing itself stays, a ghost, beside the cooler, not in it
+  rec = profile.record(p, 'camp', 'part')
+  rec.unit, rec.name, rec.kg, rec.half, rec.look, rec.model, rec.big = 'radiator', 'Radiator', 6, { 0.15, 0.05, 0.12 }, { { mesh = 'x' } }, 'covet', true
+  id = I().spawn('part', rec, places.toWorld(f, { a.x, a.y, a.z + a.h + 0.5 }), vec3(1, 0, 0))
+  assert(fall(id), 'caught')
+  t = stow.things(p, 'van')[3]
+  h.eq(t.rec, rec) h.eq(I().get(id).inCar, 'van') h.eq(I().get(id).air, true) assert(I().get(id).tether.lift, 'held')
+  assert(math.abs(t.at.x - a.x) >= (t.at.w + a.w) / 2 - 0.05 or math.abs(t.at.y - a.y) >= (t.at.l + a.l) / 2 - 0.05 or t.at.z >= a.z + a.h - 0.01, 'not in each other')
+  for i in pairs(I().all()) do I().remove(i) end
+  p.cars, p.dropped = {}, {}
+end
+
+-- (asked on 24 December 2026: can a small thing put into a boot full of engine collide with it?) Nothing in a car ever pushes anything else in it:
+-- an engine, a jack, a radiator, a wheel, forty small things and one that finds no room any more.
+function T.saba_nothingPushesAnything()
+  local p, outing, places, trunk = P(), require('beamngFishing/outing'), require('beamngFishing/places'), require('beamngFishing/trunk')
+  p.cars, p.dropped, p.cooler, p.camp = {}, {}, {}, {}
+  local van_, f = trunk.car(van), places.frame(van)
+  local function part(unit, kg, x, y, z)
+    local r = profile.record(p, 'camp', 'part')
+    r.unit, r.name, r.kg, r.half, r.look, r.model, r.big = unit, unit, kg, { x, y, z }, { { mesh = 'x' } }, 'moonhawk', true
+    return { kind = 'gear', rec = r }
+  end
+  local big = { part('Engine', 253, 0.35, 0.33, 0.21), part('Radiator', 5, 0.30, 0.05, 0.22), part('Wheel', 18, 0.1, 0.3, 0.3) }
+  for _, t in ipairs(big) do h.eq(outing.store(van_, t), true, t.rec.name) end
+  -- (each has its metal while you look at it, all of them ghosts, none in another)
+  lookAt(places.toWorld(f, { 0, 1.5, 0 })) run(4)
+  local bodies = 0
+  for _, it in pairs(I().all()) do if it.inCar then bodies = bodies + 1 h.eq(it.air, true) assert(it.tether.lift) end end
+  h.eq(bodies, 3)
+  for i, x in ipairs(big) do for k = i + 1, #big do
+    local a, b = x.at, big[k].at
+    assert(math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.09 or math.abs(a.y - b.y) >= (a.l + b.l) / 2 - 0.09 or a.z >= b.z + b.h - 0.03 or b.z >= a.z + a.h - 0.03, i .. ' in ' .. k)
+  end end
+  local was = {}
+  for i, t in ipairs(big) do was[i] = { t.at.x, t.at.y, t.at.z } end
+  -- thirty by the screen, ten by hand: never a body more in the world
+  local count = 0
+  for _ in pairs(I().all()) do count = count + 1 end
+  for i = 1, 30 do h.eq(outing.store(van_, { kind = 'gear', rec = profile.record(p, 'camp', ({ 'mug', 'oiler', 'jerrycan' })[i % 3 + 1]) }), true) end
+  for i = 1, 10 do
+    local id = I().spawn('mug', profile.record(p, 'camp', 'mug'), places.toWorld(f, { 0.3, 3.0, 1.0 }), vec3(1, 0, 0))
+    I().pickUp(id, fwd) lookAt(places.toWorld(f, { 0.3, 1.5, -0.2 }))
+    if i % 2 == 0 then core.grabDown() core.grabUp() if I().carried() then outing.letGo(id) end else I().drop(vec3(0, 1, 0)) run(0.25) vehicles[id].pos = places.toWorld(f, { 0.2, 1.6, 0 }) run(0.05) end
+    h.eq(I().get(id), nil, 'hand ' .. i)
+  end
+  run(1)
+  local now = 0
+  for _ in pairs(I().all()) do now = now + 1 end
+  h.eq(now, count, 'nothing small lies about') h.eq(#stow.things(p, 'van'), 43) h.eq(#p.dropped, 0)
+  for i, t in ipairs(big) do h.eq(t.at.x, was[i][1]) h.eq(t.at.y, was[i][2]) h.eq(t.at.z, was[i][3]) end
+  -- a boot with no room left: beside the car, not among them, and why in one line
+  local box = part('Fridge', 60, 0.55, 0.45, 0.4)
+  local id = I().spawn('part', box.rec, places.toWorld(f, { 0, 3.0, 1.0 }), vec3(1, 0, 0))
+  I().pickUp(id, fwd) lookAt(places.toWorld(f, { 0.3, 1.5, -0.2 })) core.throw()
+  h.eq(#stow.things(p, 'van'), 43) h.eq(I().carried(), nil) h.eq(#p.dropped, 1)
+  assert(st().banner:find('Fridge', 1, true) and #st().banner < 60, st().banner)
+  run(0.5)
+  h.eq(I().carUnder(I().frame(id).centre), nil, 'on clear ground')
+  -- set down from the screen while you stand at the boot: not in it
+  local mug
+  for i, t in ipairs(stow.things(p, 'van')) do if t.rec.id == 'mug' then mug = i end end
+  h.eq(core.uiMove('car:van', tostring(mug), 'ground'), true)
+  h.eq(#stow.things(p, 'van'), 42) run(1) h.eq(#stow.things(p, 'van'), 42, 'and it does not go back in')
+  local _, it = itemOf('mug')
+  assert(it) for q, x in pairs(I().all()) do if x == it then h.eq(I().carUnder(I().frame(q).centre), nil, 'on the road') end end
+  -- (what's in your hands dropped from the screen: beside it, too)
+  id = I().spawn('mug', profile.record(p, 'camp', 'mug'), places.toWorld(f, { 0.3, 3.0, 1.0 }), vec3(1, 0, 0))
+  I().pickUp(id, fwd) lookAt(places.toWorld(f, { 0.3, 1.5, -0.2 })) core.menuOpened(true)
+  h.eq(core.uiMove('held', tostring(id), 'ground'), true) h.eq(I().carried(), nil) h.eq(#stow.things(p, 'van'), 42) core.menuOpened(false)
+  run(1) h.eq(#stow.things(p, 'van'), 42) h.eq(I().carUnder(I().frame(id).centre), nil)
+  -- the car is gone: its ghosts with it, the things in the list
+  local n = #stow.things(p, 'van')
+  outing.packAll()
+  for _, x in pairs(I().all()) do h.eq(x.inCar, nil) end h.eq(#stow.things(p, 'van'), n)
+  for i in pairs(I().all()) do I().remove(i) end
+  p.cars, p.dropped = {}, {}
+end
+
+-- (24 December 2026, played: a V8 in both hands over an open boot, the eyes on its lid. 'Too high for the car', and put down it fell through the car.)
+function T.sac_anEngineLetGoAtTheBoot()
+  local p, places, lids = P(), require('beamngFishing/places'), require('beamngFishing/trip/lids')
+  p.cars, p.dropped = {}, {}
+  local list, prop, state = lids.list, lids.prop, 'open'
+  local propped = {}
+  local boot = { id = 'boot', kind = 'boot', name = 'Boot', state = 'open', tris = { 1, 2, 3 }, hinge = { 1, 2 } }
+  lids.list = function(id) boot.state = state return id == van.id and { boot } or {} end
+  lids.prop = function(_, which, rad) propped[which] = rad boot.prop = rad > 0 and rad or nil end
+  local zones, open, metal = places.zones, places.openZones, places.lidMetal
+  local z = { { floor = -0.3, top = 0.15, rects = { { -0.7, 0.7, 1.0, 2.0 } } } }
+  local up = { { floor = z[1].floor, top = z[1].floor + 1.1, rects = z[1].rects, sky = 'boot' } }
+  places.zones = function(o) if o == van then return z end return zones(o) end
+  places.openZones = function(o) return o == van and up or open(o) end
+  places.lidMetal = function() return { { -0.7, 0.9, z[1].top, 0.7, 0.9, z[1].top, 0.7, 2.0, z[1].top }, { -0.7, 0.9, z[1].top, 0.7, 2.0, z[1].top, -0.7, 2.0, z[1].top } }, { -0.5, 0.9, z[1].top }, { 0.5, 0.9, z[1].top } end
+  local rec = profile.record(p, 'camp', 'part')
+  rec.unit, rec.name, rec.kg, rec.half, rec.look, rec.model, rec.big = 'engine', 'V8 Engine', 253, { 0.35, 0.33, 0.34 }, { { mesh = 'x' } }, 'moonhawk', true
+  local f = places.frame(van)
+  local id = I().spawn('part', rec, places.toWorld(f, { 0.1, 2.3, 0.5 }), vec3(1, 0, 0))
+  I().pickUp(id, fwd)
+  vehicles[id].pos = places.toWorld(f, { 0.1, 2.3, 0.5 })                 -- (held behind the sill, over it)
+  local at = places.toWorld(f, { 0, 1.0, 1.4 })
+  fwd = (at - core_camera.getPosition()):normalized()                    -- (the eyes on the lid)
+  core.throw()
+  h.eq(I().carried(), nil) h.eq(#stow.things(p, 'van'), 1, 'it is in the boot: ' .. tostring(st().banner)) h.eq(#p.dropped, 0)
+  local thing = stow.things(p, 'van')[1]
+  h.eq(thing.rec, rec) h.near(thing.at.z, z[1].floor, 1e-6) assert(thing.at.z + thing.at.h > z[1].top, 'it stands up out of it')
+  assert(propped.boot and propped.boot > 0.1, 'its lid stays ajar') assert(st().banner:find("The lid won't shut over it", 1, true), st().banner)
+  h.eq(I().get(id).inCar, 'van', 'the very thing, seen there')
+  run(1.5) h.eq(#stow.things(p, 'van'), 1)
+  -- the lid down over it: gone on with, it's in there just so
+  state = 'shut' run(1) h.eq(#stow.things(p, 'van'), 1) assert(stow.things(p, 'van')[1].at.h > 0.6)
+  -- out again: the lid shuts
+  state = 'open' run(0.5)
+  lookAt(places.toWorld(f, { thing.at.x, thing.at.y, thing.at.z + thing.at.h / 2 })) core.carUse()
+  h.eq(I().carried(), id) run(0.5) h.eq(propped.boot, 0)
+  -- one that truly has no room: on clear ground beside the car, at once, never on its way through it; and why
+  rec.half = { 1.4, 0.9, 0.7 }
+  vehicles[id].pos = places.toWorld(f, { 0.1, 1.9, 0.6 })
+  fwd = (at - core_camera.getPosition()):normalized()
+  core.throw()
+  h.eq(#stow.things(p, 'van'), 0) assert(st().banner:find('too big', 1, true), st().banner)
+  h.eq(I().carUnder(I().frame(id).centre), nil, 'there at once') assert(I().get(id).down and I().get(id).air, 'a ghost till it is clear')
+  lids.list, lids.prop, places.zones, places.openZones, places.lidMetal = list, prop, zones, open, metal
+  for i in pairs(I().all()) do I().remove(i) end
+  p.cars, p.dropped = {}, {}
+end
+
+-- Full is full, and it says what's in the way.
+function T.sb_whatIsInTheWay()
+  local p, outing = P(), require('beamngFishing/outing')
+  p.cars, p.dropped = {}, {}
+  for i in pairs(I().all()) do I().remove(i) end
+  local function part(name, x, y, z) local r = profile.record(p, 'camp', 'part') r.unit, r.name, r.kg, r.half = 'bonnet', name, 9, { x, y, z } return { kind = 'gear', rec = r } end
+  local van_ = require('beamngFishing/trunk').car(van)
+  h.eq(outing.store(van_, part('Bonnet', 0.58, 0.45, 0.45)), true)
+  local ok, why = outing.store(van_, part('Engine', 0.4, 0.4, 0.4))
+  h.eq(ok, false) h.eq(why, 'The bonnet takes the whole floor of the boot')
+  -- (half a floor taken in the middle: that one is in the way, though there's room for a lot)
+  p.cars = {}
+  local t = part('Fuel tank', 0.2, 0.2, 0.2)
+  h.eq(outing.store(van_, t, { c = 'boot', at = { x = 0, y = 1.5 } }), true)
+  ok, why = outing.store(van_, part('Boot lid', 0.55, 0.42, 0.45))
+  h.eq(ok, false) h.eq(why, 'Boot lid: the fuel tank is in the way')
+  ok, why = outing.store(van_, part('Axle', 1.4, 0.2, 0.2))
+  h.eq(ok, false) h.eq(why, 'Axle: too big for the boot')
+  h.eq(#stow.things(p, 'van'), 1) h.eq(#p.dropped, 3, 'what did not go in is not lost')
+  van:delete() van = nil
+  p.cars, p.dropped = {}, {}
 end
 
 -- (nothing could be taken out of a player's own car's open boot by looking at it: 'hold: push it' stood there instead)

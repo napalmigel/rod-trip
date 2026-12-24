@@ -6,12 +6,16 @@
 -- State (saved with the trip): { known = { [site] = true }, wrecks = { [id] = record }, finds = { [id] = { x, y, z, dx, dy, thing } }, seen = { [id] = s played }, taken = n,
 --   fields = { [id] = field.lua's }, heard = { [wreck id] = the unit a note told of } }.
 local spots = require('beamngFishing/trip/spots')
+local country = require('beamngFishing/trip/planet')
 local wrecks = require('beamngFishing/trip/wrecks')
 local finds = require('beamngFishing/trip/finds')
 local earth = require('beamngFishing/trip/spots_earth')
 local field = require('beamngFishing/trip/field')
 local crows = require('beamngFishing/trip/crows')
 local scraps = require('beamngFishing/trip/scraps')
+local provide = require('beamngFishing/trip/provide')
+local units = require('beamngFishing/trip/units')
+local versions = require('beamngFishing/trip/versions')
 local stranded = require('beamngFishing/trip/stranded')
 local profile = require('beamngFishing/profile')
 local market = require('beamngFishing/market')
@@ -28,10 +32,20 @@ M.APART = 260             -- m between two wrecks of different sites
 M.APART_SITE = 7          -- m between two of one
 M.THINGS_APART = 1.3      -- m between two finds
 M.FIRST_M = 650           -- m: there is a wreck at most this far from where the trip began
+M.OTHERS_N = 4            -- so many other cars than our list's (mods', stock ones it leaves out) are among a road's wrecks (wrecks.OTHERS says how often), ...
+M.OTHERS_LOOK = 8         -- ... out of so many looked at, at most
+M.STUDY_S = 0.6           -- s between two looks into the game's files for what's special on a car, while you stand (in the dark: all the time)
+M.RARE_IN = 16            -- on a level one wreck in so many is a rare one (wrecks.lua) at least, if there's anywhere to hide it: how good a place is for that
+M.HIDDEN = { barn = 6, ['end'] = 3, yard = 1, roadside = 1 }
 M.TRIANGLE_M = 17         -- m behind a broken down car its triangle stands
+M.CROWD = { { 100, 5 }, { 250, 16 } }   -- on BeamNG.Earth, where a town is full of sheds: within so many m of a thing at most so many (those that lie by a wreck count, but stay)
+M.FAR_OFF_M = 6000        -- m: there, what nobody has seen yet and is so far behind you is forgotten (planned again, much the same, if you come back): the planet has no end, a save has ...
+M.SEEN_MOST = 40          -- ... and of the wrecks you saw and left alone the last so many are remembered
+M.TIDY_S = 30
 -- in and out of the world
 M.MAKE_M = 1100           -- m: a wreck this near is made ready (unseen)
 M.MUST_M = 330            -- m: ... though there are enough in reserve
+M.MODELS_LEAST = 4        -- a loose part is off one of the cars that stand about, if there are so many models of them: the first thing of a model nobody has met yet costs half a second in one frame
 M.SHOW_M = 250            -- m: it's there
 M.FAR_M = 215             -- m: from this far it may appear though you look that way (a car is a degree wide)
 M.HIDE_M = 320            -- m: it's put away
@@ -43,11 +57,20 @@ M.READY = { { 10, 12 }, { 7, 9 }, { 4.5, 6 }, { 0, 4 } }
 M.WRECK_GB = 0.175
 M.KEEP_GB = 2             -- GB: with less free none is made
 M.SETTLE_S = 3.2          -- s a new one gets to come to rest
-M.DARK = 7                -- wrecks made in the dark at the beginning, one after another (a hitch of most of a second each that nobody sees)
+M.DARK = 9                -- wrecks made in the dark at the beginning, one after another (a hitch of most of a second each that nobody sees): one of each body (wrecks.BODY) ...
+M.BODIES = { open = 7, barn = 1 }    -- ... of which a map has so many, for what stands in the open and in barns: the others are the same cars in other colours
+M.SAME_M = 900            -- m between two of one body at least
+M.SPARE_RARE = 0.14       -- on BeamNG.Earth: of the spares are rare ones (the places there are known too late to make one for them)
 M.RESERVE = 3             -- wrecks nobody has met that are kept ready, wherever: one of them changes places with the next one on your way (no hitch at all: `trade`) ...
+M.SPARES = 5              -- on BeamNG.Earth so many wait besides that have no place yet: only some 300 m of the way ahead are known there, too few to have what stands there ready (`depot`)
+M.FEW = 4                 -- ... and once it's light one more is made there only while there are fewer than so many in all
+M.SEEN_FIRST = 2          -- ... and at the beginning only the nearest so many of those with a place are waited for
+M.COMES_S = 5             -- s from the thought of a wreck till it stands there at rest: on the move one you'd be past by then isn't begun
+M.AGAIN_N, M.AGAIN_M = 4, 700    -- one you drove past and left alone comes again farther on, in another colour, as another wreck: when it's so many wrecks ago and so many m behind you
 M.TRADE_M = 700           -- m: ... when that is this near, and not made,
 M.TRADE_FROM = 450        -- m: ... from at least this far off
-M.REST_S = 3              -- s between two makings while you stand and your view rests, ...
+M.REST_S = 3              -- s between two makings while you're at the phone, a menu: nobody feels it, ...
+M.STAND_S = 14            -- ... while you stand and your view rests, ...
 M.CALM_S = 0.7            -- s it has rested then
 M.TURN_REST_S = 16        -- ... while you look about, ...
 M.CRAWL = 7               -- m/s: slower than this isn't driving
@@ -57,6 +80,8 @@ M.SLOW = 2.2              -- m/s: you stand or walk
 M.DRY_M = 800             -- m driven without a wreck in sight (a town, a map of many roads): the next one is put on your very road ...
 M.AHEAD = { 300, 950 }    -- m: ... this far along it
 M.DONOR_M = 120           -- m: ... one that sleeps at least this far off, wherever
+M.NOTE_NAMES = 0.6        -- of the notes that could name a part you look for do
+M.TROD_M = 150            -- m: ground this near to where you've been is trodden: nothing new is laid out there
 M.PACE_S = 3              -- s between two looks for a place for it
 M.ITEM_V = 6               -- m/s: faster than this only a triangle is put down (each is a hitch of a tenth of a second): the rest when you slow down
 M.ITEMS = 12              -- finds in the world at once
@@ -100,12 +125,52 @@ function M.along(f, a, b)
   return b.x + x, b.y + y, turn(f.dx or 1, f.dy or 0)
 end
 
--- May a wreck be somewhere else than planned: nobody has seen it, heard of it, or done anything to it? s: the area's state. Pure.
+-- May one that nobody has seen stand somewhere else, or not at all, because a car stands on its place? Not one you were told of, or look for, or whose name is on a note. Pure.
+function M.mayGo(rec, s)
+  if s.seen[rec.id] or rec.touched or rec.told or rec.wanted then return false end
+  for _, w in pairs(s.wrecks) do if type(w.note) == 'table' and w.note.about == rec.id then return false end end
+  return true
+end
+-- May a wreck be somewhere else than planned: nobody has seen it, heard of it, or done anything to it (and it's no rare one, no one that has what you look for: those stay hidden where they are)? s: the area's state. Pure.
 function M.unmet(rec, s)
-  if s.seen[rec.id] or s.heard and s.heard[rec.id] or rec.met or rec.touched or rec.shape or rec.state == 'drowned' or rec.broken or not tostring(rec.id):find('^w') then return false end      -- (No. 7's car has its own place)
+  if s.seen[rec.id] or s.heard and s.heard[rec.id] or rec.met or rec.touched or rec.shape or rec.rare or rec.wanted or rec.told or rec.state == 'drowned' or rec.broken or not tostring(rec.id):find('^w') then return false end      -- (No. 7's car has its own place)
   for _, w in pairs(s.wrecks) do if type(w.note) == 'table' and w.note.about == rec.id then return false end end
   for _, f in pairs(s.finds) do if f.by == rec.id and f.out then return false end end
   return true
+end
+
+-- What is far behind you, on a map without an end, out of the state s (M.FAR_OFF_M, M.SEEN_MOST). Returns the ids of the wrecks that went and of the sites that may be planned again. Pure.
+function M.tidy(s, pos)
+  local went, sites, keep, touchedSites, old = {}, {}, {}, {}, {}
+  local function far(p) return dist2(p, pos) > M.FAR_OFF_M ^ 2 end
+  for id, w in pairs(s.wrecks) do
+    if w.place and not w.vid and far(w.at or w.place) then
+      if M.unmet(w, s) then went[#went + 1] = id
+      else
+        keep[w.place.site or ''] = true
+        if s.seen[id] and not (w.touched or w.shape or w.wanted or w.told) and tostring(id):find('^w') then old[#old + 1] = id end
+      end
+    elseif w.place then keep[w.place.site or ''] = true end
+  end
+  table.sort(old, function(a, b) if s.seen[a] ~= s.seen[b] then return s.seen[a] < s.seen[b] end return a < b end)
+  for i = 1, #old - M.SEEN_MOST do went[#went + 1] = old[i] s.seen[old[i]] = nil end        -- (its site stays known: nothing new comes there)
+  table.sort(went)
+  for _, id in ipairs(went) do
+    touchedSites[s.wrecks[id].place.site or ''] = true
+    s.wrecks[id] = nil
+  end
+  for id, f in pairs(s.finds) do
+    local site = f.site or ''
+    if not f.out and not f.wanted and not f.field and far(f) and not (f.by and s.wrecks[f.by]) then
+      s.finds[id] = nil
+      touchedSites[site] = true
+    else keep[site] = true end
+  end
+  for site in pairs(touchedSites) do
+    if site ~= '' and not keep[site] and not s.had[site] then s.known[site] = nil sites[#sites + 1] = site end
+  end
+  table.sort(sites)
+  return went, sites
 end
 
 -- The road before you: { { x, y, z, r (its half width), m (along it) } ... }, at most `far` m. nodes: the map's graph (each edge at one of its ends only); a, b: the edge you're on; pos, dir: where you are
@@ -204,6 +269,39 @@ local function gearThere()
   return g
 end
 
+-- What's in a wreck (rec, at the place p of the site id) and what lies by it. o: M.site's; the finds go into outF; from: m from where the road began.
+function M.furnish(seed, id, p, rec, o, outF, from)
+  local share, rb = o.share or 1, wrecks.dice(seed, p.id .. ':boot')
+  local about = { seed = seed, key = p.id, kind = p.kind, level = o.level, state = rec.state, model = rec.model, from = from, rare = rec.rare, version = rec.config }
+  rec.boot = finds.roll('boot', rb, o.gear, share, function(q) return wrecks.MODELS[1 + math.floor(q() * 4)].model end, about)
+  -- (the book of its model, very often: catalogue.lua's)
+  if o.gear and o.gear.catalogue and rec.state ~= 'drowned' and wrecks.dice(seed, p.id .. ':book')() < finds.CATALOGUE then table.insert(rec.boot, 1, { kind = 'camp', id = 'catalogue', model = rec.model }) end
+  -- by it, on the ground: what was going on when it was left (a scene), or this and that beside its doors
+  local scene, name
+  if (not p.inside or rec.rare) and p.kind ~= 'water' and not p.edge then scene, name = finds.scene(wrecks.dice(seed, p.id .. ':scene'), rec.state, p.kind, rec.off, rec.model, o.gear, { seed = seed, key = p.id, level = o.level, from = from, mem = o.mem, rare = rec.rare, version = rec.config }) end
+  rec.scene = name
+  for i, s in ipairs(scene or {}) do
+    local rx, ry = p.dy, -p.dx                     -- (to the car's right)
+    local x, y = p.x + p.dx * s.ahead + rx * s.right, p.y + p.dy * s.ahead + ry * s.right
+    local fx, fy
+    if type(s.turn) == 'table' then
+      fx, fy = p.dx * (s.turn[1] - s.ahead) + rx * (s.turn[2] - s.right), p.dy * (s.turn[1] - s.ahead) + ry * (s.turn[2] - s.right)
+    else fx, fy = p.dx * math.cos(s.turn) + rx * math.sin(s.turn), p.dy * math.cos(s.turn) + ry * math.sin(s.turn) end
+    local l = math.max(1e-3, math.sqrt(fx * fx + fy * fy))
+    if s.thing.id == 'chair' then l = -l end       -- (a thing's front is the other way than it is spawned: engine-notes)
+    outF[#outF + 1] = { id = 'f' .. p.id .. ':s' .. i, x = x, y = y, z = p.z, dx = fx / l, dy = fy / l, thing = s.thing, by = rec.id, site = id, feel = true }
+  end
+  for i, t in ipairs((scene or p.edge) and {} or finds.roll('wreck', rb, o.gear, share, function() return rec.model end, about)) do
+    local side, along = rb() < 0.5 and 1 or -1, rb(-1.8, 1.2)
+    local x, y = p.x + p.dy * side * rb(1.7, 2.6) + p.dx * along, p.y - p.dx * side * rb(1.7, 2.6) + p.dy * along
+    outF[#outF + 1] = { id = 'f' .. p.id .. ':' .. i, x = x, y = y, z = p.z, dx = p.dy * side, dy = -p.dx * side, thing = t, by = rec.id, site = id, feel = true }
+  end
+  if not scene and rec.state == 'dead' and p.kind == 'roadside' and (not o.gear or o.gear.triangle) and rb() < 0.65 then
+    outF[#outF + 1] = { id = 'f' .. p.id .. ':t', x = p.x - p.dx * M.TRIANGLE_M, y = p.y - p.dy * M.TRIANGLE_M, z = p.z, dx = -p.dx, dy = -p.dy, thing = { kind = 'camp', id = 'triangle' }, by = rec.id,
+      site = id, feel = true }
+  end
+end
+
 -- What one site holds. places: spots.lua's of that site; o: { level, share (how.finds), gear (what there is: { [id] = true }), wrecks = { { x, y } ... } (those there are already), must (a wreck, whatever
 -- the dice say), fields = { { x, y } ... } (those there are), from = where the trip began }. Returns { record ... }, { find ... }, and a field (field.lua) if it is one.
 function M.site(seed, id, places, o)
@@ -236,38 +334,14 @@ function M.site(seed, id, places, o)
     for _, w in ipairs(outW) do ok = ok and dist2(w.place, p) > M.APART_SITE ^ 2 end
     if ok or o.must then
       local from = o.from and math.floor(math.sqrt(dist2(p, o.from))) or nil
-      local rec = wrecks.make(seed, p, o.level, nil, { from = from, mem = o.mem })
+      local plainly                                       -- (on BeamNG.Earth the rare ones come with the spares)
+      if o.level == wrecks.EARTH and M.SPARES > 0 then plainly = false end
+      local rec = wrecks.make(seed, p, o.level, nil, { from = from, mem = o.mem, own = o.own, side = o.side, rare = plainly })
       if rec then
         rec.place.x, rec.place.y, rec.place.z, rec.place.dx, rec.place.dy = p.x, p.y, p.z, p.dx, p.dy
-        rec.place.ux, rec.place.uy, rec.place.uz, rec.place.edge = p.ux, p.uy, p.uz, p.edge
-        local rb = wrecks.dice(seed, p.id .. ':boot')
-        local about = { seed = seed, key = p.id, kind = p.kind, level = o.level, state = rec.state, model = rec.model, from = from }
-        rec.boot = finds.roll('boot', rb, o.gear, share, function(q) return wrecks.MODELS[1 + math.floor(q() * 4)].model end, about)
+        rec.place.ux, rec.place.uy, rec.place.uz, rec.place.edge, rec.place.main = p.ux, p.uy, p.uz, p.edge, p.main
         outW[#outW + 1] = rec
-        -- by it, on the ground: what was going on when it was left (a scene), or this and that beside its doors
-        local scene, name
-        if not p.inside and p.kind ~= 'water' and not p.edge then scene, name = finds.scene(wrecks.dice(seed, p.id .. ':scene'), rec.state, p.kind, rec.off, rec.model, o.gear, { seed = seed, key = p.id, level = o.level, from = from, mem = o.mem }) end
-        rec.scene = name
-        for i, s in ipairs(scene or {}) do
-          local rx, ry = p.dy, -p.dx                     -- (to the car's right)
-          local x, y = p.x + p.dx * s.ahead + rx * s.right, p.y + p.dy * s.ahead + ry * s.right
-          local fx, fy
-          if type(s.turn) == 'table' then
-            fx, fy = p.dx * (s.turn[1] - s.ahead) + rx * (s.turn[2] - s.right), p.dy * (s.turn[1] - s.ahead) + ry * (s.turn[2] - s.right)
-          else fx, fy = p.dx * math.cos(s.turn) + rx * math.sin(s.turn), p.dy * math.cos(s.turn) + ry * math.sin(s.turn) end
-          local l = math.max(1e-3, math.sqrt(fx * fx + fy * fy))
-          if s.thing.id == 'chair' then l = -l end       -- (a thing's front is the other way than it is spawned: engine-notes)
-          outF[#outF + 1] = { id = 'f' .. p.id .. ':s' .. i, x = x, y = y, z = p.z, dx = fx / l, dy = fy / l, thing = s.thing, by = rec.id, site = id, feel = true }
-        end
-        for i, t in ipairs((scene or p.edge) and {} or finds.roll('wreck', rb, o.gear, share, function() return rec.model end, about)) do
-          local side, along = rb() < 0.5 and 1 or -1, rb(-1.8, 1.2)
-          local x, y = p.x + p.dy * side * rb(1.7, 2.6) + p.dx * along, p.y - p.dx * side * rb(1.7, 2.6) + p.dy * along
-          outF[#outF + 1] = { id = 'f' .. p.id .. ':' .. i, x = x, y = y, z = p.z, dx = p.dy * side, dy = -p.dx * side, thing = t, by = rec.id, site = id, feel = true }
-        end
-        if not scene and rec.state == 'dead' and p.kind == 'roadside' and (not o.gear or o.gear.triangle) and rb() < 0.65 then
-          outF[#outF + 1] = { id = 'f' .. p.id .. ':t', x = p.x - p.dx * M.TRIANGLE_M, y = p.y - p.dy * M.TRIANGLE_M, z = p.z, dx = -p.dx, dy = -p.dy, thing = { kind = 'camp', id = 'triangle' }, by = rec.id,
-            site = id, feel = true }
-        end
+        M.furnish(seed, id, p, rec, o, outF, from)
       end
     end
   end
@@ -291,7 +365,10 @@ function M.site(seed, id, places, o)
       local at = {}
       for _, p in ipairs(nooks) do if p.kind == k then at[#at + 1] = p end end
       local rf = wrecks.dice(seed, id .. ':' .. k)
-      local things, n = finds.roll(k, rf, o.gear, share, function(q) return wrecks.MODELS[1 + math.floor(q() * #wrecks.MODELS)].model end, { seed = seed, key = id, kind = k, level = o.level }), 1
+      local things, n = finds.roll(k, rf, o.gear, share, function(q)
+        local of = o.models and #o.models >= M.MODELS_LEAST and o.models
+        return of and of[1 + math.floor(q() * #of)] or wrecks.MODELS[1 + math.floor(q() * #wrecks.MODELS)].model
+      end, { seed = seed, key = id, kind = k, level = o.level, own = o.own }), 1
       for _, t in ipairs(things) do
         while at[n] do
           local p, ok = at[n], true
@@ -311,6 +388,39 @@ function M.site(seed, id, places, o)
 end
 
 -- All there is on a level: places (spots.lua's, any order), o: M.site's, and from = { x, y } (where the trip begins: a wreck not far from it). Returns { record ... }, { find ... }, { field ... }.
+-- Of the wrecks in the list (none of them met yet) most become the same few cars (wrecks.BODY), as far from their like as there are. One of a mod's is one of those cars, if there are any. Those that are something of their own stay: a rare one, one that has
+-- what's looked for, a drowned one, one of the model you drive. keep(rec): it stays too. Returns those that changed. Pure.
+function M.bodies(list, seed, own)
+  local kinds, changed, others = { open = {}, barn = {} }, {}, nil
+  local order = {}
+  for _, r in ipairs(list) do order[#order + 1] = { r = r, h = spots.hash(seed, 'body' .. tostring(r.id)) - (r.other and 1 or 0) } end
+  table.sort(order, function(a, b) if a.h ~= b.h then return a.h < b.h end return tostring(a.r.id) < tostring(b.r.id) end)
+  for _, e in ipairs(order) do
+    local r = e.r
+    local kind = r.state == 'laidup' and 'barn' or 'open'
+    if not (r.rare or r.wanted or r.state == 'drowned' or r.body) then
+      local all, best, bestD = kinds[kind], nil, nil
+      for _, b in ipairs(all) do
+        local d = math.huge
+        for _, p in ipairs(b.at) do d = math.min(d, dist2(p, r.place)) end
+        if d > M.SAME_M ^ 2 and (not bestD or d > bestD) then best, bestD = b, d end
+      end
+      if (r.other and not others or not r.other and #all < M.BODIES[kind]) or not best or r.model == own then
+        others = others or r.other
+        r.body = r.id
+        all[#all + 1] = { rec = r, at = { r.place } }
+      else
+        local paint, dice = r.paint, wrecks.dice(seed, 'coat' .. tostring(r.id))
+        wrecks.as(r, best.rec)
+        r.paint = r.skin and paint or wrecks.colour(r.year, dice)
+        best.at[#best.at + 1] = r.place
+        changed[#changed + 1] = r
+      end
+    end
+  end
+  return changed
+end
+
 function M.plan(seed, places, o)
   o = o or {}
   local by, ids, W, F, Z, mem = {}, {}, {}, {}, {}, {}
@@ -320,7 +430,7 @@ function M.plan(seed, places, o)
   end
   table.sort(ids)
   local function add(id, must)
-    local w, f, z = M.site(seed, id, by[id], { level = o.level, share = o.share, gear = o.gear, must = must, mem = mem, fields = Z, from = o.from, wrecks = (function()
+    local w, f, z = M.site(seed, id, by[id], { level = o.level, share = o.share, gear = o.gear, must = must, mem = mem, fields = Z, from = o.from, own = o.own, wrecks = (function()
       local l = {}
       for _, r in ipairs(W) do l[#l + 1] = r.place end
       return l
@@ -344,6 +454,34 @@ function M.plan(seed, places, o)
     if first then add(first, true) end
   end
   for _, id in ipairs(ids) do if id ~= first then add(id) end end
+  -- (a map of main roads has few places for a rare one by the dice alone: the best hidden wrecks make up for it, till one in so many is. On BeamNG.Earth the spares do: a rare one planned there
+  -- would have to be made before your eyes.)
+  local have, hidden = 0, {}
+  for i, w in ipairs(W) do
+    if w.rare then have = have + 1
+    elseif M.HIDDEN[w.place.kind] and not w.place.main and not w.place.edge then hidden[#hidden + 1] = { i, spots.hash(seed, 'hide' .. w.id) / M.HIDDEN[w.place.kind], w.id } end
+  end
+  table.sort(hidden, function(a, b) if a[2] ~= b[2] then return a[2] < b[2] end return a[3] < b[3] end)
+  local at = {}
+  for _, p in ipairs(places) do at[p.id] = p end
+  for n = 1, o.level == wrecks.EARTH and 0 or math.min(#hidden, math.floor(#W / M.RARE_IN + spots.hash(seed, 'rares')) - have) do
+    local w = W[hidden[n][1]]
+    local p = at[w.place.id]
+    local from = o.from and math.floor(math.sqrt(dist2(p, o.from))) or nil
+    local rec = wrecks.make(seed, p, o.level, nil, { from = from, rare = true })
+    if rec then
+      for _, k in ipairs({ 'x', 'y', 'z', 'dx', 'dy', 'ux', 'uy', 'uz' }) do rec.place[k] = p[k] end
+      W[hidden[n][1]] = rec
+      for i = #F, 1, -1 do if F[i].by == rec.id then table.remove(F, i) end end
+      M.furnish(seed, p.site, p, rec, o, F, from)
+    end
+  end
+  -- (the same few cars, and what lies by each as it befits it)
+  for _, w in ipairs(M.bodies(W, seed, o.own)) do
+    local p = at[w.place.id]
+    for i = #F, 1, -1 do if F[i].by == w.id then table.remove(F, i) end end
+    if p then M.furnish(seed, p.site, p, w, o, F, o.from and math.floor(math.sqrt(dist2(p, o.from))) or nil) end
+  end
   return W, F, Z
 end
 
@@ -351,12 +489,15 @@ end
 -- the game's side
 
 local cx, state, how
+local tidyT = 0
 local made = {}             -- wreck id -> { rec, vid, step = 'making' | 'ready' | 'out', t, dressed }
 local things = {}           -- find id -> the item's vehicle id
 local flocks = {}           -- wreck id -> its crows (crows.lua), or false: none
 local drawer = nil          -- (what hands.lua draws for us, every frame)
 local lookT, makeT, planned = 0, 0, false
 local lastPos, speed = nil, 0
+local others = nil                -- the cars that aren't of our list, for this road: { names, at }
+local studyT, studied = 0, false  -- s since something was looked up in the game's files; true: nothing is left to look up
 local boot = nil                  -- { lines, n, t (clockhp of the last one) }: the self-test in the dark at the beginning
 local dry, paceT = 0, 0           -- m driven since a wreck was in sight; s since a place was looked for
 local lastFwd, calm = nil, 0      -- the way you looked last, s since it changed
@@ -454,7 +595,48 @@ local function slotPath(node, name, way)
 end
 
 -- Make a wreck, unseen. Its dents, flat tyres and the rest a frame later (its Lua is there then).
+-- A wreck and all that lies by it are gone (its mod was taken out).
+local function drop(id, why)
+  local rec = state.wrecks[id]
+  if not rec then return end
+  if log then log('I', 'beamngFishing', string.format('a wreck is gone from the road: %s (%s)', tostring(rec.model), why)) end
+  state.wrecks[id] = nil
+  for f, x in pairs(state.finds) do if x.by == id and not things[f] then state.finds[f] = nil end end
+end
+
+-- What is special on a rare one, now that it's needed; a spare of its own kind that lies by it is off the same version. now: read what isn't known. True: it's settled.
+local function settle(rec, now)
+  local was = rec.config
+  if not wrecks.settle(rec, now) then return false end
+  if rec.config ~= was then
+    for _, f in pairs(state.finds) do if f.by == rec.id and f.thing.config == was and f.thing.unit and f.thing.unit:find('^wheel') then f.thing.config = rec.config end end
+  end
+  return true
+end
+
+local function replace(rec)
+  local id, p = rec.id, rec.place
+  versions.verdict(rec.model, false)
+  for i = #wrecks.more, 1, -1 do if wrecks.more[i].model == rec.model then table.remove(wrecks.more, i) end end
+  if log then log('I', 'beamngFishing', 'no wreck of a ' .. tostring(rec.model) .. ': it does not stand as it should') end
+  local new = wrecks.make((cx.trip() or {}).seed or 1, p, getCurrentLevelIdentifier(), id, { plain = true })
+  if not new then drop(id, 'nothing stands there') return end
+  new.place = p
+  new.boot, new.scene = rec.boot, rec.scene
+  for k, b in pairs(new.boot or {}) do if b.id == 'catalogue' then b.model = new.model end end
+  for f, x in pairs(state.finds) do if x.by == id and not things[f] and (x.thing.kind == 'part') then state.finds[f] = nil end end
+  state.wrecks[id] = new
+end
+
 local function make(rec, d)
+  if not versions.there(rec.model) then drop(rec.id, 'there is no such car in this game any more') return end
+  settle(rec, true)
+  -- (another car than ours for the first time: if the game goes down with it, it isn't tried again)
+  if rec.other then
+    local v = versions.verdict(rec.model)
+    if v == false then replace(rec) return end
+    if v ~= true then versions.verdict(rec.model, 'trying') end
+  end
   if not rec.at then
     local p = rec.place
     local q = placeQuat(p)                               -- (as cars.spawn wants it)
@@ -472,7 +654,11 @@ local function make(rec, d)
   local vid = cx.cars.spawn(rec)
   local ms = (os.clockhp() - t) * 1000
   if you and getPlayerVehicle(0) ~= you then be:enterVehicle(0, you) end     -- (a car made anew takes the seat: you stay where you are)
-  if not vid then rec.broken = (rec.broken or 0) + 1 return end
+  if not vid then
+    rec.broken = (rec.broken or 0) + 1
+    if rec.other then rec.broken = 3 versions.verdict(rec.model, false) end
+    return
+  end
   setAlpha(obj(vid), 0)
   made[rec.id] = { rec = rec, vid = vid, step = 'making', t = 0 }
   note({ what = 'make', id = rec.id, model = rec.model, state = rec.state, ms = ms, d = d, v = speed })
@@ -484,7 +670,19 @@ local function carry(m, z)
   local o = obj(m.vid)
   setAlpha(o, 0)
   o:setActive(1)
-  m.step, m.t, m.fade, m.stood, m.high = 'moving', 0, nil, nil, math.max(0.1, math.min(1.2, o:getPosition().z - z))
+  m.step, m.t, m.fade, m.stood, m.high = 'moving', 0, nil, nil, z and math.max(0.1, math.min(1.2, o:getPosition().z - z)) or m.high or 0.5
+end
+-- One that sleeps somewhere else than it should: there was no ground under it when it was made, or the planet's origin went on without it.
+local function astray(m, rec)
+  local p, q = obj(m.vid):getPosition(), atOf(rec)
+  return (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 > 16 or math.abs(p.z - q.z) > 2.5
+end
+-- Is the ground there that it's to stand on? (On BeamNG.Earth it's made some 400 m round you: what's made farther off falls through.)
+local function grounded(rec)
+  if not planet() then return true end
+  local p = atOf(rec)
+  local g = spots.ground(p.x, p.y, p.z + 2.5)
+  return g ~= nil and math.abs(g - p.z) < 3
 end
 local function putThere(m)
   local o, p = obj(m.vid), m.rec.place
@@ -497,11 +695,22 @@ local function putThere(m)
   m.step, m.t, m.dressed = 'making', 0, true
 end
 
+-- Another car than ours, made for the first time, unseen: does it stand there as a car should? If not, an ordinary one of ours takes its place, and it's never tried again.
+local function standsWell(m)
+  local o, p = obj(m.vid), m.rec.place
+  local v = core_vehicle_manager and core_vehicle_manager.getVehicleData(m.vid)
+  local n = 0
+  for _ in pairs(v and v.vdata and v.vdata.wheels or {}) do n = n + 1 end
+  local at, up = o:getPosition(), o:getDirectionVectorUp()
+  local lost = 0
+  for _ in pairs(m.rec.gone or {}) do lost = lost + 1 end
+  return (v == nil or n == 4 or n == 4 - lost) and up.z > 0.75 and (at.x - p.x) ^ 2 + (at.y - p.y) ^ 2 < 9 and math.abs(at.z - p.z) < 2.5
+end
 local function dress(m)
   m.dressed = true
   local rec = m.rec
   local s = rec.dress or {}
-  tell(m.vid, string.format('bfishWreck.dress(%s,%d)', lua({ hits = rec.shape and {} or s.hits, flat = s.flat, open = rec.shape and {} or s.open }), rec.seed or 1))
+  tell(m.vid, string.format('bfishWreck.dress(%s,%d)', lua({ hits = (rec.shape or wrecks.UNDENTED[rec.model]) and {} or s.hits, flat = s.flat, open = rec.shape and {} or s.open }), rec.seed or 1))
 end
 
 -- Where a wreck is now (towed, pushed), into its record.
@@ -519,6 +728,7 @@ local function noteAt(m)
   m.rec.at = api and earth.stamp(at, api) or at
 end
 
+local depot = {}                  -- (wrecks without a place: below)
 -- The boxes of what stands in the world now, as M.meet wants them: every car, trailer, prop that is awake (not the walker, not the mod's things), and the wrecks that are out.
 local NOT = { unicycle = true, bfish_item = true }
 local function standing(but)
@@ -535,6 +745,7 @@ local function standing(but)
       if n > 1e-3 then
         local mine
         for _, m in pairs(made) do mine = mine or m.vid == o:getId() end
+        for _, m in ipairs(depot) do mine = mine or m.vid == o:getId() end
         out[#out + 1] = { x = c.x, y = c.y, z = c.z, dx = long.x / n, dy = long.y / n, l = l, w = w, mine = mine, drives = o.getVelocity and o:getVelocity():length() > M.DRIVES or nil }
       end
     end
@@ -567,6 +778,11 @@ local function freeFor(rec, but)
   local foot = footOf(rec)
   for _, b in ipairs(standing(but)) do if M.meet(foot, b, M.ROUND_M) then return false end end
   return true
+end
+
+-- A road gone on with, in the dark: does this wreck stand right beside you, one you've seen? Not if you stand on its place yourself, or your car does.
+local function byYou(rec, pos, but)
+  return black() and state.seen[rec.id] ~= nil and not M.meet(footOf(rec), { x = pos.x, y = pos.y, z = pos.z, dx = 1, dy = 0, l = 0.4, w = 0.4 }, 0.15) and freeFor(rec, but)
 end
 
 -- Is a car near where a wreck that nobody has seen yet was to be?
@@ -621,11 +837,14 @@ local function freeGb()
   return ok and tonumber(m) or 8
 end
 
+-- m ahead at which a car is sent to where a wreck stands, by how fast you go: early enough to be at rest there before it's in sight.
+function M.soon(v) return M.SHOW_M + 110 + 8 * math.max(0, v) end
+
 -- s that must have gone by since the last one was made, by how fast you go. dull: nothing in sight for long, and nothing in reserve; busy: you're at a menu, the phone; calm: s your view has
 -- rested (a hitch is felt most while the picture turns).
 function M.patience(v, dull, busy, calm)
-  if busy or (v < M.SLOW and (calm or 0) >= M.CALM_S) then return M.REST_S end
-  if v < M.SLOW then return M.TURN_REST_S end
+  if busy then return M.REST_S end
+  if v < M.SLOW then return (calm or 0) >= M.CALM_S and M.STAND_S or M.TURN_REST_S + M.STAND_S end
   return dull and M.MOVE_REST_S or math.huge
 end
 
@@ -634,24 +853,33 @@ local function occupied(vid)
   return v ~= nil and v:getId() == vid
 end
 
--- The note under a wreck's wiper, once it's about to be seen (false: none): it tells of another wreck of this trip.
+-- The note under a wreck's wiper, once it's about to be seen (false: none): it tells of another wreck of this trip, or of a part you look for, if one really is not far.
 local function noteFor(rec)
   local director = cx.director
   if not (director and director.words) or not scraps.has(rec, wrecks.dice(rec.seed or 1, 'note')()) then return false end
   local function far(a, b) return (atOf(a) - atOf(b)):length() end
+  local seed = (cx.trip() or {}).seed or 1
+  local w = M.wantedAhead(atOf(rec), scraps.FAR_M, scraps.NEAR_M)
+  if w and w.car ~= rec.id and not state.hinted[w.key] and wrecks.dice(rec.seed or 1, 'named')() < M.NOTE_NAMES then
+    state.hinted[w.key] = true
+    local text = scraps.text(rec, { director = director, seed = seed, other = w.car and state.wrecks[w.car] or nil, unit = w.unit, far = w.far, named = w.name, kind = w.kind })
+    return { text = text, about = w.car, unit = w.unit }
+  end
   local other, unit, m = scraps.about(rec, state.wrecks, function(id) return state.seen[id] ~= nil or state.heard[id] ~= nil end, far)
   if not other then return false end
   local a, b = atOf(rec), atOf(other)
-  local text = scraps.text(rec, { director = director, seed = (cx.trip() or {}).seed or 1, other = other, unit = unit, far = market.where(m, b.x - a.x, b.y - a.y) })
+  local text = scraps.text(rec, { director = director, seed = seed, other = other, unit = unit, far = market.where(m, b.x - a.x, b.y - a.y) })
   return { text = text, about = other.id, unit = unit }
 end
 
 -- Nothing in sight for a while: one of the reserve comes to your road, some hundred metres on, where nobody is looking yet. True: it's on its way.
 local lastGo = nil                -- the way you go: a unit vector
-local function onYourRoad(list, pos)
-  if not lastGo or not (rawget(_G, 'map') and map.getMap and map.findClosestRoad) then return false, 'no way' end
+
+-- The road before you, some hundred metres of it (M.ahead): the way the phone says, if you go that way. nil and why: there's none.
+local function theWay(pos, far)
+  if not lastGo or not (rawget(_G, 'map') and map.getMap and map.findClosestRoad) then return nil, 'no way' end
   local nodes, a, b = map.getMap().nodes, map.findClosestRoad(pos)
-  if not (a and b) then return false, 'no road here' end
+  if not (a and b) then return nil, 'no road here' end
   local road = cx.state and cx.state('career').road
   local goal = road and road.stops and road.stops[(cx.state('career').leg or 1)]
   local route
@@ -659,8 +887,14 @@ local function onYourRoad(list, pos)
     local ok, p = pcall(function() return map.getPath(a, (map.findClosestRoad(vec3(goal.x, goal.y, goal.z)))) end)
     route = ok and p or nil
   end
-  local way = M.ahead(nodes, a, b, pos, lastGo, M.AHEAD[2], route)
-  if #way < 2 then return false, 'no road ahead' end
+  local way = M.ahead(nodes, a, b, pos, lastGo, far, route)
+  if #way < 2 then return nil, 'no road ahead' end
+  return way
+end
+
+local function onYourRoad(list, pos)
+  local way, why = theWay(pos, M.AHEAD[2])
+  if not way then return false, why end
   local donor                                            -- (the farthest that sleeps and nobody has met)
   for _, e in ipairs(list) do
     local m, on = made[e.rec.id], M.beside(way, e.p.x, e.p.y, 14)
@@ -687,7 +921,196 @@ local function onYourRoad(list, pos)
   return true
 end
 
+-- The model you drive, or nil.
+local function ownCar()
+  local career = cx.area and cx.area('career')
+  local s = career and cx.state and cx.state('career')
+  local mine = career and career.mine and career.mine() or {}
+  local rec = s and mine[s.last or ''] or select(2, next(mine))
+  return rec and rec.owner ~= 'lent' and rec or nil
+end
+
+-- The depot: wrecks made while nobody sees it, asleep, without a place. The next one on your way is one of them: no hitch at all.
+local spareN = 0
+local function depotReady() local n = 0 for _, m in ipairs(depot) do if m.step == 'ready' then n = n + 1 end end return n end
+local function depotStep(dt)
+  for i = #depot, 1, -1 do
+    local m = depot[i]
+    local o = obj(m.vid)
+    if not o then table.remove(depot, i)
+    elseif m.step == 'making' then
+      m.t = m.t + dt
+      if not m.dressed then dress(m)
+      elseif m.t > M.SETTLE_S and m.rec.other and versions.verdict(m.rec.model) ~= true and not standsWell(m) then
+        versions.verdict(m.rec.model, false)
+        cx.cars.remove(m.rec)
+        table.remove(depot, i)
+      elseif m.t > M.SETTLE_S then
+        if m.rec.other then versions.verdict(m.rec.model, true) end
+        m.high = math.max(0.1, math.min(1.2, o:getPosition().z - m.rec.place.z))
+        m.step = 'ready'
+        o:setActive(0)
+        setAlpha(o, 1)
+      end
+    end
+  end
+end
+-- One more for it, made on a verge that's known and out of sight. True: it's on its way.
+local function stock(pos, cam, fwd)
+  for _, q in ipairs(spots.near(pos, 420, { roadside = true })) do
+    local at = vec3(q.x, q.y, q.z)
+    if q.car and not q.edge and (at - pos):length() > M.NEVER_M + 10 and grounded({ place = q }) and freeFor({ place = q }) and (black() or not inView(at + vec3(0, 0, 0.9), cam, fwd, 2.6)) then
+      spareN = spareN + 1
+      local p = {}
+      for k, v in pairs(q) do p[k] = v end
+      p.id = string.format('d%d,%d', os.time() % 100000000, spareN)
+      local _, lon = planet().toGeo(pos.x, pos.y, pos.z)
+      local rare = wrecks.dice((cx.trip() or {}).seed or 1, p.id .. ':spare')() < M.SPARE_RARE
+      local rec = wrecks.make((cx.trip() or {}).seed or 1, p, 'beamng_earth', nil, { rare = rare, own = (ownCar() or {}).model, side = lon and wrecks.side(lon) or nil, mem = cx.mem and cx.mem() or nil })
+      if not rec then return false end
+      for _, k in ipairs({ 'x', 'y', 'z', 'dx', 'dy', 'ux', 'uy', 'uz', 'geo' }) do rec.place[k] = p[k] end
+      rec.body = rec.id
+      make(rec, (at - pos):length())
+      local m = made[rec.id]
+      made[rec.id] = nil
+      if m then depot[#depot + 1] = m end
+      return m ~= nil
+    end
+  end
+  return false
+end
+-- Of the wrecks you've gone by the one longest ago that nobody went up to or spoke of: its car may be another one now, farther on. Pure: list: { { rec, m (away), at (when it was seen) } ... }.
+function M.past(list, s, least)
+  local out = {}
+  for _, e in ipairs(list) do
+    local r = e.rec
+    local ok = (s.seen[r.id] or r.met) and not (r.touched or r.shape or r.rare or r.wanted or r.told or r.other or r.broken or r.state == 'drowned') and r.place.kind ~= 'barn' and tostring(r.id):find('^w')
+    if ok then
+      for _, w in pairs(s.wrecks) do if type(w.note) == 'table' and w.note.about == r.id then ok = false end end
+      for _, f in pairs(s.finds) do if f.by == r.id and f.out then ok = false end end
+    end
+    if ok then out[#out + 1] = e end
+  end
+  if #out < (least or M.AGAIN_N) then return nil end
+  table.sort(out, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.rec.id < b.rec.id end)
+  return out[1].m > M.AGAIN_M and out[1] or nil
+end
+-- A car gets a name, a colour, a boot of its own; the wreck it was stays written down where it stands, without a car (made anew if you ever come back).
+local function renamed(m)
+  local rec, old = m.rec, deepcopy(m.rec)
+  old.vid = nil
+  made[old.id], state.wrecks[old.id] = nil, old
+  spareN = spareN + 1
+  local r = wrecks.dice((cx.trip() or {}).seed or 1, 'again' .. spareN .. old.id)
+  rec.id, rec.met, rec.scene, rec.boot = string.format('wa%d,%d', os.time() % 100000000, spareN), nil, nil, nil
+  rec.seed = math.floor(r() * 1e6)
+  if not rec.look then rec.paint = wrecks.colour(rec.year, r) end
+end
+-- The same car as another wreck: one you've gone by. Returns made's entry.
+local function again(pos)
+  local list = {}
+  for id, m in pairs(made) do if m.step == 'ready' and obj(m.vid) and obj(m.vid).setClusterPosRelRot then list[#list + 1] = { rec = m.rec, m = (atOf(m.rec) - pos):length(), at = tonumber(state.seen[id]) or 0, made = m } end end
+  local e = M.past(list, state, math.max(3, math.min(M.AGAIN_N, M.room(freeGb() + (#list + #depot) * M.WRECK_GB) - 1)))
+  if not e then return nil end
+  renamed(e.made)
+  return e.made
+end
+-- You've gone somewhere else on the planet: a car nobody has touched comes along, asleep, as one of the spares, or some would have to be made there before your eyes. False: not this one.
+local function comesAlong(m)
+  local o, r = obj(m.vid), m.rec
+  if not (o and o.setClusterPosRelRot) or m.step ~= 'ready' and m.step ~= 'out' or #depot >= M.SPARES + 2 or r.touched or r.shape or r.rare or r.wanted or r.told or r.other or r.broken
+    or r.place.kind == 'barn' or r.state == 'laidup' or r.state == 'drowned' or cx.cars.busy(m.vid) then return false end
+  local high = o:getPosition().z - r.place.z
+  m.high = m.high or high > 0.1 and high < 1.2 and high or 0.5
+  renamed(m)
+  r.at, m.near, m.dirty, m.fade, m.stood = nil, nil, nil, nil, nil
+  o:setActive(0)
+  setAlpha(o, 0)
+  m.step = 'ready'
+  depot[#depot + 1] = m
+  return true
+end
+-- The car that can be this wreck: one of its body, asleep, that nobody has touched, farther from you than the wreck is; the farthest. Pure: list: { { rec, m (away), made } ... }.
+function M.mate(rec, m, list)
+  local best
+  for _, e in ipairs(list) do
+    local r = e.rec
+    if rec.body and r.body == rec.body and r ~= rec and not (r.touched or r.shape) and e.m > math.max(M.TRADE_FROM, m + 150) and (not best or e.m > best.m) then best = e end
+  end
+  return best
+end
+-- ... and is it from now on. The one it was stays written down, and gets a car again when you come near it.
+local function hand(m, rec, d)
+  local old = m.rec
+  if not cx.cars.hand or not cx.cars.hand(m.vid, rec) then return false end
+  made[old.id], made[rec.id], m.rec = nil, m, rec
+  local id, vid = rec.body, rec.vid
+  for _, k in ipairs({ 'parts', 'config', 'gone', 'skin' }) do rec[k] = deepcopy(old[k]) end
+  rec.body, rec.vid, rec.at = id, vid, nil
+  m.near, m.dirty, m.said = nil, nil, nil
+  carry(m)
+  if cx.cars.paint then cx.cars.paint(rec) end
+  note({ what = 'hand', id = rec.id, was = old.id, d = d, v = speed })
+  return true
+end
+-- No car there is can be this one (e), and nobody has met it yet: then it becomes one there is a car for: the farthest that sleeps and has no like of it near that place. list: M.mate's.
+function M.recastTo(rec, m, list, all)
+  local best
+  for _, e in ipairs(list) do
+    local r = e.rec
+    if r.body and r ~= rec and not (r.touched or r.shape or r.rare) and (r.state == 'laidup') == (rec.state == 'laidup') and e.m > math.max(M.TRADE_FROM, m + 150) and (not best or e.m > best.m) then
+      local ok = true
+      for _, o in pairs(all) do if o ~= rec and o ~= r and o.body == r.body and dist2(o.place, rec.place) < M.SAME_M ^ 2 then ok = false break end end
+      if ok then best = e end
+    end
+  end
+  return best
+end
+local function recast(e, list)
+  if e.rec.place.kind == 'barn' or not M.unmet(e.rec, state) then return false end
+  local b = M.recastTo(e.rec, e.d, list, state.wrecks)
+  if not b then return false end
+  local rec, api = e.rec, planet()
+  wrecks.as(rec, b.rec)
+  rec.paint = wrecks.colour(rec.year, wrecks.dice((cx.trip() or {}).seed or 1, 'coat' .. rec.id))
+  for id, f in pairs(state.finds) do if f.by == rec.id and not things[id] then state.finds[id] = nil end end
+  local F = {}
+  M.furnish((cx.trip() or {}).seed or 1, rec.place.site, rec.place, rec, { share = tonumber(how.finds) or 1, gear = gearThere(), level = getCurrentLevelIdentifier(), mem = cx.mem and cx.mem() or nil }, F)
+  for _, f in ipairs(F) do state.finds[f.id] = api and earth.stamp(f, api) or f end
+  return hand(b.made, rec, e.d)
+end
+-- One of it stands where a planned one (e) was to stand, in its stead, with things of its own by it; with none left, one you've gone by. True: done.
+local function fromDepot(e, pos, moving)
+  local m
+  local at
+  for i, d in ipairs(depot) do
+    -- (in a barn rather one that was put there than one that hit something)
+    if d.step == 'ready' and obj(d.vid) and obj(d.vid).setClusterPosRelRot and (not at or e.rec.place.kind == 'barn' and depot[at].rec.state == 'crashed' and d.rec.state ~= 'crashed') then at = i end
+  end
+  if at then m = table.remove(depot, at) end
+  m = m or moving and again(pos)
+  if m then
+    local old, rec, api = e.rec, m.rec, planet()
+    local p = old.place
+    state.wrecks[old.id] = nil
+    for id, f in pairs(state.finds) do if f.by == old.id and not things[id] then state.finds[id] = nil end end
+    M.move(rec, p, { finds = {} })
+    state.wrecks[rec.id] = rec
+    local F = {}
+    M.furnish((cx.trip() or {}).seed or 1, p.site, p, rec, { share = tonumber(how.finds) or 1, gear = gearThere(), level = 'beamng_earth', mem = cx.mem and cx.mem() or nil }, F)
+    for _, f in ipairs(F) do state.finds[f.id] = api and earth.stamp(f, api) or f end
+    made[rec.id] = m
+    carry(m)
+    if cx.cars.paint then cx.cars.paint(rec) end
+    note({ what = 'depot', id = rec.id, d = e.d, v = speed })
+    return true
+  end
+  return false
+end
+
 local function wrecksStep(pos, cam, fwd, dt)
+  if country.carrying() then return true end
+  if #depot > 0 then depotStep(dt) end
   local list, out, all = {}, 0, 0
   for id, m in pairs(made) do
     if not obj(m.vid) then made[id] = nil m.rec.vid = nil
@@ -710,19 +1133,21 @@ local function wrecksStep(pos, cam, fwd, dt)
   local cars = standing()
   for _, e in ipairs(list) do
     local m = made[e.rec.id]
-    if e.d < M.MAKE_M and not (m and m.step == 'out') and not state.seen[e.rec.id] and not e.rec.touched and taken(e.rec, cars) then elsewhere(e.rec, pos, cars) return end
+    if e.d < M.MAKE_M and not (m and m.step == 'out') and M.mayGo(e.rec, state) and taken(e.rec, cars) then elsewhere(e.rec, pos, cars) return end
   end
   local room = M.room(free + all * M.WRECK_GB)           -- (what these take counts as free, or they'd push each other out)
   -- nobody has met these: they're in reserve; the farthest that sleeps goes first when there are too many
-  local reserve, last, busy = 0, nil, false
+  local reserve, last, busy, has, asleep = 0, nil, false, {}, {}
   for i, e in ipairs(list) do
     local m = made[e.rec.id]
+    if m and e.rec.body then has[e.rec.body] = true end
     if m and m.step == 'ready' then
+      asleep[#asleep + 1] = { rec = e.rec, m = e.d, made = m }
       last, e.unmet = i, M.unmet(e.rec, state)
       if e.unmet then reserve = reserve + 1 end
     elseif m and m.step ~= 'out' then busy = true end
   end
-  local wantTrade
+  local wantTrade, wantFirst, wantHand, wantYours
   for i, e in ipairs(list) do
     local m = made[e.rec.id]
     if m and m.step == 'moving' then
@@ -733,20 +1158,34 @@ local function wrecksStep(pos, cam, fwd, dt)
       if not m.dressed then dress(m)
       elseif m.t > M.SETTLE_S then
         local o = obj(m.vid)
+        if e.rec.other and versions.verdict(e.rec.model) ~= true then
+          if standsWell(m) then versions.verdict(e.rec.model, true)
+          else
+            made[e.rec.id] = nil
+            cx.cars.remove(e.rec)
+            replace(e.rec)
+            return true
+          end
+        end
         m.stood = vec3(o:getPosition())
         m.step = 'ready'
         o:setActive(0)
         setAlpha(o, 1)
       end
+    elseif m and m.step == 'ready' and planet() and e.d < M.HIDE_M + 80 and astray(m, e.rec) then
+      -- (as it was made, on its place: set there again; one somebody has had his hands on: made anew from what's written)
+      if e.rec.touched or e.rec.shape or e.rec.at and (vec3(e.rec.at.x, e.rec.at.y, 0) - vec3(e.rec.place.x, e.rec.place.y, 0)):length() > 1.5 then unmake(e.rec.id)
+      elseif grounded(e.rec) then e.rec.at = nil carry(m) end
     elseif m and m.step == 'ready' then
-      if e.d < M.SHOW_M and e.d > M.NEVER_M and (out < M.OUT or M.dev.force == e.rec.id) and (e.d > M.FAR_M or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) and freeFor(e.rec, m.vid) then
-        local before = inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)
+      if e.d < M.SHOW_M and (e.d > M.NEVER_M or byYou(e.rec, pos, m.vid)) and (out < M.OUT or M.dev.force == e.rec.id) and (black() or e.d > M.FAR_M or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) and freeFor(e.rec, m.vid) then
+        local before = not black() and inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)
         if before then setAlpha(obj(m.vid), 0) m.fade = 0 end
         obj(m.vid):setActive(1)
         m.step, out = 'out', out + 1
         if e.rec.note == nil then e.rec.note = noteFor(e.rec) end
         note({ what = 'show', id = e.rec.id, d = e.d, seen = before, v = speed })
-      elseif e.d > M.DROP_M and not e.unmet or i == last and all > room + 2 then unmake(e.rec.id) end
+      -- (one whose car can be another wreck's is kept, as long as there's memory)
+      elseif e.d > M.DROP_M and not e.unmet and not e.rec.body or i == last and all + #depot > room + 2 then unmake(e.rec.id) end
     elseif m and m.step == 'out' then
       if e.d < M.HANDS_M + 1.5 and speed < M.CRAWL and not occupied(m.vid) then m.near = true
       elseif m.near and e.d > 25 then m.near, m.dirty = nil, m.dirty or 0 end
@@ -754,7 +1193,7 @@ local function wrecksStep(pos, cam, fwd, dt)
         m.dirty = m.dirty - dt
         if m.dirty <= 0 then
           m.dirty = nil
-          e.rec.touched = true
+          e.rec.touched, e.rec.body = true, nil          -- (no other wreck can be this car any more)
           pcall(cx.cars.read, m.vid, function(rec)
             local api = planet()
             if rec and rec.at and api then earth.stamp(rec.at, api) end
@@ -786,11 +1225,26 @@ local function wrecksStep(pos, cam, fwd, dt)
         state.seen[e.rec.id], state.heard[e.rec.id] = math.floor(cx.clock()), nil
         cx.emit('found', { kind = e.rec.place.kind, id = e.rec.place.id }, e.rec)
       end
-    elseif not m and e.d > M.NEVER_M and not stranded.going() and (e.d < M.MAKE_M or black() and M.unmet(e.rec, state)) then      -- (in the dark at the beginning: farther ones too, for the reserve)
-      if not wantMake and i <= room and free > M.KEEP_GB then wantMake = e end
-      if not wantTrade and e.d < M.TRADE_M and M.unmet(e.rec, state) then wantTrade = e end
+    elseif not m and (e.d > M.NEVER_M or byYou(e.rec, pos)) and (speed < M.CRAWL or e.d > speed * M.COMES_S) and not stranded.going() and (e.d < M.MAKE_M or black() and not planet() and M.unmet(e.rec, state)) then      -- (in the dark at the beginning: farther ones too, for the reserve)
+      -- (the car is there already, somewhere far off, as another wreck)
+      local soon = e.d < math.min(M.TRADE_M, M.soon(speed))
+      local mate = not wantHand and soon and M.mate(e.rec, e.d, asleep)
+      if mate and freeFor(e.rec) and grounded(e.rec) and (e.d > 60 or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) then wantHand = { e = e, m = mate.made } end
+      -- (one you've had your hands on is made in time wherever you come from: it must be there, with what you left in it, room or no room, and at the price of one hitch)
+      local yours = (e.rec.touched or e.rec.shape) and e.d < M.TRADE_M
+      -- (else made while you drive is only one you know of, and only if no car can be it. One before your eyes, or on whose place a car stands now, can wait: it must not keep the others from being made.)
+      if (not wantMake or yours and not wantYours) and (yours or (not has[e.rec.body or ''] or e.d < M.MUST_M and not mate) and (black() or speed < M.CRAWL or e.rec.met or state.seen[e.rec.id])
+        and i <= (black() and 1e9 or room) and all + #depot <= room) and free > M.KEEP_GB and (black() or e.d > 60 or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) and freeFor(e.rec) and grounded(e.rec) then
+        wantMake, wantYours = e, yours or wantYours
+      end
+      if not wantFirst and free > M.KEEP_GB and (black() or speed < M.CRAWL) and (e.rec.rare or e.rec.wanted) and grounded(e.rec) then wantFirst = e end
+      if not wantTrade and soon and M.unmet(e.rec, state) then wantTrade = e end
     end
   end
+  if wantHand and not busy and hand(wantHand.m, wantHand.e.rec, wantHand.e.d) then return true end
+  -- (the planet: one that has no place yet)
+  if planet() and wantTrade and not busy and freeFor(wantTrade.rec) and fromDepot(wantTrade, pos, speed > M.SLOW) then return true end
+  if wantTrade and not busy and not planet() and freeFor(wantTrade.rec) and recast(wantTrade, asleep) then return true end
   -- the next one on your way isn't made: one of the reserve, far off, takes its place, and it that one's
   if wantTrade and not busy and freeFor(wantTrade.rec) then
     for i = #list, 1, -1 do
@@ -813,9 +1267,28 @@ local function wrecksStep(pos, cam, fwd, dt)
     if on then return true end
   end
   -- (enough in reserve: a new one only when it's near)
-  if wantMake and not black() and reserve >= M.RESERVE and wantMake.d > M.MUST_M then wantMake = nil end
+  if wantMake and not wantYours and not black() and reserve >= M.RESERVE and wantMake.d > M.MUST_M then wantMake = nil end
+  -- (the planet: one that sleeps can be it when you come near)
+  if planet() and wantMake and not wantYours and not black() and (M.unmet(wantMake.rec, state) or wantMake.d > M.MUST_M) and depotReady() + #asleep > 1 then wantMake = nil end
+  -- (one that can't change places, and is worth it: before the others, and near by even on the move, once)
+  if planet() and #depot < M.SPARES and (black() or all + #depot < M.FEW) and free > M.KEEP_GB and all + #depot < room + 2 and not (wantFirst and wantFirst.d < M.MUST_M) then
+    local steady = 0
+    for _, m in pairs(made) do if m.step ~= 'making' and m.step ~= 'moving' or black() then steady = steady + 1 end end
+    if (black() and steady >= M.SEEN_FIRST or not wantMake) and makeT + dt > (black() and 0 or M.patience(speed, false, cx.menuOpen and cx.menuOpen(), calm)) and stock(pos, cam, fwd) then
+      makeT = 0
+      return true
+    end
+  end
+  if planet() and wantMake and not wantYours then
+    -- (in the dark the nearest few and the spares are enough; and no more than there's room for, or each new one sends another away)
+    local steady = 0
+    for _ in pairs(made) do steady = steady + 1 end
+    if black() and steady >= M.SEEN_FIRST or all + #depot > room then wantMake = nil end
+  end
+  local must = wantFirst and wantFirst.d < M.MUST_M
+  if wantFirst and not wantYours and (must or reserve >= 1) then wantMake = wantFirst end
   makeT = makeT + dt
-  if wantMake and makeT > (black() and 0 or M.patience(speed, reserve == 0 and dry > M.DRY_M, cx.menuOpen and cx.menuOpen(), calm)) and (wantMake.d > 60 or not inView(wantMake.p + vec3(0, 0, 0.9), cam, fwd, 2.6))
+  if wantMake and makeT > (black() and 0 or wantYours and M.REST_S or M.patience(speed, must or reserve == 0 and dry > M.DRY_M, cx.menuOpen and cx.menuOpen(), calm)) and (black() or wantMake.d > 60 or not inView(wantMake.p + vec3(0, 0, 0.9), cam, fwd, 2.6))
     and freeFor(wantMake.rec) then
     makeT = 0
     make(wantMake.rec, wantMake.d)
@@ -835,6 +1308,28 @@ local function f_place(f)
   return w and w.place or nil
 end
 
+-- The models of the cars that are in the world now, asleep or not (and yours): their files are read already.
+local function modelsHere()
+  local has, out = {}, {}
+  local function add(m) if m and wrecks.def(m) and not has[m] then has[m] = true out[#out + 1] = m end end
+  for _, m in pairs(made) do add(m.rec.model) end
+  for _, m in ipairs(depot) do add(m.rec.model) end
+  add((ownCar() or {}).model)
+  table.sort(out)
+  return out
+end
+
+-- A loose part (t, of a find f) that's only named in the plan, off a model nobody has met: off one of those here, or nil: it stays what it is. It does if it's one you look for (looked: a set of models), one of a
+-- wreck by it, or something special. Pure: read: the models whose files were read already.
+function M.offOneHere(f, t, here, read, looked, r)
+  if t.kind ~= 'part' or f.by or f.wanted or t.kg or t.put or t.piece or t.tells or not t.model or read[t.model] or looked[t.model] or #here < M.MODELS_LEAST then return nil end
+  for _, m in ipairs(here) do if m == t.model then return nil end end
+  local n = { kind = 'part', unit = t.unit, place = t.place, cond = t.cond, model = here[1 + math.floor(r() * #here)] }
+  finds.version(n, r)
+  return n
+end
+local readModels = {}
+
 local function findsStep(pos, cam, fwd)
   local cars = standing()
   -- (a car stands on it: it waits, or it would come up on the roof)
@@ -852,6 +1347,7 @@ local function findsStep(pos, cam, fwd)
       if state.finds[id] then
         profile.finds[state.finds[id].thing.key or ''] = nil
         cx.emit('found', state.finds[id].site, state.finds[id].thing)
+        state.had[state.finds[id].site or ''] = true
         state.finds[id], state.taken = nil, (state.taken or 0) + 1
       end
     else
@@ -899,7 +1395,21 @@ local function findsStep(pos, cam, fwd)
   end
   local t = best.thing
   if t.kind == 'part' and not t.kg then                  -- (only named in the plan: made now)
-    local ok, rec = pcall(loose(), t.unit, t.model, t.cond)
+    if not versions.there(t.model) then state.finds[best.id] = nil return end
+    local function whole(p)
+      finds.settle(p, true)
+      -- (off which version, and what was put on it: said in the plan; a road from before that was: any)
+      return pcall(loose(), p.unit or p.place, p.model, p.cond, (p.config or p.put) and { config = p.config, parts = p.put, piece = p.piece ~= nil or nil } or nil)
+    end
+    local looked, w = {}, package.loaded['beamngFishing/trip/wanted']
+    for _, e in ipairs(w and w.list and w.list() or {}) do looked[e.model or ''] = true end
+    local other = M.offOneHere(best, t, modelsHere(), readModels, looked, wrecks.dice((cx.trip() or {}).seed or 1, 'off' .. best.id))
+    local ok, rec
+    if other then ok, rec = whole(other) end
+    if not ok or type(rec) ~= 'table' then
+      ok, rec = whole(t)
+      readModels[t.model or ''] = true
+    end
     if not ok or type(rec) ~= 'table' then best.bad = true return end
     best.thing = rec
     t = rec
@@ -929,9 +1439,13 @@ local function adoptHeld()
   t.key, t.find = p.dropSeq, nil
   p.dropped[#p.dropped + 1] = t
   local f = state.finds[id]
+  state.had[f and f.site or ''] = true
   things[id], state.finds[id], state.taken = nil, nil, (state.taken or 0) + 1
   cx.emit('found', f and f.site, t)
 end
+
+-- What a wreck has on it that's looked for (wanted.lua's inCar), kept: a tree is read once.
+local inIt = {}
 
 ------------------------------------------------------------------------------------------
 -- an area of trip mode
@@ -942,6 +1456,7 @@ function M.setup(c)
     local ok, s = pcall(cx.water.surfaceAt, { x = x, y = y })
     return ok and s and s.z or nil
   end
+  spots.house, spots.tree = country.house, country.tree
   field.setup(c)
   stranded.setup(c, { state = function() return state end, planet = planet, stamp = function(o) return planet() and earth.stamp(o, planet()) or o end, standing = standing,
     freeAt = function(p)
@@ -977,6 +1492,7 @@ function M.setup(c)
       end
     end
   end
+  c.on('wanted', function() inIt = {} end)
   c.on('unitOff', wheel)
   c.on('unitOn', wheel)
 end
@@ -1078,9 +1594,9 @@ end
 
 function M.start(s, h)
   state, how, planned = s, h or {}, false
-  for _, k in ipairs({ 'known', 'wrecks', 'finds', 'seen', 'fields', 'heard' }) do state[k] = type(state[k]) == 'table' and state[k] or {} end
+  for _, k in ipairs({ 'known', 'wrecks', 'finds', 'seen', 'fields', 'heard', 'hinted', 'trod', 'provide', 'had' }) do state[k] = type(state[k]) == 'table' and state[k] or {} end
   made, things, flocks, lookT, makeT, lastPos, speed, log_ = {}, {}, {}, 0, 0, nil, 0, {}
-  dry, paceT, boot = M.DRY_M / 2, 0, nil
+  dry, paceT, boot, others = M.DRY_M / 2, 0, nil, nil
   scraps.forget()
   if cx.hands then cx.hands.register(drawer) cx.hands.looker(scraps) end
   if state.planned == getCurrentLevelIdentifier() then planned = true end
@@ -1094,10 +1610,28 @@ function M.start(s, h)
   refresh()
   for _, f in pairs(state.finds) do f.bad, f.out = nil, nil end
   for _, w in pairs(state.wrecks) do w.broken, w.vid = nil, nil end           -- (another session's)
+  -- (a mod taken out since: what was its is gone, the road goes on)
+  local lost = {}
+  for id, w in pairs(state.wrecks) do if not versions.there(w.model) then lost[#lost + 1] = id end end
+  for _, id in ipairs(lost) do drop(id, 'there is no such car in this game any more') end
+  for id, f in pairs(state.finds) do if f.thing.kind == 'part' and f.thing.model and not versions.there(f.thing.model) then state.finds[id] = nil end end
+  -- (a road from before there were bodies: what nobody has met yet becomes the same few cars too; whatever you know of stays as it is)
+  if planned and not planet() and not state.bodies then
+    local list, seed = {}, (cx.trip() or {}).seed or 1
+    for _, w in pairs(state.wrecks) do if w.place.kind ~= 'barn' and M.unmet(w, state) then list[#list + 1] = w end end
+    for _, w in ipairs(M.bodies(list, seed, (ownCar() or {}).model)) do
+      for id, f in pairs(state.finds) do if f.by == w.id then state.finds[id] = nil end end
+      local F = {}
+      M.furnish(seed, w.place.site, w.place, w, { share = tonumber(how.finds) or 1, gear = gearThere(), level = getCurrentLevelIdentifier() }, F)
+      for _, f in ipairs(F) do state.finds[f.id] = f end
+    end
+    state.bodies = true
+  end
   -- (roads from before 0.3.0-alpha.3: a bait there never was)
   local function real(t) if type(t) == 'table' and t.kind == 'bait' and t.id == 'corn' then t.id = 'bread' end end
   for _, f in pairs(state.finds) do real(f.thing) end
   for _, w in pairs(state.wrecks) do for _, t in ipairs(type(w.boot) == 'table' and w.boot or {}) do real(t) end end
+  studied = false
   if cx.water and cx.water.scan then pcall(cx.water.scan, os.clockhp(), true, cx.player() and cx.player().pos or nil) end
 end
 
@@ -1131,19 +1665,35 @@ local function booting()
 end
 
 function M.settling()
-  if not state or planet() then return false end
-  if not planned then return true end
+  if not state then return false end
+  local far = planet()
+  if far and not next(state.wrecks) then return country.roads() end       -- (the first places are still looked at; without roads there may be none)
+  if not far and not planned then return true end
   local reading = booting()
+  -- (a road gone on with right beside a wreck: it's there before the light, or it would only come once you had walked off)
+  for id, w in pairs(state.wrecks) do
+    local m, pl = made[id], cx.player()
+    if pl and not (m and m.step == 'out') and not (w.broken and w.broken >= 3) and (atOf(w) - pl.pos):length() < M.NEVER_M and byYou(w, pl.pos, m and m.vid) and freeGb() > M.KEEP_GB then return true end
+  end
   local n, could = 0, 0
   for _ in pairs(made) do n = n + 1 end
   local pl = cx.player()
   for _, w in pairs(state.wrecks) do if pl and not (w.broken and w.broken >= 3) then could = could + 1 end end
   local free = freeGb()
+  if far then
+    -- (as many as are kept ready, and at rest: then none has to be made before your eyes)
+    local steady = 0
+    for _, m in pairs(made) do if m.step == 'ready' or m.step == 'out' then steady = steady + 1 end end
+    local streets = #spots.near(cx.player() and cx.player().pos or vec3(0, 0, 0), 420, { roadside = true }) > 0
+    return reading or free > M.KEEP_GB and (steady < math.min(M.SEEN_FIRST, could) or streets and depotReady() < M.SPARES)
+  end
   return reading or free > M.KEEP_GB and n < math.min(M.DARK, could, M.room(free + n * M.WRECK_GB))
 end
 
 function M.stop()
   for id in pairs(made) do unmake(id) end
+  for _, m in ipairs(depot) do if obj(m.vid) then cx.cars.remove(m.rec) end end
+  depot = {}
   for id, vid in pairs(things) do
     if state and state.finds[id] then profile.finds[state.finds[id].thing.key or ''] = nil end
     cx.items.remove(vid)
@@ -1160,18 +1710,57 @@ function M.save()
 end
 
 -- Everything on the level, once it has been looked at.
+
+-- Which other cars of this game are among this road's wrecks: picked by its seed, their parts looked at once (some 50 ms a car, then it's known for good). ms: that long at most now. True: done.
+local function pickOthers(ms)
+  if not others then
+    local skip, seed = {}, (cx.trip() or {}).seed or 1
+    for _, m in ipairs(wrecks.MODELS) do skip[m.model] = true end
+    wrecks.more = {}
+    others = { at = 1, names = versions.others(skip, function(name) return spots.hash(seed, 'other' .. name) end, not cx.modCars or cx.modCars()) }
+  end
+  local t0 = os.clockhp()
+  while others.names[others.at] and #wrecks.more < M.OTHERS_N and others.at <= M.OTHERS_LOOK do
+    local name = others.names[others.at]
+    others.at = others.at + 1
+    if versions.look(name) then wrecks.more[#wrecks.more + 1] = versions.def(name) end
+    if (os.clockhp() - t0) * 1000 > ms then return false end
+  end
+  return true
+end
+
 local function planLevel(pos)
   local share = tonumber(how.finds) or 1
-  local W, F, Z = M.plan((cx.trip() or {}).seed or 1, spots.near(pos, 1e6), { level = getCurrentLevelIdentifier(), share = share, gear = gearThere(), from = { x = pos.x, y = pos.y } })
+  local W, F, Z = M.plan((cx.trip() or {}).seed or 1, spots.near(pos, 1e6), { level = getCurrentLevelIdentifier(), share = share, gear = gearThere(), from = { x = pos.x, y = pos.y }, own = (ownCar() or {}).model })
   for _, w in ipairs(W) do state.wrecks[w.id] = w end
   for _, f in ipairs(F) do state.finds[f.id] = f end
   for _, z in ipairs(Z) do state.fields[z.id] = z end
-  state.planned, planned = getCurrentLevelIdentifier(), true
+  state.planned, state.bodies, planned, studied = getCurrentLevelIdentifier(), true, true, false
+end
+
+-- Of a site's new finds (list) those there's room for beside the ones there are (M.CROWD). What lies by a wreck, what somebody looks for and a dangerous place's heart are always kept. Pure.
+function M.thin(list, there)
+  local out, at = {}, {}
+  for _, f in pairs(there) do if f.x then at[#at + 1] = f end end
+  for _, f in ipairs(list) do
+    local ok = true
+    if not (f.by or f.field or f.wanted) then
+      for _, c in ipairs(M.CROWD) do
+        local n = 0
+        for _, g in ipairs(at) do if dist2(f, g) < c[1] ^ 2 then n = n + 1 end end
+        ok = ok and n < c[2]
+      end
+    end
+    if ok then out[#out + 1], at[#at + 1] = f, f end
+  end
+  return out
 end
 
 -- On BeamNG.Earth: what came in sight, site by site.
 local function planSites(ready, pos)
   local there = {}
+  local _, lon = planet().toGeo(pos.x, pos.y, pos.z)
+  local side = lon and wrecks.side(lon) or nil
   for _, w in pairs(state.wrecks) do there[#there + 1] = { x = atOf(w).x, y = atOf(w).y } end
   for _, s in ipairs(ready) do
     if not state.known[s.id] then
@@ -1180,14 +1769,17 @@ local function planSites(ready, pos)
       for _, p in ipairs(s.places) do road = road or (p.kind == 'roadside' and (vec3(p.x, p.y, p.z) - pos):length() > 90) end
       local fields = {}
       for _, z in pairs(state.fields) do fields[#fields + 1] = z end
-      local W, F, Z = M.site((cx.trip() or {}).seed or 1, s.id, s.places, { fields = fields, mem = cx.mem and cx.mem() or nil, level = 'beamng_earth', share = tonumber(how.finds) or 1, gear = gearThere(), wrecks = there, must = #there == 0 and road })
+      local W, F, Z = M.site((cx.trip() or {}).seed or 1, s.id, s.places, { fields = fields, mem = cx.mem and cx.mem() or nil, level = 'beamng_earth', share = tonumber(how.finds) or 1, gear = gearThere(), models = modelsHere(), wrecks = there, must = #there == 0 and road, own = (ownCar() or {}).model, side = side })
       for _, w in ipairs(W) do
-        earth.stamp(w.place, planet())
-        w.place.name = s.name
-        state.wrecks[w.id] = w
-        there[#there + 1] = { x = w.place.x, y = w.place.y }
+        if not state.wrecks[w.id] then                   -- (planned a second time, and it changed places since the first: there it stays)
+          earth.stamp(w.place, planet())
+          w.place.name = s.name
+          state.wrecks[w.id] = w
+          there[#there + 1] = { x = w.place.x, y = w.place.y }
+        end
       end
-      for _, f in ipairs(F) do state.finds[f.id] = earth.stamp(f, planet()) end
+      for _, f in ipairs(M.thin(F, state.finds)) do state.finds[f.id] = earth.stamp(f, planet()) end
+      studied = false
       if Z then
         for _, g in ipairs(Z.signs) do earth.stamp(g, planet()) end
         state.fields[Z.id] = earth.stamp(Z, planet())
@@ -1201,7 +1793,8 @@ function M.onBeamNGEarthRebased(info)
   if type(info) == 'table' and info.purpose == 'teleport' then
     local ids = {}
     for id in pairs(made) do ids[#ids + 1] = id end
-    for _, id in ipairs(ids) do unmake(id, true) end
+    for i = #depot, 1, -1 do if depot[i].step ~= 'ready' then cx.cars.remove(depot[i].rec) table.remove(depot, i) end end
+    for _, id in ipairs(ids) do if not comesAlong(made[id]) then unmake(id, true) end end
     for id, vid in pairs(things) do
       if state.finds[id] then
         profile.finds[state.finds[id].thing.key or ''] = nil
@@ -1221,18 +1814,259 @@ function M.onBeamNGEarthTeleported()
   stranded.landed()
 end
 
+------------------------------------------------------------------------------------------
+-- what you look for (provide.lua, wanted.lua): it's laid out on new ground, and one can ask where there is some
+
+local function wantedOf()
+  local ok, w = pcall(require, 'beamngFishing/trip/wanted')
+  return ok and type(w) == 'table' and w.list and w or nil
+end
+local function roadKm() local c = cx.state and cx.state('career') return c and c.log and tonumber(c.log.km) or 0 end
+
+local function trodKey(x, y)
+  local api = planet()
+  if not api then return string.format('%d,%d', math.floor(x / M.TROD_M), math.floor(y / M.TROD_M)) end
+  local la, lo = api.toGeo(x, y, 0)
+  return la and string.format('g%d,%d', math.floor(la * 740), math.floor(lo * 740)) or 'g'
+end
+local function trodden(p)
+  for dx = -1, 1 do for dy = -1, 1 do if state.trod[trodKey(p.x + dx * M.TROD_M, p.y + dy * M.TROD_M)] then return true end end end
+  return false
+end
+
+-- All you look for: the marked ones, and what your car lacks that isn't marked.
+local function lookedFor(km)
+  local out, had, w = {}, {}, wantedOf()
+  for _, e in ipairs(w and w.list() or {}) do
+    out[#out + 1] = { key = e.part, part = e.part, name = e.name, model = e.model, place = e.place, piece = e.piece, config = e.config, put = e.put, km = e.km }
+    had[e.model .. '/' .. tostring(e.place)] = true
+    if e.place == 'wheel' then for c in pairs(units.WHEELS) do had[e.model .. '/wheel_' .. c] = true end end
+  end
+  local rec = ownCar()
+  if rec and obj(rec.vid) and cx.cars.units then
+    state.provide.lacks = state.provide.lacks or {}
+    for _, e in ipairs(provide.lacks(cx.cars.units(rec.vid), rec, state.provide.lacks, km)) do if not had[e.model .. '/' .. e.place] then out[#out + 1] = e end end
+  end
+  return out
+end
+
+-- Has one that was laid out for this not been met yet?
+local function waits(key)
+  for id, r in pairs(state.wrecks) do if r.wanted == key and not state.seen[id] then return true end end
+  for _, f in pairs(state.finds) do if f.wanted == key and not f.bad then return true end end
+  return false
+end
+
+-- Where it could be: new ground, some way off, by your road if there's room: a place for a car (kinds: a set) or a nook for a thing.
+local function newGround(pos, kinds, car, key)
+  local way = theWay(pos, provide.FAR_M)
+  local seed, near, best, bestS = (cx.trip() or {}).seed or 1, planet() and provide.NEAR_PLANET_M or provide.NEAR_M, nil, nil
+  for _, p in ipairs(spots.near(pos, provide.FAR_M, kinds)) do
+    local d = math.sqrt((p.x - pos.x) ^ 2 + (p.y - pos.y) ^ 2)
+    if (p.car == true) == car and d > near and not (car and p.kind == 'roadside' and kinds.hidden and p.main) and not trodden(p) and not (car and state.wrecks['w' .. p.id]) then
+      local m = way and M.beside(way, p.x, p.y, car and 40 or 250)
+      if m and m < near then m = nil end        -- (round the next corner, as the road goes)
+      local s = (m and math.abs(m - 1300) / 1000 or 3 + d / 1000) + 0.9 * wrecks.dice(seed, key .. p.id)()
+      if not bestS or s < bestS then
+        local ok = true
+        for _, w in pairs(state.wrecks) do ok = ok and (not car or (atOf(w) - vec3(p.x, p.y, p.z)):length() > 120) and (w.place.x - p.x) ^ 2 + (w.place.y - p.y) ^ 2 > 9 end
+        for _, f in pairs(ok and not car and state.finds or {}) do ok = ok and (f.x - p.x) ^ 2 + (f.y - p.y) ^ 2 > M.THINGS_APART ^ 2 end
+        if ok then best, bestS = p, s end
+      end
+    end
+  end
+  return best
+end
+
+-- One of what's looked for (e, its class: provide.lua's) is laid out. Returns what it is and where, or nil: no room for it here.
+local function layOut(e, class, pos)
+  local seed = (cx.trip() or {}).seed or 1
+  local dice = wrecks.dice(seed, 'lay' .. e.key .. ((state.provide.came[e.key] or {}).n or 0))
+  local form, version = provide.form(e, class, dice())
+  local unit = e.place == 'wheel' and 'wheel_FL' or e.place
+  local api = planet()
+  for _ = 1, 2 do
+    if form == 'loose' then
+      local p = newGround(pos, { yard = true, barn = true, station = true, camp = true }, false, e.key)
+      if p then
+        local f = { id = 'x' .. p.id, x = p.x, y = p.y, z = p.z, dx = p.dx, dy = p.dy, site = p.site, inside = p.inside, kind = p.kind, wanted = e.key,
+          thing = { kind = 'part', unit = not e.piece and unit or nil, piece = e.piece and e.place or nil, place = e.place, model = e.model, part = e.part, config = e.config, put = e.put, cond = math.floor(dice(0.5, 0.92) * 100) / 100 } }
+        state.finds[f.id] = api and earth.stamp(f, api) or f
+        return 'loose', p
+      end
+    else
+      local p = newGround(pos, class == 'race' and { barn = true, ['end'] = true, yard = true, roadside = true, hidden = true } or { roadside = true, lot = true, yard = true, ['end'] = true }, true, e.key)
+      local rec = p and wrecks.make(seed, p, getCurrentLevelIdentifier(), nil, { model = e.model, version = version, whole = true, put = not (version and e.lack) and e.put or nil, with = not e.piece and { [unit] = true } or nil })
+      if rec then
+        for _, k in ipairs({ 'x', 'y', 'z', 'dx', 'dy', 'ux', 'uy', 'uz', 'edge' }) do rec.place[k] = p[k] end
+        rec.wanted = e.key
+        local F = {}
+        M.furnish(seed, p.site, p, rec, { share = tonumber(how.finds) or 1, gear = gearThere(), level = getCurrentLevelIdentifier() }, F)
+        if api then earth.stamp(rec.place, api) end
+        state.wrecks[rec.id] = rec
+        for _, f in ipairs(F) do state.finds[f.id] = api and earth.stamp(f, api) or f end
+        return 'wreck', p
+      end
+    end
+    form = form == 'loose' and 'wreck' or 'loose'
+  end
+end
+
+-- What's planned but not known yet (which parts a rare one has, which version a better part is off) is looked up while nobody feels it, the nearest first; what was learnt is written down.
+local function study(pos, dt)
+  studyT = studyT + dt
+  if studied and not black() or studyT < (black() and 0 or M.STUDY_S) then return end
+  if not (black() or cx.menuOpen and cx.menuOpen() or speed < M.SLOW and calm > 1.5) then return end
+  studyT = 0
+  local best, bestD, id, what
+  for _, r in pairs(state.wrecks) do
+    if r.rare and not r.prize then
+      local d = (atOf(r) - pos):length()
+      if not bestD or d < bestD then best, bestD, what = r, d, 'wreck' end
+    end
+  end
+  for _, f in pairs(best and {} or state.finds) do
+    if f.thing.better then
+      local d = (f.x - pos.x) ^ 2 + (f.y - pos.y) ^ 2
+      if not bestD or d < bestD then best, bestD, what = f.thing, d, 'part' end
+    end
+  end
+  if not best then studied = true versions.save() return end
+  if what == 'wreck' then
+    if settle(best) then return end
+    id = best.config
+  else
+    local done, need = finds.settle(best)
+    if done then return end
+    id = need
+  end
+  versions.study(best.model, id, black() and 40 or 8)
+end
+
+-- Asked now and then while you're on the road: does something turn up?
+local function provideStep(pos)
+  state.trod[trodKey(pos.x, pos.y)] = true
+  local km, s = roadKm(), state.provide
+  if s.at and math.floor(km / provide.STEP_KM) == math.floor(s.at / provide.STEP_KM) then return end
+  local e, class, at = provide.due(lookedFor(km), km, s, (cx.trip() or {}).seed or 1, waits)
+  if not e then return end
+  local form, p = layOut(e, class, pos)
+  -- (no room for it here: it's asked again on the next stretch)
+  if not form then return end
+  provide.came(s, e.key, at)
+  note({ what = 'provide', id = e.key, form = form, class = class, d = (vec3(p.x, p.y, p.z) - pos):length() })
+end
+
+-- What part a planned thing is, before it is made (its version's own; what was put on it): { part, tree }, or nil: not known.
+local partOf = {}
+local reads = 0                    -- cars' trees that may still be read in this call: each new one takes a while
+local function named(t)
+  if t.better then
+    if reads < 1 then return nil end
+    reads = reads - 1
+    if not finds.settle(t, true) then return nil end
+  end
+  if t.part then return { kind = 'camp', id = 'part', unit = t.unit, piece = t.piece, model = t.model, part = t.part, tree = select(2, next(t.put or {})) } end
+  if not (t.config and t.unit and cx.cars.configOf) then return nil end
+  local key = t.model .. '/' .. t.config .. '/' .. t.unit
+  if partOf[key] == nil then
+    if reads < 1 then return nil end                     -- (another time)
+    reads = reads - 1
+    local ok, c = pcall(cx.cars.configOf, { model = t.model, config = t.config })
+    local u = ok and c and units.list(c.partsTree, t.model)[t.unit]
+    partOf[key] = u and u.part ~= '' and { kind = 'camp', id = 'part', unit = t.unit, model = t.model, part = u.part, tree = units.slim(u.slot) } or false
+  end
+  return partOf[key] or nil
+end
+
+local function wantedIn(rec, w)
+  local c = inIt[rec.id]
+  if not c or c.rec ~= rec or c.touched ~= rec.touched or c.shape ~= rec.shape then
+    if reads < 1 then return {} end
+    reads = reads - 1
+    local ok, l = pcall(w.inCar, rec)
+    c = { rec = rec, touched = rec.touched, shape = rec.shape, list = ok and l or {} }
+    inIt[rec.id] = c
+  end
+  return c.list
+end
+
+-- What you look for within radius of pos, wherever it is, in the world or only planned: { { x, y, z, m, model, unit or piece, part, want = wanted.lua's entry, item = the thing's id, car = the car's vehicle id
+-- (neither: not in the world yet), wreck = its record's id, find = its id } ... }, the nearest first. What it names is really there and stays there. Cheap: it reads one car's parts tree at most in a call, so the first few calls near many
+-- may not know them all yet. all: every loose part, looked for or not (want: nil).
+function M.partsNear(pos, radius, all)
+  local out, w = {}, wantedOf()
+  if not state or not (w or all) then return out end
+  local models = {}
+  for _, e in ipairs(w and w.list() or {}) do models[e.model] = true end
+  if not next(models) and not all then return out end
+  reads = 1
+  for id, r in pairs(state.wrecks) do
+    local m = made[id]
+    local p = m and m.step == 'out' and obj(m.vid) and obj(m.vid):getPosition() or atOf(r)
+    local d = (vec3(p) - pos):length()
+    if d < radius and models[r.model] and not (r.broken and r.broken >= 3) then
+      for _, h in ipairs(wantedIn(r, w)) do
+        local e = h.want
+        r.told = true                                    -- (from now on it stays where it is)
+        out[#out + 1] = { x = p.x, y = p.y, z = p.z, m = d, model = r.model, unit = not e.piece and h.place or nil, piece = e.piece and h.place or nil, part = e.part, want = e, car = m and m.step == 'out' and m.vid or nil, wreck = id }
+      end
+    end
+  end
+  for id, f in pairs(state.finds) do
+    local t = f.thing
+    if (t.kind == 'part' or t.id == 'part') and not f.bad then
+      local fr = things[id] and cx.items.frame(things[id])
+      local p = fr and fr.centre or f
+      local d = (vec3(p.x, p.y, p.z) - pos):length()
+      local r = d < radius and (t.kg and t or (all or models[t.model]) and named(t))
+      local e = r and w and w.match(r) or nil
+      if r and (e or all) then
+        out[#out + 1] = { x = p.x, y = p.y, z = p.z, m = d, model = r.model, unit = r.unit, piece = r.piece, part = r.part, want = e, item = things[id], find = id }
+      end
+    end
+  end
+  table.sort(out, function(a, b) return a.m < b.m end)
+  return out
+end
+
+-- The nearest of what's looked for that lies ahead, for a note, the radio, No. 7: { key, name, unit, m, far = '1.2 km NE', kind (of the place), car = the wreck's id (nil: it lies about), x, y, z }; or nil. least: m, no nearer.
+function M.wantedAhead(pos, far, least)
+  pos = pos or cx.player() and cx.player().pos
+  if not (state and pos) then return nil end
+  for _, h in ipairs(M.partsNear(vec3(pos), far or scraps.FAR_M)) do
+    if h.want and h.m > (least or scraps.NEAR_M) and not (h.wreck and state.seen[h.wreck]) then
+      local f = h.find and state.finds[h.find]
+      return { key = h.part, name = h.want.name, unit = h.unit, m = h.m, far = market.where(h.m, h.x - pos.x, h.y - pos.y), kind = h.wreck and state.wrecks[h.wreck].place.kind or f and f.kind or 'yard', car = h.wreck, x = h.x, y = h.y, z = h.z }
+    end
+  end
+end
+
 function M.update(dt, pl, dtReal)
   if not state or not pl then return end
   if planet() then
-    local ready = earth.work(3, vec3(pl.pos), planet(), state.known)
+    if black() or speed < M.SLOW then pickOthers(1) end
+    -- (gone on with a road: the country round here is looked at again, though what stands in it is planned already: a tow, those who stopped, the spares need its places)
+    local ready = earth.work(3, vec3(pl.pos), planet())
     if ready then planSites(ready, vec3(pl.pos)) end
   elseif not planned then
-    if spots.work(black() and 60 or 6) then planLevel(vec3(pl.pos)) end
+    if spots.work(black() and 60 or 6) and pickOthers(black() and 60 or 6) then planLevel(vec3(pl.pos)) end
     return
   end
   if M.dev.show then M.debug() end
   if dt <= 0 then return end
   adoptHeld()
+  tidyT = tidyT + dt
+  if tidyT >= M.TIDY_S then
+    tidyT = 0
+    if planet() then
+      local went, sites = M.tidy(state, pl.pos)
+      local p = cx.P()
+      for _, id in ipairs(went) do if type(p.cars) == 'table' then p.cars[id] = nil end end
+      earth.anew(sites)
+      if #went > 0 then studied = false end
+    end
+  end
   field.update(dt, pl, state)
   stranded.update(dt, pl)
   scraps.update(dt)
@@ -1257,6 +2091,8 @@ function M.update(dt, pl, dtReal)
   lookT = 0
   calm = lastFwd and fwd:dot(lastFwd) > 0.99985 and calm + step or 0       -- (one degree)
   lastFwd = vec3(fwd)
+  if speed > M.SLOW then provideStep(vec3(pl.pos)) end
+  study(vec3(pl.pos), step)
   if wrecksStep(vec3(pl.pos), cam, fwd, step) then return end
   findsStep(vec3(pl.pos), cam, fwd)
 end
@@ -1348,7 +2184,7 @@ function M.dev.made()
   end
   local n = 0
   for _ in pairs(things) do n = n + 1 end
-  out.things = n
+  out.things, out.depot = n, #depot
   return out
 end
 -- The nearest wreck of a state (nil: any) to you: its record's id, place, m away.

@@ -21,6 +21,7 @@ M.OPEN_S = 0.7              -- s its hatch stands open for a bite
 M.OPEN_DEG = 105
 M.NEEDLE_DEG = 240
 M.SHOW_M = 60               -- m: farther than this it's drawn as one piece, still
+M.WATCH_M = 6              -- m: nearer to one that cooks, you're somebody who watches it
 M.HEAR_M = 45
 
 local cx, robot
@@ -80,6 +81,15 @@ function M.near(p, m)
     end
   end
   return best
+end
+
+-- Does one cook where you see and hear it?
+function M.cooksNear(pl)
+  for id, it in pairs(items.all()) do
+    local f = it.kind == M.KIND and pl and rules.cooking(rules.normalize(it.data)) and items.frame(id)
+    if f and (f.centre - pl.pos):length() < M.WATCH_M then return true end
+  end
+  return false
 end
 
 -- The part of it under your eyes: 'hatch', 'valve', 'socket', 'tap' or 'body'.
@@ -437,6 +447,7 @@ local function rot(v, axis, ang)                         -- (v turned round a un
   return v * c + axis:cross(v) * s + axis * (axis:dot(v) * (1 - c))
 end
 
+M.DISPLAY_S = 0.35         -- s between two numbers on its display (plugged in, ten go by in a second: each is a shape of its own, and none was seen)
 -- What its display says: three characters (0-9, e, h, o, t, dash), or nil: dark.
 local GARBLED = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'e', 'h', 'o', 't', 'dash' }
 local function display(r, a)
@@ -449,6 +460,7 @@ local function display(r, a)
   local code = r.choke and '04' or (r.bones or 0) >= 1 and '07' or a.on and (r.bar or 0) >= rules.DANGER and '01'
   if code then return a.t % 1 < 0.7 and { 'e', code:sub(1, 1), code:sub(2, 2) } or nil end
   local n = math.floor(100 * (r.cell or 0) + 0.5)
+  if n ~= a.n and a.n and a.nAt and a.t >= a.nAt and a.t - a.nAt < M.DISPLAY_S then n = a.n elseif n ~= a.n then a.n, a.nAt = n, a.t end
   if n <= 0 and not a.on then return nil end
   local out, text = {}, string.format('%3d', n)
   for i = 1, 3 do

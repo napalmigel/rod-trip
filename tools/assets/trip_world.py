@@ -1,5 +1,5 @@
 """What people left by the road (mod/.../beamngFishing/trip/gear_world.lua): a warning triangle, a wheel cover, a car radio, a cable's
-copper, a power bank, a mug, a hi-vis vest, a child seat, a stop sign, a catalytic converter, a charging cable; and the crows that sit on wrecks (EXTRA: trip/crows.lua draws them). Metres, Z up, standing on z = 0, facing +y.
+copper, a power bank, a mug, a hi-vis vest, a car's dust cover, a child seat, a stop sign, a catalytic converter, a charging cable; and the crows that sit on wrecks (EXTRA: trip/crows.lua draws them). Metres, Z up, standing on z = 0, facing +y.
 Round things of bone and feather are solids of capsules run together, as the ducks are (ducks.py)."""
 import math
 
@@ -34,6 +34,8 @@ STEEL = mat('bfish_mug_steel', '#a9adb0', 0.9, 0.3)
 MUGC = mat('bfish_mug_coat', '#2f5d62', 0.1, 0.55)
 RUBBER = mat('bfish_mug_lid', '#17181a', 0.0, 0.6)
 VIS = mat('bfish_vest_yellow', '#c8e017', 0.0, 0.85)
+SHEET = mat('bfish_cover_cloth', '#8d9297', 0.0, 0.92)
+HEM = mat('bfish_cover_hem', '#3a3d41', 0.0, 0.9)
 STRIP = mat('bfish_vest_strip', '#b9bdc0', 0.35, 0.32)
 SEATP = mat('bfish_cs_shell', '#2b2d31', 0.0, 0.55)
 SEATC = mat('bfish_cs_cloth', '#5d6670', 0.0, 0.95)
@@ -230,6 +232,25 @@ def vest():
     for u0, u1 in ((0.20, 0.36), (0.62, 0.78)):
         sheet(m, lambda u, v, u0=u0, u1=u1: top(u0 + (u1 - u0) * u, 0.03 + 0.94 * v), 5, 18, STRIP, 0.3, 0.002)
     sheet(m, lambda u, v: top(0.03 + 0.94 * u, 0.30 + 0.17 * v), 22, 4, STRIP, 0.3, 0.002)
+    return m
+
+
+def carcover():
+    """A car's dust cover, pulled off and let fall: a slumped heap of thin cloth, folds running down it, its elastic hem coming out on one side."""
+    m = Mesh('carcover')
+    from camp_shapes import sheet
+
+    def heap(u, v):
+        a, r = u * 2 * math.pi, v
+        out = 0.40 * r * (1 + 0.16 * math.sin(2 * a + 0.6) + 0.09 * math.sin(5 * a + 1.9) + 0.045 * math.sin(11 * a))
+        fold = 0.5 + 0.5 * math.sin(9 * a + 5 * r + 1.4 * math.sin(3 * a))
+        lump = 0.5 + 0.5 * math.sin(2.2 * a + 7 * r)
+        z = 0.20 * (1 - r ** 1.7) * (0.80 + 0.20 * lump) + 0.050 * fold * r * (1 - r) * 3.2 + 0.020 * math.sin(4 * a + 9 * r) * (1 - r)
+        return (out * math.cos(a) * 1.18, out * math.sin(a) * 0.92, max(0.004, z + 0.004))
+    sheet(m, heap, 72, 16, SHEET, 0.3, 0.004)
+    # the hem: a rope of gathered cloth that slid out of the heap
+    pts = [(0.30 + 0.17 * math.sin(t * 2.6), -0.34 + 0.62 * t, 0.022 + 0.010 * math.sin(t * 17)) for t in [i / 26 for i in range(27)]]
+    pipe(m, pts, 0.0165, HEM, 7)
     return m
 
 
@@ -486,6 +507,7 @@ ITEMS = {
     'powerbank': {'mesh': powerbank, 'mass': 0.4, 'title': 'Power bank', 'cage_args': (0.0, 0.025)},
     'mug': {'mesh': mug, 'mass': 0.35, 'title': 'Travel mug', 'cage_args': (0.0, 0.03)},
     'vest': {'mesh': vest, 'mass': 0.3, 'title': 'Hi-vis vest', 'cage_args': (0.0, 0.03)},
+    'carcover': {'mesh': carcover, 'mass': 3.1, 'title': 'Car cover', 'cage_args': (0.0, 0.03)},
     'childseat': {'mesh': childseat, 'mass': 5.2, 'title': 'Child seat'},
     'roadsign': {'mesh': roadsign, 'mass': 3.4, 'title': 'Stop sign', 'cage_args': (0.0, 0.03)},
     'catalyst': {'mesh': catalyst, 'mass': 4.6, 'title': 'Catalytic converter', 'cage_args': (0.0, 0.03)},

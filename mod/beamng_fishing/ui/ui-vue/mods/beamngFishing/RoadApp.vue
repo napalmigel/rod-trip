@@ -14,7 +14,7 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
     <div v-if="c.goal" class="tr-card goal">
       <span class="tr-lab">Drive to</span>
       <b>{{ c.goal.name }}</b>
-      <span>{{ c.goal.d }} from here, as the crow flies</span>
+      <span>{{ c.goal.d }} {{ c.goal.road ? 'to drive from here' : 'from here, as the crow flies' }}</span>
       <button class="tr-btn" @click="$emit('do', 'gps')">Show me the road</button>
     </div>
     <div v-else-if="c.looking" class="tr-card goal">
@@ -38,6 +38,14 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
       <small v-if="c.car.habit" class="tr-habit">{{ c.car.habit }}</small>
       <div v-for="l in levels" :key="l[0]" class="tr-lv" :class="{ low: l[1] < 0.25 }"><span>{{ l[0] }}</span><i><u :style="{ width: Math.max(2, 100 * l[1]) + '%' }"></u></i></div>
     </div>
+
+    <template v-if="arr(c.wanted).length || arr(c.orders).length">
+      <div class="tr-lab out">Parts</div>
+      <div class="tr-list">
+        <div v-for="(o, i) in arr(c.orders)" :key="'o' + i" class="tr-li"><span class="tr-t">{{ o.name }}<small>{{ o.line }}</small></span><small>ordered</small></div>
+        <div v-for="(w, i) in arr(c.wanted)" :key="'w' + i" class="tr-li"><span class="tr-t">{{ w.name }}<small v-if="w.car">For your {{ w.car }}</small></span><small>wanted</small></div>
+      </div>
+    </template>
 
     <template v-if="arr(c.wrecks).length">
       <div class="tr-lab out">Wrecks you have seen</div>

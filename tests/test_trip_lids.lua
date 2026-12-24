@@ -33,6 +33,27 @@ local function world()
     { id = 'bonnet', kind = 'bonnet', name = 'Bonnet', state = 'open', engine = true, tris = { 4, 5, 6 } } })
 end
 
+-- What holds a sound lid up is said: you, a thing by its name, another car, else just that there is something.
+function T.whatIsInTheWay()
+  world()
+  local said, sound
+  local at = { [7] = vec3(0, 0, 0), [1] = vec3(9, 0, 0), [20] = vec3(0, 3, 0), [21] = vec3(6, 3, 0), [30] = vec3(1, 2.5, 0) }
+  be.getObjectByID = function(_, id) return at[id] and { getId = function() return id end, getPosition = function() return at[id] end, getNodePosition = function(_, n) return vec3(nodes[n]) end } or nil end
+  local was, items = getPlayerVehicle, require('beamngFishing/items')
+  local get = items.get
+  getPlayerVehicle = function() return { getId = function() return 1 end } end
+  items.get = function(id) return id == 20 and { kind = 'part', data = { name = 'Engine' } } or id == 21 and { kind = 'camp', data = { id = 'jack', name = 'Jack and stands' } } or nil end
+  lids.setup({ active = function() return on end, banner = function(s) said = s end, sfx = { play = function(s) sound = s end } }, function(id, s) cmds[#cmds + 1] = id .. ' ' .. s end,
+    function(id) return id == 30 and 'Moonhawk' or 'Covet' end)
+  lids.heldUp(7, { id = 'boot', who = { 21, 20 } }) h.eq(said, 'The engine is in the way of the boot', 'the nearer one') h.eq(sound, 'thud')
+  lids.heldUp(7, { id = 'boot', who = { 20, 1 } }) h.eq(said, 'You are in the way of the boot')
+  lids.heldUp(7, { id = 'boot', who = { 30 } }) h.eq(said, 'The Moonhawk is in the way of the boot')
+  lids.heldUp(7, { id = 'bonnet', who = {} }) h.eq(said, 'Something is in the way of the bonnet')
+  said = nil
+  lids.heldUp(7, { id = 'none', who = {} }) lids.heldUp(8, { id = 'boot', who = {} }) h.eq(said, nil)
+  getPlayerVehicle, items.get = was, get
+end
+
 function T.theTrianglesComeOnce()
   world()
   lids.says(7, { { id = 'boot', kind = 'boot', name = 'Boot', state = 'open' }, { id = 'bonnet', kind = 'bonnet', name = 'Bonnet', state = 'gone', engine = true } })

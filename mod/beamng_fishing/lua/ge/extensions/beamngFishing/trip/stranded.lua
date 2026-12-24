@@ -12,6 +12,7 @@ local pockets = require('beamngFishing/pockets')
 local stow = require('beamngFishing/stow')
 local camp = require('beamngFishing/camp')
 local spots = require('beamngFishing/trip/spots')
+local country = require('beamngFishing/trip/planet')
 
 local M = {}
 
@@ -325,6 +326,7 @@ local function bay(at, fine)
   if best then return best end
   -- (nothing looked at there yet: beside the nearest road, felt for now)
   local ok, p = try('a road there', function()
+    if not country.roads() then return nil end
     local a, b = map.findClosestRoad(at, 200)
     local nodes = map.getMap().nodes
     local A, B = nodes[a], nodes[b]
@@ -395,8 +397,9 @@ local function newLoan(p, api, had, to)
   local q = quatFromDir(f * -1, up)
   local rec = { id = 'lent' .. s.n, model = m.id, config = m.config, name = m.name, full = string.format("%s '%02d", m.name, m.year % 100), year = m.year, owner = 'lent', km = 140000 + math.floor(r('km') * 130000),
     looks = 0.55 + 0.25 * r('looks'), paint = { baseColor = { c[1], c[2], c[3], 1 }, metallic = 0, roughness = 0.7, clearcoat = 0.1, clearcoatRoughness = 0.8 },
-    fluids = { fuel = 0.45, oil = 0.7, coolant = 0.9, water = 0.2, battery = 0.85 }, engine = { gasket = false, rings = false, bearings = false, wear = 0.3 }, units = {},
+    fluids = { fuel = 0.45, oil = 0.7, coolant = 0.9, water = 0.2, battery = 0.85 }, engine = { gasket = false, rings = false, bearings = false }, units = {},
     at = { x = p.x, y = p.y, z = p.z + 0.35, qx = q.x, qy = q.y, qz = q.z, qw = q.w, level = getCurrentLevelIdentifier() } }
+  rec.engine.km = rec.km
   if api then world.stamp(rec.at) end
   mine()[rec.id] = rec
   local vid = cx.cars.spawn(rec)
@@ -577,7 +580,8 @@ local function hold()
   local due = now - (l.dark or l.t0) > l.most
   if l.step == 'landed' then
     local pl = cx.player()
-    local near = pl and select(2, try('a road here', function() return map.findClosestRoad(vec3(pl.pos), 350) end))
+    -- (till they're this place's roads, the map's are those you came from: you'd be put into the air)
+    local near = pl and country.roads() and select(2, try('a road here', function() return map.findClosestRoad(vec3(pl.pos), 350) end))
     if pl and (near and now - l.at > 1 or now - l.at > M.ROAD_S or due) then
       local at = vec3(pl.pos)
       if near then
@@ -679,7 +683,7 @@ local function lateLoan(pl)
   local o = M.owed
   o.t = o.t + 1
   if st().loan or o.t > M.LATE_S then M.owed = nil return end
-  if o.t % 3 ~= 0 or not pl.walking then return end
+  if o.t % 3 ~= 0 or not pl.walking or not country.roads() then return end
   local f = core_camera.getForward()
   local function fine(p)
     local d = flat(p, pl.pos)

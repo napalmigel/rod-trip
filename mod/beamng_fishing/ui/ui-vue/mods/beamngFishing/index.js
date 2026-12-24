@@ -1,9 +1,10 @@
-// Rod Trip: the inventory, the phone and the first start's window, each a screen of its own (a route, ui/ui-vue/mods/README.md
+// Rod Trip: the inventory, the phone, the parts catalogue and the first start's window, each a screen of its own (a route, ui/ui-vue/mods/README.md
 // "Standalone routes"), opened by its key through beamngFishing_core.toggleMenu and togglePhone
-// (lua/ge/extensions/beamngFishing/core.lua MENU_ROUTE, PHONE_ROUTE).
+// (lua/ge/extensions/beamngFishing/core.lua MENU_ROUTE, PHONE_ROUTE, BOOK_ROUTE).
 import { useBridge } from "@/bridge"
 import TackleBox from "./TackleBox.vue"
 import Phone from "./Phone.vue"
+import Book from "./Book.vue"
 import Start from "./Start.vue"
 
 const SOURCE = "beamngFishing.routes"
@@ -30,6 +31,19 @@ const routes = [
       infoBar: { visible: false },
       luaRoute: {
         title: "Phone",
+        backTarget: "play",
+      },
+    },
+  },
+  {
+    path: "/beamng-fishing-book",
+    name: "beamngFishingBook",
+    component: Book,
+    meta: {
+      topBar: { visible: false },
+      infoBar: { visible: false },
+      luaRoute: {
+        title: "Parts catalogue",
         backTarget: "play",
       },
     },

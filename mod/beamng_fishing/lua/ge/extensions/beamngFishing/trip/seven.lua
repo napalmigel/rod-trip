@@ -61,12 +61,12 @@ function M.car(p)
   local units = {}
   for _, u in ipairs({ 'engine', 'gearbox', 'radiator', 'exhaust', 'fueltank', 'wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR', 'susp_F', 'susp_R', 'bonnet', 'boot', 'door_FR', 'bumper_F', 'bumper_R',
     'wing_L', 'wing_R', 'seat_FL', 'seat_FR', 'headlight_L', 'headlight_R', 'windscreen' }) do units[u] = { cond = 0.82, km = 412000 } end
-  units.engine.cond, units.radiator.cond = 0.95, 0.9
+  units.engine, units.radiator.cond = { cond = 0.88, km = 86000 }, 0.9          -- (not its first)
   units.door_FL = { cond = 0, km = 412000, gone = true }
   return { id = M.ID, model = 'covet', config = '15zxi_M', owner = 'world', name = "No. 7's Covet", full = "No. 7's Covet", year = 1991, state = 'abandoned', how = 'parked, for good', off = { 'door_FL' },
     units = units, km = 412000, looks = 0.45, good = 'engine', habit = 'greets', seed = 7,
     paint = { baseColor = { 0.42, 0.10, 0.06, 1 }, metallic = 0, roughness = 0.8, clearcoat = 0.05, clearcoatRoughness = 0.9 },
-    fluids = { fuel = 0.45, oil = 0.85, coolant = 0.8, water = 0.1, battery = 0.55 }, engine = { gasket = false, rings = false, bearings = false, wear = 0.12 },
+    fluids = { fuel = 0.45, oil = 0.85, coolant = 0.8, water = 0.1, battery = 0.55 }, engine = { gasket = false, rings = false, bearings = false, km = 86000 },
     dress = { hits = {}, flat = {}, open = {} }, place = { id = M.ID, kind = p.kind, site = M.ID, x = p.x, y = p.y, z = p.z, dx = p.dx, dy = p.dy, ux = p.ux, uy = p.uy, uz = p.uz } }
 end
 

@@ -216,6 +216,8 @@ def render_icons(bpy, meshes):
             d = Vector((0.25, 0.1, 1.0)).normalized()        # a flatfish from above
         elif name == 'bait_bread':
             d = Vector((0.35, -1.0, 0.45)).normalized()
+        elif name == 'camp_catalogue':
+            d = Vector((0.16, -0.5, 1.0)).normalized()       # its cover, the right way up
         elif name.startswith('fish_'):
             d = Vector((1.0, 0.18, 0.32)).normalized()       # the fish's side, a little from the front and above
         else:

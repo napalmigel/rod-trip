@@ -9,6 +9,7 @@
 --   use(vid, which, open)   open it (true), shut it (false), the other way (nil)
 --   list(vid)            { { id, kind, name, state, engine, tied, tris = { node ids, three a triangle } } ... }
 --   hit(from, way, m)    the lid a ray meets first within m: { car, lid, d }, or nil
+-- A sound lid that something holds up isn't forced: the car tells whom it touched, and a line says what is in the way.
 local items = require('beamngFishing/items')
 local trunk = require('beamngFishing/trunk')
 
@@ -40,19 +41,56 @@ local function lidsOf(id)
   return cars[id]
 end
 
+local function find(id, which)
+  for _, l in ipairs(lidsOf(id) or {}) do if l.id == which or (which == 'engine' and l.engine) then return l end end
+end
+
+-- What holds a lid up, in a line. who: what the lid touched, { 'you' | 'engine', 'Bruckell Moonhawk' ... } (none: a wall, or nobody knows).
+function M.heldLine(lid, who)
+  local what = lid:lower()
+  for _, w in ipairs(who) do if w == 'you' then return 'You are in the way of the ' .. what end end
+  return who[1] and string.format('The %s is in the way of the %s', who[1], what) or 'Something is in the way of the ' .. what
+end
+
+-- By their vehicles' ids; the one nearest to the lid first.
+local function names(id, lid, ids)
+  local you, o, out = getPlayerVehicle and getPlayerVehicle(0), be:getObjectByID(id), {}
+  local at = vec3(0, 0, 0)
+  for i = 1, #lid.tris do at = at + o:getNodePosition(lid.tris[i]) end
+  at = vec3(o:getPosition()) + at / math.max(1, #lid.tris)
+  for _, k in ipairs(ids or {}) do
+    local x = be:getObjectByID(k)
+    if x and k ~= id then
+      local it = items.get(k)
+      local thing = it and (it.data and it.data.name or require('beamngFishing/sharing').title(it.kind, it.data))
+      local name = you and you:getId() == k and 'you' or thing and thing:sub(1, 1):lower() .. thing:sub(2) or nameOf(k)
+      out[#out + 1] = { name, (vec3(x:getPosition()) - at):length() }
+    end
+  end
+  table.sort(out, function(a, b) return a[2] < b[2] end)
+  for i, e in ipairs(out) do out[i] = e[1] end
+  return out
+end
+
+-- (held: { id = a lid's, who = { vehicle ids } })
+function M.heldUp(id, held)
+  local l = find(id, held.id)
+  if not (l and be:getObjectByID(id)) then return end
+  cx.sfx.play('thud', 0.35)
+  local ok, who = pcall(names, id, l, held.who)
+  cx.banner(M.heldLine(l.name, ok and who or {}))
+end
+
 -- A car's words on its lids: the triangles come once, the states often.
 function M.says(id, list)
   local had = {}
   for _, l in ipairs(lidsOf(id) or {}) do had[l.id] = l end
   for _, l in ipairs(list) do
-    l.tris = l.tris or had[l.id] and had[l.id].tris
+    l.tris, l.hinge = l.tris or had[l.id] and had[l.id].tris, l.hinge or had[l.id] and had[l.id].hinge
+    l.prop = had[l.id] and had[l.id].tris == l.tris and had[l.id].prop or nil
     if not l.tris then return end                      -- (its triangles aren't here yet: they come with the next words)
   end
   cars[id], made[id] = list, dataOf(id)
-end
-
-local function find(id, which)
-  for _, l in ipairs(lidsOf(id) or {}) do if l.id == which or (which == 'engine' and l.engine) then return l end end
 end
 
 function M.state(id, which)
@@ -64,6 +102,14 @@ function M.get(id, which) return find(id, which) end
 function M.known(id) return lidsOf(id) ~= nil end
 function M.drop(id) cars[id], made[id] = nil, nil end
 function M.clear() cars, made = {}, {} end
+
+-- Something stands up out of the boot: its lid comes down on that and stays ajar, rad: so far (0: nothing in its way). It follows from what lies there (outing.lua, ajar.lua).
+function M.prop(id, which, rad)
+  local l = find(id, which)
+  if not l or l.state == 'gone' then return end
+  l.prop = rad > 0 and rad or nil
+  tell(id, string.format('bfishLids.prop(%q,%.3f)', l.id, rad))
+end
 
 function M.use(id, which, open)
   local l = find(id, which)
@@ -148,7 +194,7 @@ function M.looker.look(camPos, camFwd, carrying)
   local l, bare = h.lid, not carrying
   local what = l.name:lower()
   if l.state == 'shut' then
-    local s = { name = bare and l.name or nil, detail = nameOf(h.car), keys = { { key = 'E', text = 'Open the ' .. what } }, lid = l,
+    local s = { name = bare and l.name or nil, detail = nameOf(h.car) .. (l.ajar and ' · ajar' or ''), keys = { { key = 'E', text = 'Open the ' .. what } }, lid = l,
       use = function() M.use(h.car, l.id, true) end }
     local a = bare and M.push and M.push.at(camPos, camFwd, h.car)       -- (its end, to be leaned on)
     return a and M.push.add(s, a) or s

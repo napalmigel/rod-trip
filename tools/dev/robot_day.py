@@ -17,9 +17,9 @@ return function(min, act, trouble)
   for _ = 1, math.max(1, min * 6) do
     local a = { speed = act.speed, kg = act.kg, seated = act.seated, tool = act.tool, fight = act.fight, wet = act.wet, asleep = act.asleep, trouble = trouble }
     if act.lighter then
-      local give, draw = body.lighter(s)
+      local give, draw = body.lighter(s, act.engine)
       a.plugged = give
-      car = math.max(0, math.min(1, car - draw * 10 + (act.engine and 1 / 1800 * 10 or 0)))
+      car = math.max(0, math.min(1, car - draw * 10 + (act.engine and 1 / 1000 * 10 or 0)))
     end
     for _, e in ipairs(body.live(s, 10, a)) do said[#said + 1] = e end
     if s.charge <= 0 then body.boot(s) end

@@ -22,6 +22,9 @@ M.FLOP_EVERY_S = 0.8        -- s between updates of a fish's flopping (its stren
 M.STUN_S = 2.5              -- s a fish lies still when set down or dropped, before it starts for the water
 M.CAUGHT_S = 0.6            -- s a carried item can lag far behind the hands (caught on a boot's lip, a wall) before it's
                             -- simply put in them
+
+M.COMES_S = 0.8             -- s a thing may take from your hands to its place in a car; then it's simply there
+M.FALL_S = 4                -- s after it was let go: it may still be on its way into a car
 M.SETTLE_S = 0.6            -- s an item lies still in a car before it's tied to its place there
 M.TETHER_BREAK = 1.2        -- m from that place and the rope lets go (it fell out, the car drove off)
 M.CAR_JUMP_M = 0.8          -- m a frame more than the car's speed explains: it was reset, recovered or teleported, not
@@ -81,6 +84,13 @@ function M.setHooks(probe, event)
 end
 
 function M.setDeck(fn) onDeck = fn end
+
+-- adopt(id, item, car, frame): a thing came to rest in a car: true: it's packed there now, gone from the world; 'body': it's in the car, and stays here to show it; else it's only
+-- tied to its place. disown(id, item): one that's here to show it leaves the car by itself. uses(kind): one that can be used where it lies (outing.lua).
+-- land(id, item, frame): asked every frame while it falls or flies: true, 'body' as above when it came into a car, before it hits anything in there.
+local adopt, disown, usable, land = nil, nil, function() return false end, nil
+function M.setCar(a, d, u, l) adopt, disown, usable, land = a, d, u or usable, l end
+local function leaves(id, it) if it and it.inCar and disown then disown(id, it) end end
 
 -- fn(from, to): is something between the eyes and a thing, so that it can't be had (sight.lua: a car's panels, in a trip)?
 local veiled = nil
@@ -270,6 +280,12 @@ function M.remove(id)
   if carried == id then carried = nil end
 end
 
+-- An item sent off at this velocity (it was thrown out of something that moves).
+function M.push(id, v)
+  local o = obj(id)
+  if o then o:applyClusterVelocityScaleAdd(o:getRefNodeId(), 0, v.x, v.y, v.z) end
+end
+
 -- A container's weight now (kg: empty, plus what's in it), sent to its thing (bfishItem.lua's setMass): it's heavier
 -- in the hands and in a car.
 function M.setMass(id, kg)
@@ -333,17 +349,20 @@ M.nearestOnAxis = nearestOnAxis
 
 -- The item the eyes rest on (nearest along the view within REACH and its size), and its distance; nil if none.
 -- (it.lookPos, when set: where it is looked at instead, a trap's float on the water over it)
+M.before = nil               -- set by setin.lua: before(camPos, camFwd) -> how far on something is in the way that is no item to look at, or nil
 function M.lookAt(camPos, camFwd)
+  if carried and work and work.low then return nil end   -- (a part at its place on a car: that is what you look at)
   local best, bestT = nil, nil
+  local far = M.before and M.before(camPos, camFwd)
   for id, it in pairs(list) do
-    if id ~= carried and not it.hanging then
+    if id ~= carried and not it.hanging and not it.seat and not (it.inCar and not usable(it.kind)) then      -- (what lies in a car is the car's: outing.lua)
       local f = M.frame(id)
       if f then
         local d = it.lookPos and (it.lookPos - camPos) or (M.TALL[it.kind] and nearestOnAxis(f, camPos, camFwd))
           or (f.centre - camPos)
         local t = M.eyesOn(it.kind, it.data.junk, d, camFwd)
         -- (asked only of what would be it: the ray costs something)
-        if t and (not bestT or t < bestT) and not (veiled and veiled(camPos, camPos + d)) then best, bestT = id, t end
+        if t and (not bestT or t < bestT) and not (far and t > far + 0.15) and not (veiled and veiled(camPos, camPos + d)) then best, bestT = id, t end
       end
     end
   end
@@ -365,10 +384,15 @@ local function fromYaw(c, r, f, u) return r * c.x + f * c.y + u * c.z end
 -- across the view); else as it lies now.
 function M.pickUp(id, camFwd, pose)
   if not list[id] then return false end
+  local inside = list[id].inCar ~= nil
+  leaves(id, list[id])
   carried = id
   list[id].hanging = nil
   list[id].tether, list[id].still, list[id].moor, list[id].refusedBy = nil, nil, nil, nil
   list[id].standing, list[id].plant, list[id].lookPos, list[id].from = nil, nil, nil, nil
+  list[id].seat, list[id].down = nil, nil
+  M.air(id, M.AIR[list[id].kind] == true or inside)    -- (what lay in a car as a ghost is a thing again in your hands ...)
+  list[id].coming = inside and not M.AIR[list[id].kind] or nil      -- (... once it's clear of the car)
   hold.dist = M.HOLD_DIST + (M.HOLD_EXTRA[list[id].kind] or 0)
   hold.axes = pose
   camFwd = camFwd or (core_camera and core_camera.getForward())
@@ -390,6 +414,14 @@ local function rotAbout(v, axis, a)                 -- (axis: 'x' or 'z' of the 
   return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c)
 end
 
+-- What's in your hands came out of a car: it goes through its metal, and is a thing again when it's clear of it.
+function M.comes(id)
+  local it = list[id]
+  if not it or it.air then return end
+  it.coming = true
+  M.air(id, true)
+end
+
 -- Turn the carried item: yaw (rad) about the up axis, pitch (rad) about the view's right (R + the mouse).
 function M.turn(yaw, pitch)
   if not (carried and hold.axes) then return end
@@ -402,9 +434,40 @@ function M.turn(yaw, pitch)
   hold.axes = { x = x, y = z:cross(x), z = z }
 end
 
+-- Things that push nothing while you hold them, a car's parts: an engine swung about at the end of your arms threw cars. air(id, true): it's a ghost to the
+-- physics (every other vehicle goes through it, you too; it looks as ever), false: a thing again. Let go of, it stays one till it's on the ground and
+-- clear of everything (settle): never born inside something.
+-- The tools too, while they're in your hands (hands.lua puts their kinds in here): an unbolter bumped into the car it worked on.
+M.AIR = { part = true }
+M.LAND_S = 1.6              -- s it may take to get to where it's put down
+M.CLEAR_S = 0.25            -- s between two looks whether it's clear
+function M.air(id, on)
+  local it = list[id]
+  if not it or (it.air == true) == (on == true) then return end
+  it.air = on == true or nil
+  cmd(id, 'obj:setGhostEnabled(' .. tostring(on == true) .. ')')
+end
+-- Where one of them goes when it's let go of: fn(id, it, frame) -> pos, or nil: straight down (trip/setin.lua's, set there).
+M.roomFor = nil
+-- Kept somewhere, not lying about: fn() -> pos, x axis, y axis, velocity (all vec3); nil from it: let go of. It isn't looked at as a thing that lies there.
+function M.seat(id, fn)
+  local it = list[id]
+  if not it then return end
+  it.seat, it.down = fn, nil
+  if fn then
+    if carried == id then carried = nil end
+    it.tether, it.still, it.standing, it.plant = nil, nil, nil, nil
+    M.air(id, true)
+  end
+end
+
 -- A tool in the hands held at pos, its y axis (its tip) along dir (unit vectors, world), not at the crosshair; nil: as
--- any other thing. Asked for anew every frame. low: dragged over the ground (it isn't lifted over what's in its way).
-function M.setWork(pos, dir, low) work = pos and { pos = pos, dir = dir, low = low } or nil end
+-- any other thing. Asked for anew every frame. low: held low (it isn't lifted over what's in its way); x: its x axis (nil: level).
+function M.setWork(pos, dir, low, x) work = pos and { pos = pos, dir = dir, low = low, x = x } or nil end
+
+-- How far ahead a tool is held at your side (ahead: m) before something far m away: drawn back, so that it doesn't stick in there. (It would go through: it's a ghost.) Pure.
+M.DRAWN_M, M.DRAWN_LEAST = 0.34, 0.34
+function M.drawn(ahead, far) return far and math.max(M.DRAWN_LEAST, math.min(ahead, far - M.DRAWN_M)) or ahead end
 
 -- Hold it nearer (step < 0) or farther (the wheel).
 function M.reach(step)
@@ -425,9 +488,21 @@ function M.drop(throwDir)
   local id = carried
   if not id then return end
   carried = nil
+  if list[id].air then
+    -- (a ghost: laid down where there's room, and a thing again when it lies there; over the boat's deck, there. A tool that's thrown is a thing at once, if it's clear of everything)
+    local f = M.frame(id)
+    f = f and f.x and f or nil
+    if not (throwDir and list[id].kind ~= 'part' and f and not M.inIt(id, f)) then
+      local deck = f and onDeck and onDeck(id, list[id], f)
+      if deck then list[id].tether = deck M.air(id, false) else M.settle(id) end
+      return
+    end
+    M.air(id, false)
+  end
   list[id].flopAt = os.clockhp() + M.STUN_S                         -- (it lies stunned a moment: grab it again)
   list[id].plant = M.STANDS[list[id].kind] and not throwDir or nil   -- (set down, not thrown: it stands where it lands)
   list[id].thrownAt = throwDir and os.clockhp() or nil
+  list[id].letGo = os.clockhp()
   local v = throwDir and throwDir * M.THROW_SPEED + vec3(0, 0, 1.5) or vec3()
   cmd(id, string.format("controller.getControllerSafe('bfishItem').release(%.3f,%.3f,%.3f)", v.x, v.y, v.z))
 end
@@ -504,6 +579,22 @@ local function tie(it, car, f)
 end
 
 -- An item moved by d at once (as it is; v: at that velocity, nil: still).
+-- An item kept at a place in a car (from your hands, if it's there): its middle, its x and y axes (the world's). A ghost while it lies there: it pushes neither the car nor
+-- what falls in beside it.
+function M.hangAt(id, car, centre, x, y)
+  local it = list[id]
+  if not it then return end
+  tie(it, car, { centre = centre, x = x, y = y })
+  if carried == id then carried = nil end
+  it.tether.lift, it.tether.till, it.still, it.standing, it.plant = true, os.clockhp() + M.COMES_S, nil, nil, nil
+  M.air(id, true)
+end
+-- Let go of a moment ago, and in a car by now: true when it's packed there (or hangs there as what it is). (Thrown, it's clear of where you stand first.)
+local function lands(id, it, now)
+  if not land or now - math.max(it.born or 0, it.letGo or 0) > M.FALL_S or (it.thrownAt and now - it.thrownAt < 0.2) then return false end
+  local f = M.frame(id)
+  return f and f.x and land(id, it, f) and true or false
+end
 local function moveBy(id, d, v)
   local o = obj(id)
   local ref = o:getRefNodeId()
@@ -517,7 +608,11 @@ local function steerTether(id, it, dt)
   local t = it.tether
   local car = be:getObjectByID(t.car)
   local f = car and M.frame(id)
-  if not (car and f and f.x) then it.tether = nil return end
+  if not (car and f and f.x) then
+    it.tether = nil
+    if it.inCar then it.inCar = nil M.remove(id) end   -- (the car's gone, and what's in it with it: the thing itself is in its list)
+    return
+  end
   local pos, r, fw, u = carFrame(car)
   local at = pos + fromCar(t.at, r, fw, u)
   -- (the car reset or teleported, not driven there: what's tied in it goes along)
@@ -529,14 +624,19 @@ local function steerTether(id, it, dt)
   local off = (f.centre - at):length()
   -- (BeamNG.Earth moving its origin moves both: the item is in its place already, and keeps its speed)
   if jumped and off > 0.5 * M.TETHER_BREAK then moveBy(id, at - f.centre, v) return end
-  if off > M.TETHER_BREAK then
+  if t.till then                                       -- (on its way there from your hands: that may be farther than the rope holds)
+    if off < 0.1 then t.till = nil
+    elseif os.clockhp() > t.till then t.till = nil moveBy(id, at - f.centre, v) return end
+  elseif off > M.TETHER_BREAK then
+    if t.lift then moveBy(id, at - f.centre, v) return end      -- (what's packed there is held, whatever hit the car: it never comes loose among the others)
     it.tether = nil
-    cmd(id, "controller.getControllerSafe('bfishItem').release(0,0,0)")
+    leaves(id, it)                                     -- (it fell out)
+    if it.air then M.settle(id, vec3(f.centre)) else cmd(id, "controller.getControllerSafe('bfishItem').release(0,0,0)") end
     return
   end
   local a, b = fromCar(t.x, r, fw, u), fromCar(t.y, r, fw, u)
   cmd(id, string.format("controller.getControllerSafe('bfishItem').tether(%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d)",
-    at.x, at.y, at.z, v.x, v.y, v.z, a.x, a.y, a.z, b.x, b.y, b.z, t.deck and 1 or 0))
+    at.x, at.y, at.z, v.x, v.y, v.z, a.x, a.y, a.z, b.x, b.y, b.z, (t.deck or t.lift) and 1 or 0))
 end
 
 -- A keepnet in the water: kept where it was set, floating just under the surface, level (staked at the bank, as
@@ -620,6 +720,112 @@ local function standUp(id, it, f)
     x.z, y.x, y.y, y.z))
 end
 
+-- A ghost goes to where there's room for it on the ground (at, y: there, turned so; nil: roomFor's), and is a thing again once nothing is in it.
+function M.settle(id, at, y)
+  local it, f = list[id], M.frame(id)
+  if not (it and f and f.x) then return end
+  local pos = at or M.roomFor and M.roomFor(id, it, f) or vec3(f.centre.x, f.centre.y, f.centre.z)
+  -- (never through a car: over one, or with one in its way, it's simply there. A ghost that sank through a boot looked like a hole in it, 24 December 2026)
+  for k = 0, 6 do
+    if carUnder(f.centre + (pos - f.centre) * (k / 6)) then moveBy(id, pos - f.centre) break end
+  end
+  it.seat, it.down = nil, { pos = pos, y = y or vec3(f.y.x, f.y.y, 0):normalized(), t = 0, look = 0 }
+end
+
+-- Is something else in its box (at frame f), or it in that? A vehicle's box is what counts, a little smaller than it is (they're round at the corners). hands: not you.
+function M.inIt(id, f, hands)
+  local pts = {}
+  for x = -1, 1 do for y = -1, 1 do for z = -1, 1 do pts[#pts + 1] = f.centre + f.x * (x * 0.5) + f.y * (y * 0.5) + f.z * (z * 0.5) end end end
+  local lx, ly, lz = f.x:length() / 2, f.y:length() / 2, f.z:length() / 2
+  local ux, uy, uz = f.x / (2 * lx), f.y / (2 * ly), f.z / (2 * lz)
+  for i = 0, be:getObjectCount() - 1 do
+    local o = be:getObject(i)
+    local oid = o and o:getId()
+    if o and oid ~= id and o.getSpawnWorldOOBB and not (list[oid] and list[oid].air) and not (hands and M.WALKERS[o:getJBeamFilename()]) then
+      local bb = o:getSpawnWorldOOBB()
+      local c, h = bb:getCenter(), bb:getHalfExtents()
+      local ax, ay, az = bb:getAxis(0), bb:getAxis(1), bb:getAxis(2)
+      for _, p in ipairs(pts) do
+        local d = p - c
+        if math.abs(d:dot(ax)) < h.x and math.abs(d:dot(ay)) < h.y and math.abs(d:dot(az)) < h.z then return true end
+      end
+      local d = vec3(c) - f.centre
+      if math.abs(d:dot(ux)) < lx + 0.05 and math.abs(d:dot(uy)) < ly + 0.05 and math.abs(d:dot(uz)) < lz + 0.05 then return true end
+    end
+  end
+  return false
+end
+
+-- Clear ground for a box (half: { x, y, z }, m) near a point: nothing in it, no wall on the way there, no car over it. dir: ahead (level, unit); first: that very point is as
+-- good as any other; heading: the way its y axis points (nil: dir). The point its middle comes to, or nil.
+M.CLEAR_R = { 0.9, 1.3, 1.8, 2.4, 3.1, 4.0 } -- m from there, one after the other ...
+M.CLEAR_A = { 0, 40, -40, 80, -80, 120, -120, 160, -160 } -- ... and which way, in degrees from ahead
+function M.clearAt(half, pos, dir, first, heading)
+  local low = be.getSurfaceHeightBelow and be:getSurfaceHeightBelow(vec3(pos.x, pos.y, pos.z + 0.5))
+  if not low or low < -1e5 then low = pos.z end
+  local side = dir:cross(vec3(0, 0, 1))
+  heading = heading or dir
+  local x, y = heading:cross(vec3(0, 0, 1)) * (2 * half[1] + 0.1), heading * (2 * half[2] + 0.1)
+  local out = math.sqrt(half[1] ^ 2 + half[2] ^ 2)
+  local function good(p)
+    local g = be.getSurfaceHeightBelow and be:getSurfaceHeightBelow(vec3(p.x, p.y, low + 0.9)) or low
+    if not g or math.abs(g - low) > 0.6 then return nil end
+    local from, to = vec3(pos.x, pos.y, low + 0.6), vec3(p.x - pos.x, p.y - pos.y, 0)
+    if castRayStatic and to:length() > 0.05 and castRayStatic(from, to:normalized(), to:length()) < to:length() - 0.01 then return nil end
+    local at = vec3(p.x, p.y, g + half[3] + 0.04)
+    return not M.inIt(nil, { centre = at, x = x, y = y, z = vec3(0, 0, 2 * half[3]) }) and at or nil
+  end
+  local at = first and good(pos)
+  for _, r in ipairs(at and {} or M.CLEAR_R) do
+    for _, a in ipairs(M.CLEAR_A) do
+      local c, s = math.cos(math.rad(a)), math.sin(math.rad(a))
+      at = good(pos + dir * (c * (r + out)) + side * (s * (r + out)))
+      if at then return at end
+    end
+  end
+  return at
+end
+
+-- A thing (in your hands, or anywhere) goes to a point as a ghost, and is a thing again when nothing's in it there.
+function M.layAt(id, at, y)
+  if not list[id] then return end
+  if carried == id then carried = nil end
+  list[id].tether, list[id].coming, list[id].still = nil, nil, nil
+  M.air(id, true)
+  M.settle(id, at, y)
+end
+
+local function steerDown(id, it, dt)
+  local d, f = it.down, M.frame(id)
+  if not (f and f.x) then it.down = nil return end
+  d.t = d.t + dt
+  local x = d.y:cross(vec3(0, 0, 1)):normalized()
+  cmd(id, string.format("controller.getControllerSafe('bfishItem').hold(%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,0,0,0,0,1)", d.pos.x, d.pos.y, d.pos.z, x.x, x.y, x.z,
+    d.y.x, d.y.y, d.y.z))
+  if (f.centre - d.pos):length() > 0.06 and d.t < M.LAND_S then return end
+  d.look = d.look - dt
+  if d.look > 0 then return end
+  d.look = M.CLEAR_S
+  if M.inIt(id, f) then
+    -- (somebody stands there by now: elsewhere, or it waits)
+    d.tries = (d.tries or 0) + 1
+    if d.tries % 6 == 0 and M.roomFor then d.pos, d.t = M.roomFor(id, it, f) or d.pos, 0 end
+    return
+  end
+  it.down = nil
+  M.air(id, false)
+  cmd(id, "controller.getControllerSafe('bfishItem').release(0,0,0)")
+  it.flopAt = os.clockhp() + M.STUN_S
+end
+
+local function steerSeat(id, it)
+  local p, x, y, v = it.seat()
+  if not p then M.settle(id) return end
+  v = v or vec3(0, 0, 0)
+  cmd(id, string.format("controller.getControllerSafe('bfishItem').tether(%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,1)", p.x, p.y, p.z, v.x, v.y, v.z,
+    x.x, x.y, x.z, y.x, y.y, y.z))
+end
+
 -- A thing on its way from one side of you to another (from where it is, a, to where it should be, b: both from you, level) goes round you: where to
 -- aim at now, no more than SWING rad on, at the distance it's held; nil: straight there. Pure.
 M.SWING = 0.8
@@ -641,17 +847,21 @@ function M.update(dt, camPos, camFwd)
     else
       local it = list[carried]
       local target = work and work.pos or M.holdPoint(camPos, camFwd)
+      if it.coming then
+        local at = M.frame(carried)
+        if at and at.x and not M.inIt(carried, at, true) then it.coming = nil M.air(carried, false) end
+      end
       -- lagging behind (caught on an edge): pulled up as well as toward the hands, so it climbs over it
       local f = M.frame(carried)
       local lag = f and (f.centre - target):length() or 0
-      local aim = target + vec3(0, 0, work and work.low and 0 or math.min(0.8, math.max(0, lag - 0.3) * 0.7))
+      local aim = target + vec3(0, 0, (it.air or work and work.low) and 0 or math.min(0.8, math.max(0, lag - 0.3) * 0.7))        -- (a ghost climbs over nothing)
       if f then                                          -- (round you, not through you: you turned about faster than it can follow)
         local ax, ay = M.round(f.centre.x - camPos.x, f.centre.y - camPos.y, aim.x - camPos.x, aim.y - camPos.y)
         if ax then aim = vec3(camPos.x + ax, camPos.y + ay, aim.z) end
       end
       local turn = ''
       if work then
-        local a, b = work.dir:cross(vec3(0, 0, 1)):normalized(), work.dir
+        local a, b = work.x or work.dir:cross(vec3(0, 0, 1)):normalized(), work.dir
         turn = string.format(',%.4f,%.4f,%.4f,%.4f,%.4f,%.4f', a.x, a.y, a.z, b.x, b.y, b.z)
       elseif hold.axes then
         local r, f, u = yawFrame(camFwd)
@@ -664,12 +874,12 @@ function M.update(dt, camPos, camFwd)
       -- (it goes with you: braked against the world it hung 0.7 m back at a run, into your own body. What's dragged over the ground isn't)
       local you = not (work and work.low) and getPlayerVehicle and getPlayerVehicle(0)
       local v = you and M.WALKERS[you:getJBeamFilename()] and you.getVelocity and you:getVelocity() or vec3(0, 0, 0)
-      cmd(carried, string.format("controller.getControllerSafe('bfishItem').hold(%.3f,%.3f,%.3f%s,%.2f,%.2f,%.2f,%.2f)", aim.x,
-        aim.y, aim.z, turn, wriggle, v.x, v.y, v.z))
+      cmd(carried, string.format("controller.getControllerSafe('bfishItem').hold(%.3f,%.3f,%.3f%s,%.2f,%.2f,%.2f,%.2f,%d)", aim.x,
+        aim.y, aim.z, turn, wriggle, v.x, v.y, v.z, it.air and 1 or 0))
       -- still stuck a moment later (a boot's wall, a wall between): it's simply put in the hands (a heavy thing lags
       -- of itself: only when it's much farther behind, and longer)
       local k = heft(it)
-      if f and lag > 0.5 * k then it.farFor = (it.farFor or 0) + dt else it.farFor = 0 end
+      if f and lag > 0.5 * (it.air and 1.5 or k) then it.farFor = (it.farFor or 0) + dt else it.farFor = 0 end
       if it.farFor > M.CAUGHT_S * k then
         it.farFor = 0
         moveBy(carried, target - f.centre)
@@ -678,7 +888,9 @@ function M.update(dt, camPos, camFwd)
   end
   local now = os.clockhp()
   for id, it in pairs(list) do
-    if obj(id) and id ~= carried and not it.hanging then
+    if obj(id) and id ~= carried and (it.seat or it.down) then
+      if it.seat then steerSeat(id, it) else steerDown(id, it, dt) end
+    elseif obj(id) and id ~= carried and not it.hanging then
       -- over the boat's deck: it is set down there at once (the boat has no floor to fall on). A fish or a bag of ice
       -- over a container lands on that.
       if onDeck and not it.tether and not it.moor and not it.released and not (it.thrownAt and now - it.thrownAt < M.THROWN_S) then
@@ -686,8 +898,15 @@ function M.update(dt, camPos, camFwd)
         if f and not ((it.kind == 'fish' or it.kind == 'ice') and onBox(f.centre)) then it.tether = onDeck(id, it, f) end
         if it.tether then it.standing, it.plant, it.still = nil, nil, nil end
       end
-      if it.tether then
+      if not it.tether and not it.moor and lands(id, it, now) then it.askedAt = now
+      elseif it.tether then
         steerTether(id, it, dt)
+        -- (tied only, a fish that hopped about yet, a boot that was full: asked again now and then)
+        if adopt and it.tether and not it.tether.deck and not it.inCar and now - (it.askedAt or 0) > 1 then
+          it.askedAt = now
+          local car, f = obj(it.tether.car), M.frame(id)
+          if car and f then adopt(id, it, car, f) end
+        end
       elseif it.moor then
         steerMoor(id, it)
       elseif now - (it.groundAt or 0) > 0.3 then
@@ -704,13 +923,13 @@ function M.update(dt, camPos, camFwd)
         if car and (vel - car:getVelocity()):length() < 0.4 then
           it.still = (it.still or 0) + 0.3
           if it.still >= M.SETTLE_S then
-            it.standing = nil
-            tie(it, car, f)
+            it.standing, it.askedAt = nil, now
+            if (not adopt or adopt(id, it, car, f) ~= true) and not it.tether then tie(it, car, f) end
           end
         else
           it.still = nil
         end
-        if f and not it.tether and M.STANDS[it.kind] then standUp(id, it, f) end
+        if f and list[id] and not it.tether and M.STANDS[it.kind] then standUp(id, it, f) end
       end
     end
     if not obj(id) then

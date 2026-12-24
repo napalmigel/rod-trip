@@ -1,6 +1,7 @@
 <!-- Rod Trip's inventory (I): your backpack on the right, what you stand at on the left (the trader, the cooler and
   the other containers, the cars, the ground; the trader on a tab of his own), the rod, its reel and the hook in the middle with the card of what's pointed at.
   Things are dragged from grid to grid; a double click sends one across, a right click lists what can be done with it.
+  A car has two halves: the big things that lie in it, a card each, and under them one page of squares for all the small ones.
   Each place looks like what it is: a canvas backpack, a carpeted boot, a pickup's tread plate, leather seats, a plastic tub, a market's planks,
   the ground (tools/assets/ui_textures.py makes the pictures). bag.lua makes the data (p.inv) and does the moves. -->
 <template>
@@ -32,10 +33,22 @@
                 <em>{{ o.grade === 'Any' ? '' : o.grade.toLowerCase() + '+ · ' }}×{{ o.mult.toFixed(1) }}</em>
               </span>
             </div>
-            <!-- a car: its boot and seats, each as big as it is; the cooler: its tackle tray -->
+            <!-- a car: the big things that lie in it, a card each; under them the small ones on squares. The cooler: its tackle tray -->
+            <template v-for="b in s.big || []" :key="b.id">
+            <span class="lbl big">{{ b.name }}</span>
+            <div class="bfi-cards" :class="{ seat: /seat/i.test(b.name), bed: /bed/i.test(b.name), over: over === s.id + '#' + b.id }" :data-drop="s.id + '#' + b.id">
+              <div v-for="it in b.items" :key="it.id" class="bfi-item card" :class="tileClass(it)" :data-into="boxOf(it)"
+                @pointerdown.stop="grab($event, it)" @pointerenter="hover = it" @pointerleave="hover === it && (hover = null)">
+                <img :src="icon(it.icon)" /><span class="nm">{{ it.name }}</span><span class="kg">{{ it.weight }}</span>
+                <i v-if="barOf(it)" class="cond" :class="{ level: it.fresh === undefined }"><u :style="barOf(it)"></u></i>
+                <b v-if="it.sell" class="cost" :class="{ want: it.order }">${{ it.price }}</b>
+              </div>
+              <span v-if="!b.items.length" class="none">Nothing big in it</span>
+            </div>
+            </template>
             <div v-if="s.comps" class="bfi-comps">
-              <div v-for="c in s.comps" :key="c.id" class="bfi-comp" :class="{ seat: /seat/i.test(c.name), bed: /bed/i.test(c.name) }">
-                <span class="lbl">{{ c.name }}</span>
+              <div v-for="c in s.comps" :key="c.id" class="bfi-comp">
+                <span class="lbl">{{ c.name }}<button v-if="s.kind === 'car' && s.items.length > 1" class="bfi-sort" @click="call(`uiSort(${q(s.id)})`)">Sort</button></span>
                 <div class="bfi-grid real" :style="{ width: c.cols * CELL + 'px', height: c.rows * CELL + 'px',
                   gridTemplateColumns: `repeat(${c.cols}, ${CELL}px)`, gridTemplateRows: `repeat(${c.rows}, ${CELL}px)` }">
                   <i v-for="n in c.cols * c.rows" :key="'c' + n" class="cell" :data-drop="s.id"
@@ -58,7 +71,7 @@
             <template v-for="g in shelves(s)" :key="g.name">
             <span v-if="g.name" class="lbl shelf">{{ g.name }}</span>
             <div class="bfi-grid" :class="{ low: s.kind === 'ground' || s.comps, shelf: g.name }">
-              <div v-for="it in g.items" :key="it.id" class="bfi-item" :class="tileClass(it)" :style="tileStyle(it)"
+              <div v-for="it in g.items" :key="it.id" class="bfi-item" :class="tileClass(it)" :style="tileStyle(it)" :data-into="boxOf(it)"
                 @pointerdown.stop="grab($event, it)" @pointerenter="hover = it" @pointerleave="hover === it && (hover = null)">
                 <img :src="icon(it.icon)" />
                 <i v-if="barOf(it)" class="cond" :class="{ level: it.fresh === undefined }"><u :style="barOf(it)"></u></i>
@@ -150,7 +163,7 @@
         <div class="bfi-bar"><i :class="{ hot: inv.kg > inv.cap }" :style="{ width: Math.min(100, 100 * inv.kg / inv.most) + '%' }"></i><i class="mark" :style="{ left: 100 * inv.cap / inv.most + '%' }"></i></div>
         <div class="bfi-scroll">
           <div class="bfi-grid tall">
-            <div v-for="it in inv.pack" :key="it.id" class="bfi-item" :class="tileClass(it)" :style="tileStyle(it)"
+            <div v-for="it in inv.pack" :key="it.id" class="bfi-item" :class="tileClass(it)" :style="tileStyle(it)" :data-into="boxOf(it)"
               @pointerdown.stop="grab($event, it)" @pointerenter="hover = it" @pointerleave="hover === it && (hover = null)">
               <img :src="icon(it.icon)" />
               <i v-if="barOf(it)" class="cond" :class="{ level: it.fresh === undefined }"><u :style="barOf(it)"></u></i>
@@ -161,7 +174,7 @@
           </div>
         </div>
         <div class="bfi-slots" data-drop="none">
-          <div v-for="(s, i) in p.hotbar" :key="i" class="slot" :class="{ over: overSlot === i + 1, none: s.empty, held: s.held }" :data-slot="i + 1"
+          <div v-for="(s, i) in p.hotbar" :key="i" class="slot" :class="{ over: overSlot === i + 1, none: s.empty, held: s.held }" :data-slot="i + 1" :data-into="slotBox(s)"
             @pointerdown.stop="s.kind === 'held' ? grab($event, inv.held) : !s.empty && grab($event, slotItem(s, i + 1), 'slot')">
             <b class="s">{{ i + 1 }}</b>
             <img v-if="!s.empty && s.id !== 'none'" :src="icon(slotIcon(s))" /><span v-else-if="!s.empty" class="bare">Bare</span>
@@ -216,7 +229,7 @@ const far = computed(() => {
 
 /* the tiles */
 const tileStyle = it => ({ gridColumn: "span " + it.w, gridRow: "span " + it.h })
-const unplaced = s => (s.comps ? s.items.filter(i => !i.comp) : s.items)     // (in a car: what has no cells there)
+const unplaced = s => (s.comps ? s.items.filter(i => !i.comp) : s.items)     // (the cooler's: its fish, under the tray)
 // the shop on a tab of its own (at a stall or a pump it's what you came for: open first), its goods by shelves
 const picked = ref(null)
 const shop = computed(() => (inv.value ? inv.value.sides.find(s => s.kind === "shop") : null))
@@ -225,13 +238,15 @@ const sides = computed(() => inv.value.sides.filter(s => (s.kind === "shop") ===
 const SHELVES = [["Bait and ice", ["bait", "ice"]], ["Rods and reels", ["rod", "reel"]], ["For the catch", ["cooler", "box"]], ["Camp and tools", ["camp"]]]
 function shelves(s) {
   const items = unplaced(s)
-  if (s.kind !== "shop") return s.kind === "box" || !s.comps || items.length ? [{ name: s.kind === "car" && s.comps ? "Squeezed in between" : "", items }] : []
+  if (s.kind === "car") return []
+  if (s.kind !== "shop") return [{ name: "", items }]
   const out = SHELVES.map(([name, kinds]) => ({ name, items: items.filter(i => kinds.includes(i.buyKind)) }))
   const rest = items.filter(i => !SHELVES.some(([, kinds]) => kinds.includes(i.buyKind)))
   if (rest.length) out.push({ name: "More", items: rest })
   return out.filter(g => g.items.length)
 }
-const tileClass = it => ({ gold: it.gold, want: it.order, poor: it.poor, held: it.held, lifted: drag.value && drag.value.moved && same(drag.value.item, it) })
+const tileClass = it => ({ into: over.value && over.value === boxOf(it), gold: it.gold, want: it.order, poor: it.poor, held: it.held, lifted: drag.value && drag.value.moved && same(drag.value.item, it) })
+const everything = s => [...(s.big || []).flatMap(b => b.items), ...s.items]      // (all that's in a place)
 const same = (a, b) => a && b && a.src === b.src && a.id === b.id
 // the bar on a thing's picture: how fresh a fish is; how charged, how full (in its colour), how worn a thing of the road is
 const FILL = { fuel: "#d9a53c", oil: "#8a5a2b", coolant: "#46c871", water: "#9cc4de" }
@@ -246,7 +261,7 @@ const slotItem = (s, n) => ({ src: "bag", id: "slot" + n, slotNo: n, refKind: s.
 
 /* the card: what's pointed at now (fresh data: a view arrives after each move) */
 const hover = ref(null)
-const all = computed(() => (inv.value ? [...inv.value.pack, ...inv.value.sides.flatMap(s => s.items), inv.value.hand, inv.value.reel, inv.value.hook, inv.value.held].filter(Boolean) : []))
+const all = computed(() => (inv.value ? [...inv.value.pack, ...inv.value.sides.flatMap(everything), inv.value.hand, inv.value.reel, inv.value.hook, inv.value.held].filter(Boolean) : []))
 const card = computed(() => (hover.value && !(drag.value && drag.value.moved) ? all.value.find(i => same(i, hover.value)) || null : null))
 
 /* what can be done with a thing */
@@ -288,6 +303,7 @@ function actions(it, from) {
     add("Clear this slot", () => call(`uiSetSlot(${it.slotNo})`))
     return out
   }
+  if (it.read) add("Read it", () => call(`uiRead(${q(it.src)}, ${q(it.id)})`))
   const sells = it.sell && side("shop")
   if (sells && it.group !== "gear") add(`Sell · $${it.price}`, () => move(it, "shop"))
   if (from === "hook") add("Bare hook", () => call("uiSelectBait('none')"))
@@ -306,7 +322,7 @@ function actions(it, from) {
 const drag = ref(null)            // { item, from, x, y, sx, sy, moved }
 const over = ref(null)            // where it would go
 const overSlot = ref(0)
-const aim = ref(null)             // the cells of a car it would take: { side, comp, x, y, w, h, ok }
+const aim = ref(null)             // the squares it would take, in a car or a tray: { side, comp, x, y, w, h, ok }
 const menu = ref(null)
 let last = { id: null, at: 0 }
 const ghostStyle = computed(() => ({ left: drag.value.x + "px", top: drag.value.y + "px",
@@ -330,22 +346,30 @@ function under(x, y) {
   const el = document.elementFromPoint(x, y)
   const s = el && el.closest ? el.closest("[data-slot]") : null
   const d = el && el.closest ? el.closest("[data-drop]") : null
+  // (let go on the cooler's own picture, wherever that is: into the cooler, not beside it)
+  const c = el && el.closest ? el.closest("[data-into]") : null, it = drag.value && drag.value.item || held
+  const box = c && it && c.dataset.into !== "box:" + it.icon && inv.value.sides.find(v => v.id === c.dataset.into)
+  if (box && it.src !== box.id && takes(box, it)) return { slot: 0, to: box.id, into: true, x, y }
   return { slot: s ? Number(s.dataset.slot) : 0, to: d ? d.dataset.drop : "none", x, y }
 }
-// The cells of a car under the pointer, the thing held by its middle, or null.
+// A thing that holds others (the cooler, a net; its picture has its container's name): where they go, or undefined. As a number of the bar as well, for what can only go in there.
+const boxOf = it => (it.src !== "shop" && inv.value.sides.some(s => s.id === "box:" + it.icon) ? "box:" + it.icon : undefined)
+const slotBox = s => (drag.value && drag.value.item.kind === "fish" && !s.empty ? boxOf({ icon: slotIcon(s) }) : undefined)
+let held = null                   // (what was dragged, as it's let go)
+// Which squares of a car's page or a tray it would take, the thing held by its middle, or null: none in particular (a big thing; taken squares in a car: it finds others).
 function aimAt(x, y, it) {
   const el = document.elementsFromPoint(x, y).find(e => e.dataset && e.dataset.cell)
   if (!el) return null
   const [comp, cx, cy] = el.dataset.cell.split(".")
   const s = inv.value.sides.find(v => v.id === el.dataset.drop)
   const c = s && s.comps && s.comps.find(v => v.id === comp)
-  if (!c || (comp === "tray" && !it.small)) return null            // (the tray: small tackle only)
+  if (!c || (comp === "tray" ? !it.small : it.big)) return null     // (the tray: small tackle only)
   const w = Math.min(it.w, c.cols), h = Math.min(it.h, c.rows)
   const at = { side: s.id, comp, w, h, x: Math.max(1, Math.min(c.cols - w + 1, cx - Math.floor((w - 1) / 2))),
     y: Math.max(1, Math.min(c.rows - h + 1, cy - Math.floor((h - 1) / 2))) }
-  at.ok = it.w <= c.cols && it.h <= c.rows && !(it.never || []).includes(`${s.id}#${comp}`) && !s.items.some(o => o.comp === comp && !same(o, it)
+  at.ok = it.w <= c.cols && it.h <= c.rows && !s.items.some(o => o.comp === comp && !same(o, it)
     && at.x < o.x + o.w && o.x < at.x + w && at.y < o.y + o.h && o.y < at.y + h)
-  return at
+  return at.ok || comp === "tray" ? at : null
 }
 function grab(e, item, from) {
   menu.value = null
@@ -369,7 +393,7 @@ function onMove(e) {
   if (!d.moved) return
   const u = under(d.x, d.y)
   overSlot.value = u.slot
-  aim.value = u.slot ? null : aimAt(d.x, d.y, d.item)
+  aim.value = u.slot || u.into ? null : aimAt(d.x, d.y, d.item)
   over.value = u.slot || aim.value ? null : u.to
   const el = document.elementFromPoint(d.x, d.y), on = el && el.closest && el.closest("[data-tab]")
   overTab(on ? on.dataset.tab : null)
@@ -386,6 +410,9 @@ function onUp(e) {
   window.removeEventListener("pointermove", onMove)
   window.removeEventListener("pointerup", onUp)
   const d = drag.value
+  held = d && d.item
+  const u = under(e.clientX, e.clientY)
+  held = null
   overTab(null)
   drag.value = null
   aim.value = null
@@ -400,9 +427,8 @@ function onUp(e) {
     } else last = { id: d.item.src + d.item.id, at: now }
     return
   }
-  const u = under(e.clientX, e.clientY)
   const many = u.slot || d.from === "slot" || !/^(bag|ground|car:|box:)/.test(u.to) || u.to === d.item.src ? 1 : stack(d.item)
-  const at = u.slot ? null : aimAt(e.clientX, e.clientY, d.item)
+  const at = u.slot || u.into ? null : aimAt(e.clientX, e.clientY, d.item)
   if (at) u.to = `${at.side}#${at.comp}.${at.x}.${at.y}`
   if (many > 1 && e.shiftKey) openMenu(d.item, [{ t: u.to === "ground" ? "Drop" : "Move", f: n => move(d.item, u.to, n) }], many, e.clientX, e.clientY, Math.ceil(many / 2))
   else if (many > 1 && e.ctrlKey) move(d.item, u.to, Math.ceil(many / 2))
@@ -454,8 +480,8 @@ events.on("BeamNGFishingProfile", data => {
       v.pack = list(v.pack)
       v.sides = list(v.sides)
       v.far = list(v.far)
-      for (const s of v.sides) s.items = list(s.items)
-      for (const i of [...v.pack, ...v.sides.flatMap(s => s.items), v.hand, v.reel, v.hook, v.held]) if (i) i.facts = list(i.facts)
+      for (const s of v.sides) { s.items = list(s.items); s.big = list(s.big); for (const b of s.big) b.items = list(b.items) }
+      for (const i of [...v.pack, ...v.sides.flatMap(everything), v.hand, v.reel, v.hook, v.held]) if (i) i.facts = list(i.facts)
     }
   }
   p.value = data
@@ -554,6 +580,21 @@ $sunk: inset 0 0 0 1px rgba(0, 0, 0, 0.65), inset 0 3px 12px rgba(0, 0, 0, 0.65)
 .bfi-comp .lbl { display: block; margin-bottom: 3px; }
 .lbl.under { display: block; margin: 8px 0 3px; }
 
+/* the big things in a car: a card each, its picture, its name, what it weighs */
+.lbl.big { display: block; margin: 2px 0 4px; }
+.bfi-cards { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; min-height: 72px; padding: 5px; box-sizing: border-box; width: 13 * $cell;
+  background-color: #141616; background-image: $carpet; background-size: 256px 256px; box-shadow: $sunk;
+  &.seat { background-image: $leather; background-size: 576px 576px; } &.bed { background-image: $tread; background-size: 384px 384px; }
+  .none { align-self: center; padding: 0 10px; font-size: 13px; color: rgba(var(--bng-off-white-rgb), 0.45); }
+  .card { width: 208px; height: 62px; margin: 0; display: grid; grid-template-columns: 62px 1fr; grid-template-rows: 1fr 1fr; column-gap: 8px;
+    img { position: static; grid-row: 1 / 3; width: 58px; height: 58px; margin: 2px; }
+    .nm { align-self: end; font: 600 14px/1.15 var(--fnt-defs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; text-shadow: 0 1px 2px #000; }
+    .kg { align-self: start; padding-top: 3px; font-size: 13px; color: rgba(var(--bng-off-white-rgb), 0.75); text-shadow: 0 1px 2px #000; }
+    .cost { top: auto; right: 6px; bottom: 9px; } .cond { left: 70px; right: 6px; } } }
+.bfi-side.over .bfi-cards, .bfi-cards.over { box-shadow: inset 0 0 0 2px $accent; }
+.bfi-sort { margin-left: 10px; border: 0; padding: 2px 9px; font: 600 12px/1.2 var(--fnt-defs); color: $text; background: rgba(255, 255, 255, 0.12); cursor: pointer; &:hover { background: var(--bng-orange-500); } }
+.bfi-item.into { box-shadow: inset 0 0 0 2px $accent; }
+
 /* the cells */
 .bfi-grid {
   display: grid; grid-template-columns: repeat(13, $cell); grid-auto-rows: $cell; grid-auto-flow: row dense; width: 13 * $cell; min-height: 2 * $cell;
@@ -569,8 +610,6 @@ $sunk: inset 0 0 0 1px rgba(0, 0, 0, 0.65), inset 0 3px 12px rgba(0, 0, 0, 0.65)
 .m-box .bfi-grid { background-image: $groove-x, $groove-y, $tub; background-size: $cell $cell, $cell $cell, 576px 576px; }
 .m-ground .bfi-grid { background-image: $groove-x, $groove-y, $ground; background-size: $cell $cell, $cell $cell, 576px 576px; }
 .m-car .bfi-grid { background-image: $groove-x, $groove-y, $carpet; background-size: $cell $cell, $cell $cell, 256px 256px; }
-.m-car .seat .bfi-grid { background-image: $groove-x, $groove-y, $leather; background-size: $cell $cell, $cell $cell, 576px 576px; }
-.m-car .bed .bfi-grid { background-image: $groove-x, $groove-y, $tread; background-size: $cell $cell, $cell $cell, 384px 384px; }
 /* a thing: a tray of its own lying on it */
 .bfi-item {
   position: relative; min-width: 0; min-height: 0; margin: 2px; cursor: grab; border-radius: 2px;

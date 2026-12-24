@@ -315,7 +315,7 @@ function M.update(dt, camPos, camFwd)
   local right = camFwd:cross(vec3(0, 0, 1))
   right = right:length() > 1e-3 and right:normalized() or vec3(1, 0, 0)
   local up = right:cross(camFwd)
-  local pos = camPos + right * M.REST[1] + camFwd * M.REST[2] + up * M.REST[3]
+  local pos = camPos + right * M.REST[1] + camFwd * items.drawn(M.REST[2], hit and hit.far) + up * M.REST[3]
   local dir = (camPos + camFwd * 2.2 - pos):normalized()
   if hit and down and not hit.theirs and hit.far <= M.ARM then
     local at = vec3(hit.x, hit.y, hit.z)

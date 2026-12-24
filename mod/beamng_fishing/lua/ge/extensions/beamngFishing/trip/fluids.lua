@@ -5,7 +5,7 @@
 -- For the others (ctx.area('fluids')):
 --   read(vid)      -> { fuel, oil, coolant, water, battery, cells, leak }: 0..1 (water: how much of the coolant is; battery false: there is none; cells: how good the
 --                     battery is; leak: l a minute); nil: the car hasn't answered yet
---   engine(vid)    -> { gasket, rings, bearings, dead (true: gone), pan (l a minute its oil pan drips), wear 0..1, running, tempC }
+--   engine(vid)    -> { gasket, rings, bearings, dead (true: gone), pan (l a minute its oil pan drips), km (its own odometer), harm (the game's damage numbers, nil: none), running, tempC }
 --   apply(vid, { any of read's, engine = { any of engine's }, off = true (the ignition) }), snapshot(vid) -> all of it, for apply
 --   draw(vid, rate, dt)   a share of a full battery a second (< 0: into it), asked for every frame -> false: it's flat, or there is none
 --   can(of, l)     -> the record of a can with that in it
@@ -22,7 +22,6 @@ M.lids, M.rope = lids, rope
 M.CAN, M.BATTERY, M.KIT, M.MUSTARD = 'jerrycan', 'carbattery', 'gasket', 'mustard'
 M.KIT_S = 14                -- s of work with an engine kit
 M.JAR_S = 3                 -- s to empty a jar of mustard
-M.KIT_WEAR = 0.35           -- the wear a kit takes off besides
 M.PULL_S = 0.8              -- s to lift a battery out
 M.CAP_S = 0.25              -- s for the cap to come off, before anything runs
 -- how near, how exactly you look at a place: m
@@ -48,14 +47,18 @@ M.INK = { fuel = { 0.80, 0.62, 0.25, 0.75 }, oil = { 0.10, 0.06, 0.02, 1 }, cool
 local cx = nil
 local cars = {}             -- vehicle id -> what it last said (bfishFluids.lua's tell), + rec (its record, if it has one)
 local on = {}               -- vehicle id -> our extension is in it
+local ran = {}              -- vehicle id -> { oil, engine } as last told with an engine in it
+local soaked = {}           -- vehicle id -> the hour of the road its engine swallowed water (true: longer ago than anybody knows)
 local sent = {}             -- vehicle id -> what it was last told to be, until it answers
 local settling = {}         -- vehicle id -> { s, leak }: its dents, put back a moment after it came, would spring its radiator a second time
 local trouble = 1           -- how.trouble: all that wears, leaks and drains, times this
 local aim = nil             -- what the thing in your hands is at: { spot = 'lid', 'bay', 'filler', 'pond', 'pump', car = id, p = where }
 local down, work = false, nil     -- the button is held; the job at hand (rules.job's answer, or { kit, secs, text })
 local t = 0                 -- s at it
-local wheel = nil           -- what the wheel chose ('in', 'out'; 'coolant', 'oil')
+local way = 'in'            -- which way it goes: 'in' to the car, 'out' of it. Yours to turn (R), and it stays as it is while the can is in your hands
+local which = 'coolant'     -- what an empty can takes out from under a bonnet (the wheel): 'coolant', 'oil'
 local tip = false           -- the can is being tipped out
+local began = nil           -- the car's level when the button went down: what has come since is lit in the list
 local fed = 0               -- l of fuel tipped on a fire in one go
 local askIn = 0             -- s to the next look
 local pend = { l = 0, s = 0 }     -- poured and not told yet: { car, what, of, l, s }
@@ -64,7 +67,7 @@ local said = nil            -- the card as last sent
 local flow = nil            -- drawn: { from, to, of, way }; hose: a siphon's, from the car to the can
 local HOSE = { 0.05, 0.05, 0.05, 1 }
 local pull = nil            -- a battery being lifted out: { id, s }
-local pumping = nil         -- a car being filled at a pump: { car, p }
+local pumping = nil         -- a car being filled at a pump: { car, p, from = its level before }
 local watching = nil        -- the car looked into
 local wasAt = nil           -- where you stood last, on foot
 
@@ -80,10 +83,13 @@ local function tell(id, s)
   return o ~= nil
 end
 
+-- What a car is told of the road it's on. On BeamNG.Earth it burns what the game says and no more, however hard the road: the ways are as long as they are. A map is small, there it's thirstier.
+local function roads() return string.format('bfishFluids.set({trouble=%.2f,thirst=%d})', trouble, require('beamngFishing/trip/planet').here() and 0 or 1) end
+
 local function attach(id)
   if on[id] then return end
   on[id] = 0
-  tell(id, string.format('bfishFluids.set({trouble=%.2f}) if not bfishLids then extensions.load("bfishLids") end if bfishLids then bfishLids.watch(true) end', trouble))
+  tell(id, roads() .. (' if not bfishLids then extensions.load("bfishLids") end if bfishLids then bfishLids.watch(true) end'))
 end
 
 local function recOf(id) return cx.cars and cx.cars.of and cx.cars.of(id) or cars[id] and cars[id].rec or nil end
@@ -100,7 +106,7 @@ end
 function M.engine(id)
   local e = cars[id] and cars[id].engine
   if not e then return sent[id] and sent[id].engine or nil end
-  return { gasket = e.gasket, rings = e.rings, bearings = e.bearings, pan = e.pan, wear = e.wear, dead = e.dead, running = e.running, tempC = e.tempC }
+  return { drowned = e.drowned and (soaked[id] or true) or nil, gasket = e.gasket, rings = e.rings, bearings = e.bearings, pan = e.pan, km = e.km, harm = e.harm, dead = e.dead, running = e.running, tempC = e.tempC }
 end
 
 function M.snapshot(id)
@@ -118,7 +124,7 @@ function M.apply(id, levels)
   sent[id] = levels
   local d = cars[id]
   if d and d.cap then for _, k in ipairs(LEVELS) do if levels[k] ~= nil then d[k] = levels[k] end end end
-  return tell(id, string.format('bfishFluids.set({trouble=%.2f}) bfishFluids.set(%s)', trouble, rules.lua(levels)))
+  return tell(id, roads() .. ' bfishFluids.set(' .. rules.lua(levels) .. ')')
 end
 
 function M.draw(id, rate, dt)
@@ -130,6 +136,27 @@ function M.draw(id, rate, dt)
   return true
 end
 
+-- The road's hours, day by day.
+local function hours()
+  local log = (cx.state and cx.state('career') or {}).log
+  return ((log and log.days or 1) - 1) * 24 + (cx.hour and cx.hour() or 12)
+end
+-- Is there water within so many m of a car?
+M.SHORE_M = 25
+local function byWater(id)
+  local o = be:getObjectByID(id)
+  if not (o and cx.water and cx.water.surfaceAt) then return false end
+  local p = vec3(o:getPosition())
+  for _, r in ipairs({ 0, 5, 10, 17, M.SHORE_M }) do
+    for i = 1, r == 0 and 1 or 8 do
+      local a = i * math.pi / 4
+      local w = cx.water.surfaceAt(vec3(p.x + math.cos(a) * r, p.y + math.sin(a) * r, p.z))
+      if w and w.z and math.abs(w.z - p.z) < 4 then return true end
+    end
+  end
+  return false
+end
+
 M.can = rules.can
 
 local function write(id)
@@ -137,6 +164,8 @@ local function write(id)
   if not (rec and d and d.cap) then return end
   rec.fluids, rec.engine = M.read(id), M.engine(id)
   rec.engine.running, rec.engine.tempC = nil, nil
+  -- (one state for it, whoever asks: the unbolter, the workbench, a card)
+  if rec.units and d.oil ~= nil then rec.units.engine = rec.units.engine or {} rec.units.engine.cond, rec.units.engine.km = rules.life(rec.engine), rec.engine.km end
 end
 
 function M.once(key, text)
@@ -152,11 +181,17 @@ end
 -- A car's answer (mode.lua passes it on).
 function M.says(id, d)
   if type(d) ~= 'table' or not on[id] then return end
-  if d.lids then lids.says(id, d.lids) return end
+  if d.lids then
+    lids.says(id, d.lids)
+    if d.held then lids.heldUp(id, d.held) end
+    return
+  end
   if d.tow then rope.says(id, d.tow) return end
   local b = cars[id]
   d.rec = b and b.rec
   cars[id], sent[id] = d, nil
+  if d.engine and d.engine.drowned then soaked[id] = soaked[id] or hours() elseif d.engine then soaked[id] = nil end
+  if d.oil ~= nil then ran[id] = { oil = d.oil, engine = M.engine(id) } end
   if not (b and b.cap) then return end
   local pl = cx.player()
   local mine = pl and not pl.walking and pl.veh and pl.veh:getId() == id
@@ -353,10 +388,10 @@ local function pumpCard(at)
   local keys = id and not full and { { key = 'LMB', text = string.format('hold: fill it up · $%.2f a litre', price()) } } or {}
   local r = cx.area('robot')
   keys[#keys + 1] = r and r.postKey and r.postKey() or nil      -- (its post charges you)
-  return { name = 'Petrol pump', panel = id, keys = keys,
+  return { name = 'Petrol pump', panel = id, keys = keys, now = id and { what = 'fuel', way = 'in', idle = full or nil } or nil,
     detail = not id and 'Park a car by it, or bring a can' or full and carName(id) .. ' is full' or string.format('%s · %.0f of %.0f l', carName(id), d.fuel * d.cap.fuel, d.cap.fuel),
     grab = id and not full and function(is)
-      pumping = is and { car = id, p = at } or nil
+      pumping = is and { car = id, p = at, from = d.fuel } or nil
       if not is then flush() settle() end
     end or nil }
 end
@@ -415,13 +450,12 @@ local function jobNow(it)                              -- (what a press would do
   if aim.spot == 'lid' then return nil, 'Open the bonnet first' end
   local d = aim.car and cars[aim.car]
   if it.kind == M.CAN then
-    -- (at work it goes on the way it began, though the can isn't empty any more)
-    return rules.job(it.data, aim.spot, d, work and work.way and rules.inside(it.data) and work.way or wheel, aim.spot == 'pump' and price() or 0)
+    return rules.job(it.data, aim.spot, d, way, which, aim.spot == 'pump' and price() or 0)
   end
   if not d or aim.spot ~= 'bay' then return nil end
   if it.kind == M.KIT then
     local f, why = rules.fixes(d.oil and d.engine or nil)
-    return f and { kit = f, secs = M.KIT_S, text = 'hold: mend ' .. rules.FAULTS[f] } or nil, why
+    return f and { kit = f, secs = M.KIT_S, text = f == 'water' and 'hold: plugs out, water out' or 'hold: mend ' .. rules.FAULTS[f] } or nil, why
   end
   local ok, why = rules.stops(d)
   return ok and { kit = 'leak', secs = M.JAR_S, text = 'hold: into the radiator with it' } or nil, why
@@ -441,7 +475,7 @@ function tool.press()
   local j, why = jobNow(it)
   if j then
     down, work, t = true, j, 0
-    if j.way == 'out' and aim.car then wheel = 'out' end          -- (pressed again: more of it)
+    began = aim.car and cars[aim.car] and cars[aim.car][j.what] or nil
     return true
   end
   if why and why:find('spits') then                    -- (you had to try)
@@ -458,10 +492,20 @@ function tool.release()
   return held() ~= nil
 end
 
--- R: the can tipped out (again: stopped), or its oil on your own joints.
+-- At a car, a can: which of the two ways.
+local function atCar(it) return it.kind == M.CAN and aim ~= nil and aim.car ~= nil and (aim.spot == 'bay' or aim.spot == 'filler') end
+
+-- R: at a car it turns the way round, into the car or out of it. Else the can is tipped out (again: stopped), or its oil goes on your own joints.
 function tool.reload()
   local _, it = held()
   if not it or it.kind ~= M.CAN then return end
+  if atCar(it) then
+    if down then stop() cx.saveProfile() end
+    way = way == 'in' and 'out' or 'in'
+    cx.sfx.play('tick', 0.6)
+    cx.send()
+    return
+  end
   local of, l = rules.inside(it.data)
   if not of then cx.banner('It is empty', 'fail') return end
   local robot = cx.area('robot')
@@ -480,23 +524,24 @@ end
 
 function tool.resize(dir)
   local _, it = held()
-  local list = it and it.kind == M.CAN and aim and not down and rules.choices(it.data, aim.spot)
-  if not list then return end
-  local n = 1
-  for i, c in ipairs(list) do if c == wheel then n = i end end
-  wheel = list[(n - 1 + (dir > 0 and 1 or -1)) % #list + 1]
+  if not it or down or not atCar(it) or not rules.either(it.data, aim.spot, cars[aim.car], way) then return end
+  which = which == 'oil' and 'coolant' or 'oil'
   cx.sfx.play('tick', 0.5)
   cx.send()
 end
 
 local function finishKit(id, it)
   local car, f = aim.car, work.kit
-  if f == 'leak' then
+  if f == 'water' then
+    local at = soaked[car]
+    tell(car, string.format('bfishFluids.dry(%s,%.3f)', rules.lua(rules.soaked(type(at) == 'number' and hours() - at or nil)), rules.DRAINED))
+    cx.banner('The water is out, and the oil with it: fresh oil in before you start it')
+  elseif f == 'leak' then
     tell(car, "bfishFluids.mend('leak')")
     cx.banner('It has stopped leaking. It smells of lunch')
   else
     if f ~= 'wear' then tell(car, string.format('bfishFluids.mend(%q)', f)) end
-    tell(car, string.format('bfishFluids.set({engine={wear=%.3f}})', math.max(0.1, (cars[car].engine.wear or 0) - M.KIT_WEAR)))
+    tell(car, "bfishFluids.mend('wear')")                -- (what it has suffered, and some of its km)
     cx.banner('Mended: ' .. rules.FAULTS[f] .. '. As good as it gets by a road')
   end
   cx.sfx.play('thud', 0.6)
@@ -562,7 +607,7 @@ local function lookAgain(it, camPos, camFwd)
     else aim = lookCar(camPos, camFwd, { lid = true, bay = true }) end
   end
   if aim and aim.car then watch(aim.car) end
-  if before ~= (aim and aim.spot .. tostring(aim.car)) then wheel = nil cx.send() end
+  if before ~= (aim and aim.spot .. tostring(aim.car)) then cx.send() end
 end
 
 -- How the thing is held: at your right side, a can with its broad side to you (what's in it is written there); at work its spout comes from the right to
@@ -636,7 +681,8 @@ function tool.update(dt, camPos, camFwd)
   M.dt = dt
   if pull then
     pull.s = pull.s + dt
-    if items.carried() or not cars[pull.id] then pull = nil
+    local at = cx.hands.looking()
+    if items.carried() or not cars[pull.id] or not at or at.panel ~= pull.id then pull = nil      -- (looked away: left where it is)
     elseif pull.s >= M.PULL_S then
       local id = pull.id
       pull = nil
@@ -649,7 +695,7 @@ function tool.update(dt, camPos, camFwd)
   local id, it = held()
   if not id then
     if down then stop() end
-    if said then aim, said, wheel, tip, flow = nil, nil, nil, false, nil items.setWork(nil) end
+    if said then aim, said, way, which, tip, flow = nil, nil, 'in', 'coolant', false, nil items.setWork(nil) end
     return
   end
   askIn = askIn - dt
@@ -729,41 +775,58 @@ function tool.keys(id, carrying)
   if j then keys[1] = { key = 'LMB', text = busy and 'keep holding' or j.text } end
   -- (E is the car's boot when a car is under your eyes, or what a looker says)
   if it.kind == M.CAN and not busy then
-    local list = aim and rules.choices(it.data, aim.spot)
-    if list then
-      keys[#keys + 1] = { key = 'MW', text = list[1] == 'in' and (wheel == 'out' and 'pour it in' or 'take some out') or (wheel == 'oil' and 'the coolant' or 'the oil'), extra = true }
-    end
     local of = rules.inside(it.data)
     local robot = cx.area('robot')
-    if of then keys[#keys + 1] = { key = 'R', text = tip and 'Stop' or of == 'oil' and robot and robot.oilMe and 'Oil yourself' or 'Tip it out', extra = true } end
+    if atCar(it) then
+      keys[#keys + 1] = { key = 'R', text = way == 'in' and 'Take out instead' or 'Pour in instead' }
+      if rules.either(it.data, aim.spot, cars[aim.car], way) then keys[#keys + 1] = { key = 'MW', text = which == 'oil' and 'the coolant' or 'the oil' } end
+    elseif of then keys[#keys + 1] = { key = 'R', text = tip and 'Stop' or of == 'oil' and robot and robot.oilMe and 'Oil yourself' or 'Tip it out', extra = true } end
   end
   keys[#keys + 1] = { key = 'RMB', text = 'Put it down', extra = j ~= nil }
   keys[#keys + 1] = { key = 'Z', text = 'Put it away', extra = j ~= nil }
   return keys
 end
 
-local function panel(s, id, sel)
+-- (car: the HUD draws it as a car's list, not as any list of words)
+local function panel(s, id, now)
   local d = cars[id]
-  if d and d.cap then s.panel = { title = carName(id), rows = rules.rows(d, sel) } end
+  if d and d.cap then s.panel = { title = carName(id), car = true, rows = rules.rows(d, now) } end
 end
 
+local FROM = { pond = 'The water', pump = 'The pump' }
 function tool.hud(s)
   if not (cx and cx.active()) then return end
   local id, it = held()
   if not id then return end
   s.tool = s.tool or {}
   local busy = down and work
-  if busy and busy.kit then s.tool.out = math.min(1, t / busy.secs)
-  elseif busy then
-    local _, l = rules.inside(it.data)
-    local d = aim and aim.car and cars[aim.car]
-    s.tool.out = busy.way == 'in' and d and d[busy.what] or l / rules.CAN_L
-  end
-  if aim and aim.car and aim.spot ~= 'lid' then panel(s, aim.car, busy and (busy.what or (busy.kit == 'leak' and 'leak') or 'engine') or nil) end
+  if busy and busy.kit then s.tool.out = math.min(1, t / busy.secs) end
+  local now
+  if it.kind == M.CAN then
+    -- its card: what's in it, and, at a car, a pond, a pump, which way it goes: between the can and that
+    local of, l = rules.inside(it.data)
+    s.tool.can = { liquid = of, name = of and rules.WORDS[of] or 'Empty', l = l, level = l / rules.CAN_L, words = string.format('%.1f of %d l', l, rules.CAN_L), tips = tip or nil }
+    if aim and aim.spot ~= 'lid' then
+      local d = aim.car and cars[aim.car]
+      local j, why = jobNow(it)
+      local flows = { ok = j ~= nil or busy ~= false and busy ~= nil, busy = busy and true or nil, why = not busy and not j and why or nil }
+      if d then
+        local what, liquid = rules.about(it.data, aim.spot, d, way, which)
+        flows.way, flows.liquid, flows.name, flows.of = way, liquid, rules.WORDS[liquid], carName(aim.car)
+        flows.level = d[what]
+        now = { what = what, way = way, from = busy and began or nil, idle = not flows.ok or nil }
+      else flows.way, flows.liquid, flows.name, flows.of = 'out', aim.spot == 'pump' and 'fuel' or 'water', FROM[aim.spot], aim.spot == 'pump' and string.format('$%.2f a litre', price()) or nil end
+      s.tool.flow = flows
+      -- (at a filler you pour, you don't pack: that the car is shut is no matter, and made the row of keys too long)
+      for k = #(s.itemKeys or {}), 1, -1 do if s.itemKeys[k].key == '' then table.remove(s.itemKeys, k) end end
+    end
+  elseif busy then now = { what = busy.kit == 'leak' and 'leak' or 'engine' } end
+  if aim and aim.car and aim.spot ~= 'lid' then panel(s, aim.car, now) end
 end
 
 function tool.forget()
-  aim, down, work, wheel, tip, flow, said, pull, pumping = nil, false, nil, nil, false, nil, nil, nil, nil
+  aim, down, work, tip, flow, said, pull, pumping = nil, false, nil, false, nil, nil, nil, nil
+  way, which, began = 'in', 'coolant', nil
   push.forget()
   t, owed, pend = 0, 0, { l = 0, s = 0 }
 end
@@ -771,7 +834,7 @@ end
 -- (mode.lua's: the bars while something is wrong with the car you're in, the list of the one you look into)
 function M.hud(s)
   local seen = cx.hands.looking()
-  if seen and seen.panel and not held() then panel(s, seen.panel, pumping and 'fuel' or pull and 'battery' or nil) end
+  if seen and seen.panel and not held() then panel(s, seen.panel, pumping and { what = 'fuel', way = 'in', from = pumping.from } or pull and { what = 'battery' } or seen.now) end
   local pl = cx.player()
   local d = pl and not pl.walking and pl.veh and cars[pl.veh:getId()]
   for _, g in ipairs(d and rules.signs(d) or {}) do s.gauges[#s.gauges + 1] = g end
@@ -799,10 +862,11 @@ function M.setup(c)
   c.hands.looker(rope.looker)
   c.on('how', function(how)                            -- (harder or easier from now on)
     trouble = tonumber(how and how.trouble) or 1
-    for id in pairs(on) do tell(id, string.format('bfishFluids.set({trouble=%.2f})', trouble)) end
+    for id in pairs(on) do tell(id, roads()) end
   end)
+  c.on('rest', function(is) for id in pairs(on) do tell(id, string.format('bfishFluids.rest(%s)', tostring(is == true))) end end)      -- (nobody at the keys: rest.lua)
   c.on('carOn', function(id, rec)
-    cars[id] = { rec = rec }
+    cars[id], soaked[id] = { rec = rec }, rec.engine and rec.engine.drowned or nil
     M.apply(id, rules.fromRec(rec))
     if rec.fluids and rec.fluids.leak then settling[id] = { M.SETTLE_S, rec.fluids.leak } end
   end)
@@ -811,7 +875,7 @@ function M.setup(c)
       cars[id].rec = rec or cars[id].rec
       write(id)
     end
-    cars[id], on[id], sent[id] = nil, nil, nil
+    cars[id], on[id], sent[id], ran[id], soaked[id] = nil, nil, nil, nil, nil
     lids.drop(id)
     rope.drop(id)
     if watching == id then watching = nil end
@@ -829,15 +893,22 @@ function M.setup(c)
       part.leak = cars[id].leak
       M.apply(id, { coolant = 0 })
     elseif unit == 'engine' then
-      part.oil, part.engine = cars[id].oil, M.engine(id)
-      if part.engine then part.engine.running, part.engine.tempC = nil, nil end
+      -- (the car has told since that there's none in it: as it was, and what the game wrote down of it)
+      local was = ran[id] or {}
+      part.oil, part.engine = was.oil, rules.engineIn(part.own and part.own.cond) or was.engine
+      if part.engine and was.engine and was.engine.drowned then part.engine.drowned, part.engine.dead = was.engine.drowned, false end
+      if part.engine then
+        part.engine.running, part.engine.tempC, part.engine.pan = nil, nil, was.engine and was.engine.pan
+        part.cond, part.km = rules.life(part.engine), part.engine.km or part.km
+      end
     elseif unit == 'fueltank' then part.fuel = cars[id].fuel end
   end)
   c.on('unitOn', function(id, unit, part)
     if not part then return end
     if unit == 'radiator' then M.apply(id, { coolant = 0, water = 0, leak = part.leak or rules.leakOf(part.cond) })
     elseif unit == 'engine' then
-      M.apply(id, { oil = part.oil or 0.3, coolant = 0, engine = part.engine or { gasket = false, rings = false, bearings = false, wear = 1 - (tonumber(part.cond) or 0.6) } })
+      soaked[id] = part.engine and part.engine.drowned or nil
+      M.apply(id, { oil = part.oil or 0.3, coolant = 0, engine = part.engine and rules.engineOf(part.engine, part.km) or { gasket = false, rings = false, bearings = false, km = rules.kmFor(part.cond or 0.6) } })
     elseif unit == 'fueltank' then M.apply(id, { fuel = part.fuel or 0 }) end
   end)
 end
@@ -864,7 +935,7 @@ function M.stop()
   end
   meshes = {}
   lids.clear()
-  cars, on, sent, settling, watching = {}, {}, {}, {}, nil
+  cars, on, sent, ran, soaked, settling, watching = {}, {}, {}, {}, {}, {}, nil
 end
 
 function M.save() for id in pairs(cars) do write(id) end end
@@ -877,6 +948,14 @@ function M.slow(dt, pl)
     for _, c in ipairs(trunk.near(vec3(core_camera.getPosition()), M.CAR_M)) do attach(c.id) end
   end
   for id in pairs(cars) do showBattery(id) end
+  -- (an old road's car by the water, its engine 'dead' and nothing else wrong with it: it drowned)
+  for id, d in pairs(cars) do
+    if d.cap and d.engine and rules.maybeDrowned(d.engine) and byWater(id) then
+      soaked[id] = hours()
+      tell(id, 'bfishFluids.set({engine={drowned=true}})')
+      d.engine.dead, d.engine.drowned = false, true
+    end
+  end
   for id in pairs(meshes) do if not cars[id] then meshes[id] = nil end end
   for id, e in pairs(settling) do
     e[1] = e[1] - dt
@@ -889,7 +968,7 @@ function M.slow(dt, pl)
       if on[id] > 3 then on[id] = nil attach(id) end
     end
   end
-  for id in pairs(on) do if not be:getObjectByID(id) then cars[id], on[id], sent[id] = nil, nil, nil lids.drop(id) end end
+  for id in pairs(on) do if not be:getObjectByID(id) then cars[id], on[id], sent[id], ran[id], soaked[id] = nil, nil, nil, nil, nil lids.drop(id) end end
   wasAt = pl and pl.walking and vec3(pl.pos) or wasAt
 end
 

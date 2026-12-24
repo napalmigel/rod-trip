@@ -43,9 +43,10 @@ M.RUST_PACE = 0.8           -- the share of your speed, rusted through
 M.RUST_SHOW = 0.3           -- from here it's worth a word
 
 -- the lighter's socket and other ways in: the charge a second
-M.LIGHTER_H = 1.6           -- h from empty to full at a cigarette lighter: slow
-M.LIGHTER_CAR = 0.8         -- the share of a car's battery a full you is
-M.TRICKLE = 0.3             -- ... and full, you still draw so much of that (the car's battery goes flat overnight)
+M.LIGHTER_MIN = 12          -- min from empty to full at a cigarette lighter: a per cent every 7 s, seen to go up while you drive
+M.LIGHTER_CAR = 0.8         -- the share of a car's battery a full you is, its engine off (more than you give one back: JUMP_GIVES) ...
+M.LIGHTER_RUN = 0.15        -- ... and with its engine running, which carries the rest: driving, its battery gains all the same, by night with the lights on too
+M.TRICKLE_H = 6.7           -- h a full car battery lasts you when you're full yourself: you still nibble at it (flat overnight)
 M.JUMP_COST = 0.3           -- your charge it takes to jump-start a car ...
 M.JUMP_GIVES = 0.22         -- ... and what the car's battery gets of it
 M.JUMP_S = 9                -- s it takes
@@ -143,11 +144,11 @@ function M.lubricate(s, l)
   return take
 end
 
--- The lighter for dt s: what it gives you a second, and what it asks of the car's battery a second (shares of a full one).
-function M.lighter(s)
-  local give = 1 / (3600 * M.LIGHTER_H)
-  if s.charge >= 0.999 then return 0, give * M.LIGHTER_CAR * M.TRICKLE end
-  return give, give * M.LIGHTER_CAR
+-- The lighter: what it gives you a second, and what it asks of the car's battery a second (shares of a full one). run: its engine runs.
+function M.lighter(s, run)
+  local give = 1 / (60 * M.LIGHTER_MIN)
+  if s.charge >= 0.999 then return 0, (run and M.LIGHTER_RUN / M.LIGHTER_CAR or 1) / (3600 * M.TRICKLE_H) end
+  return give, give * (run and M.LIGHTER_RUN or M.LIGHTER_CAR)
 end
 
 M.WORDS = {

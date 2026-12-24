@@ -13,6 +13,8 @@ return {
     keeps = { 'charge' } },
   { id = 'mug', name = 'Travel mug', desc = 'Keeps it hot for six hours. It has been longer.', worth = 3, shop = false, mass = 0.35, radius = 0.18, cells = { 1, 1 }, litres = 1, stands = true, tall = true },
   { id = 'vest', name = 'Hi-vis vest', desc = 'One size. Wear it and nobody asks what you are doing there.', worth = 3, shop = false, mass = 0.3, radius = 0.24, cells = { 2, 1 }, litres = 3 },
+  { id = 'carcover', name = 'Car cover', desc = 'Grey, elastic all round, made to measure. Nobody covers a car they do not mean to come back to.', worth = 11, shop = false, mass = 3.1, radius = 0.36, cells = { 2, 2 },
+    litres = 16 },
   { id = 'childseat', name = 'Child seat', desc = 'Buckled to nothing. There are crumbs in it older than the road works.', worth = 14, shop = false, mass = 5.2, radius = 0.35, cells = { 3, 3 }, litres = 45,
     out = 0.2, stands = true, tall = true },
   { id = 'roadsign', name = 'Stop sign', desc = 'It did.', worth = 9, shop = false, mass = 3.4, radius = 0.35, cells = { 3, 3 }, litres = 8, out = 0.1 },

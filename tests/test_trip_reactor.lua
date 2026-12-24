@@ -75,7 +75,7 @@ function T.itKeepsSoMuchAndWaits()
   h.eq(r.cell, reactor.CELL) assert(#r.stomach > 0, 'the rest waits')
   h.eq(reactor.cooking(r), false)
   local you = 0
-  you = you + reactor.give(r, 40, you)
+  you = you + reactor.give(r, reactor.PLUG_S / 2, you)
   h.near(you, 0.5, 1e-6) h.eq(reactor.cooking(r), true, 'room again')
   h.near(reactor.give(r, 100, 0.9), 0.1, 1e-9, 'no more than you hold')
 end

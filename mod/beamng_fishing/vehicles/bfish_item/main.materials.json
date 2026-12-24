@@ -4256,6 +4256,84 @@
    }
   ]
  },
+ "bfishv_catalogue": {
+  "name": "bfishv_catalogue",
+  "mapTo": "bfishv_catalogue",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "2ec2465a-9915-52c0-9f5a-8b858beabcf3",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.55,
+    "baseColorMap": "/art/shapes/beamngFishing/trip/catalogue.color.png"
+   }
+  ]
+ },
+ "bfishv_catalogue_leaves": {
+  "name": "bfishv_catalogue_leaves",
+  "mapTo": "bfishv_catalogue_leaves",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "18260c2e-b137-5d66-9dc2-1e3916bbbfaa",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.624,
+     0.552,
+     0.3813,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.95
+   }
+  ]
+ },
+ "bfishv_catalogue_staple": {
+  "name": "bfishv_catalogue_staple",
+  "mapTo": "bfishv_catalogue_staple",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "c4bfd2a8-54c7-56a0-8832-89ed7dbff15e",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.2664,
+     0.2747,
+     0.2789,
+     1.0
+    ],
+    "metallicFactor": 0.8,
+    "roughnessFactor": 0.4
+   }
+  ]
+ },
+ "bfishv_carton": {
+  "name": "bfishv_carton",
+  "mapTo": "bfishv_carton",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "2485ba0f-3b6b-5037-952a-0427899c6f9f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9,
+    "baseColorMap": "/art/shapes/beamngFishing/trip/carton.color.png"
+   }
+  ]
+ },
  "bfishv_can_paint": {
   "name": "bfishv_can_paint",
   "mapTo": "bfishv_can_paint",
@@ -6127,6 +6205,44 @@
     ],
     "metallicFactor": 0.0,
     "roughnessFactor": 0.85
+   }
+  ]
+ },
+ "bfishv_cover_cloth": {
+  "name": "bfishv_cover_cloth",
+  "mapTo": "bfishv_cover_cloth",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a393eefb-6905-591e-bd30-9e3b5c98fffe",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.2664,
+     0.2874,
+     0.3095,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.92
+   }
+  ]
+ },
+ "bfishv_cover_hem": {
+  "name": "bfishv_cover_hem",
+  "mapTo": "bfishv_cover_hem",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "c7321d4b-6587-53c1-aca9-e38d0205b1d3",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.0423,
+     0.0467,
+     0.0529,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
    }
   ]
  },

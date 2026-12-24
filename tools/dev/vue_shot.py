@@ -1,7 +1,8 @@
 """A screen of ours drawn without the game: a .vue file with one lot of its data, in Edge without a window, as a picture. For the looks only; whether it opens and answers in the game is
 seen in the game.
   python tools/dev/vue_shot.py mod/.../Book.vue data.json out.png [1920x1080]
-data.json: { "<event>": <its data>, ... } (what guihooks.trigger would send), optional "click": ["<css selector>", ...] (clicked in turn before the picture)
+data.json: { "<event>": <its data>, ... } (what guihooks.trigger would send), optional "click": ["<css selector>", ...] (clicked in turn before the picture),
+  "drag": [["<selector>", "<selector>"], ...] (from the middle of the one to the middle of the other), "said": true (what the screen told the game is written over the picture)
 Vue is the game's own copy (ui/lib/ext/vue3); pictures under /ui/ come from the mod, those under /vehicles/ out of the game's archives. Edge gets a profile folder of its own."""
 import json
 import os
@@ -36,10 +37,13 @@ def local(url, out):
 
 def css(text):
     """Our scss is plain nesting and $names: the names are put in, the browser does the nesting."""
-    names = dict(re.findall(r'^\$(\w+):\s*(.+?);\s*$', text, re.M))
-    text = re.sub(r'^\$\w+:.*$', '', text, flags=re.M)
-    for _ in range(3):
-        text = re.sub(r'\$(\w+)', lambda m: names.get(m[1], m[0]), text)
+    names = dict(re.findall(r'^\$([\w-]+):\s*(.+?);', text, re.M))
+    text = re.sub(r'^\$[\w-]+:.*$', '', text, flags=re.M)
+    for _ in range(4):
+        text = re.sub(r'\$([\w-]+)', lambda m: names.get(m[1], m[0]), text)
+    held = dict(re.findall(r'^(%[\w-]+) \{(.*?)\}$', text, re.M))       # (%plate { ... } on a line of its own: put in where it's extended)
+    text = re.sub(r'^%[\w-]+ \{.*?\}$', '', text, flags=re.M)
+    text = re.sub(r'@extend (%[\w-]+);', lambda m: held.get(m[1], ''), text)
     text = re.sub(r'(\d+) \* (\d+)px(?: \+ (\d+)px)?', lambda m: f'{int(m[1]) * int(m[2]) + int(m[3] or 0)}px', text)      # (13 * $cell + 38px)
     return re.sub(r'^\s*//.*$', '', text, flags=re.M)
 
@@ -65,14 +69,16 @@ def page(vue, data, out):
             if weight:
                 fonts += f"@font-face {{ font-family: Overpass; src: url('{f.name}'); font-weight: {weight}; }}\n"
     html = f"""<!doctype html><meta charset="utf-8"><style>{fonts}
-:root {{ --fnt-defs: 'Noto Sans', 'Segoe UI', sans-serif; --bng-orange-500: #ff6600; --bng-orange-b400: #ff6600; --bng-off-white: #eee; --bng-off-white-rgb: 238, 238, 238; }}
-html, body {{ margin: 0; height: 100%; background: linear-gradient(#8fa7b8, #b7b49a 55%, #5d6146 56%, #4a4c36); overflow: hidden; }}
+:root {{ --fnt-defs: 'Noto Sans', 'Segoe UI', sans-serif; --bng-orange-500: #ff6600; --bng-orange-b400: #ff6600; --bng-off-white: #eee; --bng-off-white-rgb: 238, 238, 238;
+  --bng-off-black: #0f0f0f; --bng-off-black-rgb: 15, 15, 15; --bng-corners-1: 0.25rem; --bng-corners-2: 0.5rem; }}
+html, body {{ margin: 0; height: 100%; background: {data.get('back') or 'linear-gradient(#8fa7b8, #b7b49a 55%, #5d6146 56%, #4a4c36)'}; overflow: hidden; }}
 {fix(style)}</style><div id="app"></div><script src="vue.js"></script><script>
 const heard = {{}}
 const {{ ref, computed, onMounted, onUnmounted, watch, nextTick }} = Vue
 const icons = new Proxy({{}}, {{ get: (_, k) => String(k) }})
 const useEvents = () => ({{ on: (n, f) => {{ heard[n] = f }} }})
-window.bngApi = {{ engineLua: c => console.log(c) }}
+const told = []
+window.bngApi = {{ engineLua: c => told.push(c) }}
 const app = Vue.createApp({{ template: {json.dumps(fix(template)).replace('</', '<' + chr(92) + '/')}, setup() {{ {fix(script).replace('</', '<' + chr(92) + '/')}
   return {{ {', '.join(names + ['icons'])} }} }} }})
 app.config.errorHandler = e => {{ document.title = 'ERROR ' + e; document.body.append('ERROR ' + e) }}
@@ -81,7 +87,14 @@ app.component('BngBinding', {{ template: '<kbd>?</kbd>' }})
 app.mount('#app')
 const data = {fix(whole)}
 for (const [k, v] of Object.entries(data)) if (heard[k]) heard[k](v)
-Vue.nextTick(async () => {{ for (const s of data.click || []) {{ const e = document.querySelector(s); if (e) e.click(); await Vue.nextTick() }} }})
+Vue.nextTick(async () => {{ for (const s of data.click || []) {{ const e = document.querySelector(s); if (e) e.click(); await Vue.nextTick() }}
+  for (const [a, b] of data.drag || []) {{
+    const mid = s => {{ const e = document.querySelector(s), r = e.getBoundingClientRect(); return [e, r.x + r.width / 2, r.y + r.height / 2] }}
+    const [e, x, y] = mid(a), [, u, w] = mid(b), ev = (n, x, y) => new PointerEvent(n, {{ bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y }})
+    e.dispatchEvent(ev('pointerdown', x, y)); await Vue.nextTick()
+    for (const k of [0.3, 0.7, 1]) {{ window.dispatchEvent(ev('pointermove', x + (u - x) * k, y + (w - y) * k)); await Vue.nextTick() }}
+    if (!data.hold) window.dispatchEvent(ev('pointerup', u, w)); await Vue.nextTick() }}
+  if (data.said) {{ const d = document.createElement('pre'); d.style = 'position:fixed;left:0;bottom:0;background:#000;color:#fff;font:18px monospace;padding:10px;z-index:99;margin:0'; d.textContent = told.slice(-4).join(' | '); document.body.append(d) }} }})
 </script>"""
     (out / 'page.html').write_text(html, encoding='utf-8')
     return out / 'page.html'

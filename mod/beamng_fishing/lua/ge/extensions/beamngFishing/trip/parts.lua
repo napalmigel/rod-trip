@@ -33,6 +33,18 @@ function M.worth(value, cond)
   return math.max(1, math.floor(math.max(1, tonumber(value) or 20) ^ M.VALUE * (M.SCRAP + (1 - M.SCRAP) * cond * cond) + 0.5))
 end
 
+-- What the game asks for it, with all that's in it: $.
+function M.valueOf(d, u, without)
+  local value = 0
+  for path, part in pairs(d.activeParts or {}) do
+    local mine = path:sub(1, #u.path) == u.path
+    for p in pairs(without or {}) do if path:sub(1, #p) == p then mine = false end end
+    local info = mine and (d.activePartsData or {})[part]
+    value = value + (info and type(info.information) == 'table' and tonumber(info.information.value) or 0)
+  end
+  return value
+end
+
 -- A unit's own: the box round its nodes, its kg, its meshes about its middle, its price new; and those meshes' names on this car. d: a car's vdata, u: units.list's, without: slot
 -- paths in it that don't come along ({ [path] = true }).
 function M.measure(d, u, without)
@@ -62,24 +74,23 @@ function M.measure(d, u, without)
   local at, half = {}, {}
   local least = (units.byId[u.id] or {}).half or { 0.045, 0.045, 0.045 }
   for k = 1, 3 do at[k], half[k] = (lo[k] + hi[k]) / 2, math.max(least[k], (hi[k] - lo[k]) / 2) end
-  local look, meshes = {}, {}
+  local look, meshes, mids = {}, {}, {}
   for _, f in pairs(d.flexbodies or {}) do
     local yes = f.partPath and along(f.partPath) and f._group_nodes and #f._group_nodes > 0
     if yes and u.wheel then yes = mine(d.nodes[f._group_nodes[#f._group_nodes]] or {}) end
     if yes then
       meshes[#meshes + 1] = f.mesh
       local p, r, s = f.pos or {}, f.rot or {}, f.scale
+      local n, x = 0, 0                                       -- (mid: how far to the side it sits)
+      for _, id in ipairs(f._group_nodes) do local q = d.nodes[id] if q and q.pos then n, x = n + 1, x + q.pos.x end end
+      mids[#mids + 1] = n > 0 and x / n - at[1] or 0
       look[#look + 1] = { mesh = f.originalMesh or f.mesh, p = { (tonumber(p.x) or 0) - at[1], (tonumber(p.y) or 0) - at[2], (tonumber(p.z) or 0) - at[3] },
         r = { tonumber(r.x) or 0, tonumber(r.y) or 0, tonumber(r.z) or 0 }, s = s and { tonumber(s.x) or 1, tonumber(s.y) or 1, tonumber(s.z) or 1 } or nil,
         over = f.materialOverride }
     end
   end
-  local value = 0
-  for path, part in pairs(d.activeParts or {}) do
-    local info = along(path) and (d.activePartsData or {})[part]
-    value = value + (info and info.information and tonumber(info.information.value) or 0)
-  end
-  return { kg = math.floor(kg * 10 + 0.5) / 10, half = half, at = at, look = look, meshes = meshes, value = u.wheel and value / 2 or value }
+  local value = M.valueOf(d, u, without)
+  return { kg = math.floor(kg * 10 + 0.5) / 10, half = half, at = at, look = look, meshes = meshes, mids = mids, value = u.wheel and value / 2 or value }
 end
 
 -- A value at x of the game's own tables: { { 'rpm', name }, { x, y } ... }.
@@ -215,15 +226,60 @@ end
 -- How a part looks packed, and its picture: said in its record, or, taken off before there were any, by what it is.
 function M.packOf(r) return r.pack or r.name == 'Wheel' and 'part_wheel' or M.PACK[r.unit or ''] or 'part_box' end
 
+-- What has no shape of its own (an ECU, a set of gears, a nitrous kit) comes in a box, as such things are sold.
+M.CARTONS = { { 4, { 0.15, 0.11, 0.07 } }, { 20, { 0.21, 0.16, 0.12 } }, { 1e9, { 0.30, 0.23, 0.19 } } }    -- up to so many kg: half its box, m
+M.PAIR_M = 0.5              -- m: a pair that's wider than twice this is as it sits on a car
+M.CARTON = 'bfishv_partbox' -- the box's mesh (bfish_item.dae), 1 m each way
+-- (half the box, and the box, for a thing of kg)
+local function cartoned(kg)
+  for _, c in ipairs(M.CARTONS) do
+    if kg <= c[1] then
+      local h = c[2]
+      return { h[1], h[2], h[3] }, { { mesh = M.CARTON, p = { 0, 0, 0 }, r = { 0, 0, 0 }, s = { 2 * h[1], 2 * h[2], 2 * h[3] } } }
+    end
+  end
+end
+
 -- Its record. how: { cond, km, from, paints, without }.
 function M.make(d, u, model, how)
   local m = M.measure(d, u, how.without)
   if not m then return nil end
+  if #m.look == 0 then m.half, m.look = cartoned(m.kg) end
   local cells, litres, big = M.bulk(m.half, m.kg)
   local pack = u.wheel and 'part_wheel' or M.PACK[u.id] or 'part_box'
   local what, hp = M.tells(d, u)
   return { pack = pack, icon = pack, unit = u.id, what = what, hp = hp, model = model, part = u.part, tree = units.slim(u.slot, how.without), name = u.wheel and 'Wheel' or u.name, kg = m.kg, half = m.half, at = m.at, look = m.look,
     paints = how.paints, cond = how.cond, km = how.km, from = how.from, cells = cells, litres = litres, big = big or nil, value = m.value, worth = M.worth(m.value, how.cond) }
+end
+
+-- One of pieces.lua's (p: its list's; k: its kind) as a thing: `piece` in its record where a big one has `unit`. What the game gives no metal weighs what its kind does, and what has no shape
+-- of its own, an ECU, a set of gears, comes in a box, as such things are sold. One for both sides (skirts) is seen as one of them and weighs as two.
+function M.piece(d, p, k, model, how)
+  local u = { id = p.id, name = p.name, path = p.path, part = p.part, slot = p.slot }
+  local m = M.measure(d, u, how.without) or { kg = 0, look = {}, at = { 0, 0, 0 }, value = M.valueOf(d, u, how.without) }
+  local n = p.paths and #p.paths > 1 and #p.paths or 1
+  local kg = m.kg >= 0.3 and m.kg * n or k and k.kg or 1
+  if #m.look == 0 then m.half, m.look = cartoned(kg)
+  elseif k and k.set and m.mids and m.half[1] > M.PAIR_M then            -- (left and right of a car: laid together, a bundle)
+    -- (some hang on nodes of both sides: then their name says which they are)
+    for i, x in ipairs(m.mids) do
+      local name = tostring(m.look[i].mesh)
+      local side = math.abs(x) <= 0.3 and (name:find('_F?L$') or name:find('_R?L$') or name:find('_L_')) and 1 or math.abs(x) <= 0.3 and (name:find('_F?R$') or name:find('_R_')) and -1
+      if side then m.mids[i] = side * (m.half[1] - 0.1) end
+    end
+    local thick = 0
+    for _, x in ipairs(m.mids) do thick = math.max(thick, m.half[1] - math.abs(x)) end
+    thick = math.max(0.06, math.min(0.25, thick))
+    for i, l in ipairs(m.look) do
+      local x = m.mids[i]
+      if math.abs(x) > 0.3 then l.p[1] = l.p[1] - x + (x > 0 and thick or -thick) end
+    end
+    m.half = { 2 * thick, m.half[2], m.half[3] }
+  end
+  local value = m.value * n
+  local cells, litres, big = M.bulk(m.half, kg)
+  return { pack = 'part_box', icon = 'part_box', piece = p.id, model = model, part = p.part, tree = units.slim(p.slot, how.without), name = p.name, kg = math.floor(kg * 10 + 0.5) / 10, half = m.half, at = m.at, look = m.look,
+    paints = how.paints, cond = how.cond, km = how.km, from = how.from, cells = cells, litres = litres, big = big or nil, value = value, worth = M.worth(value, how.cond) }
 end
 
 ------------------------------------------------------------------------------------------
@@ -233,11 +289,18 @@ local shelf = {}                          -- 'model/config' -> { vdata, tree }
 M.SHELF = 6                               -- cars' data kept at once
 local order = {}
 
-local function dataOf(model, config)
+-- (put: { [slot path] = a tree or '' }: with those in it)
+local function dataOf(model, config, put)
   local cars = require('beamngFishing/trip/cars')
-  local c, name = cars.configOf({ model = model, config = config })
+  local c, name = cars.configOf({ model = model, config = config, parts = put })
   if not c then return nil end
   local key = model .. '/' .. name
+  if put and next(put) then
+    local s = {}
+    for path, part in pairs(cars.flat(c.partsTree)) do s[#s + 1] = path .. '=' .. part end
+    table.sort(s)
+    key = key .. table.concat(s, '|')
+  end
   if not shelf[key] then
     local dir = '/vehicles/' .. model .. '/'
     local b = require('jbeam/loader').loadJbeam(0, nil, { dir, '/vehicles/common/' }, c)
@@ -274,13 +337,14 @@ function M.pick(configs, rnd)
   return names[#names] and names[#names][1]
 end
 
+-- how.parts: { [slot path] = a tree or '' }: with those parts in that version first (an SS exhaust: the part is the one asked for there). how.piece: `unit` is one of pieces.lua's ids.
 -- A part that lies about, off no car in the world: its record, ready for items.spawn('part', ...) or a boot; nil: that model has none such.
 -- (0.1 to 0.2 s the first time for a model: ask while the player stands.) how: { config, km, paints, from }.
 function M.loose(unit, model, cond, how)
   how = how or {}
   -- (an engine may be of any of its versions, that's what makes one worth finding; the rest are much the same on all of them, and each version read
   -- costs a moment)
-  if not how.config and M.TELLS[unit] then
+  if not how.config and not how.parts and M.TELLS[unit] then
     local info = core_vehicles.getModel(model)
     local name = M.pick(info and info.configs, how.rnd or math.random())
     if name then
@@ -288,17 +352,24 @@ function M.loose(unit, model, cond, how)
       if rec then return rec end
     end
   end
-  local ok, d = pcall(dataOf, model, how.config)
+  local ok, d = pcall(dataOf, model, how.config, how.parts)
   if not ok or not d then
     if log then log('W', 'beamngFishing', 'no parts of a ' .. tostring(model) .. ': ' .. tostring(d)) end
     return nil
   end
   local list = units.list(d.tree, model)
-  local u = list[unit]
+  local pieces = how.piece and require('beamngFishing/trip/pieces')
+  local u = pieces and pieces.get(pieces.list(d.tree, model), unit) or not pieces and list[unit] or nil
   if not u or u.part == '' then return nil end
   local info = core_vehicles.getModel(model)
   local name = info and info.model and ((info.model.Brand and info.model.Brand .. ' ' or '') .. (info.model.Name or model)) or model
   local without = {}
+  if pieces then
+    for _, o in pairs(list) do if o.path:sub(1, #u.path) == u.path then without[o.path] = true end end      -- (the big things that hang on it are none of it)
+    local rec = M.piece(d.vdata, u, pieces.kind(u.id), model, { without = without, cond = cond or 0.6, km = how.km, paints = how.paints, from = how.from or name })
+    rec.kind, rec.id = 'camp', 'part'
+    return rec
+  end
   for _, o in ipairs(units.drops(list, unit)) do if M.measure(d.vdata, o) then without[o.path] = true end end
   local rec = M.make(d.vdata, u, model, { without = without, cond = cond or 0.6, km = how.km, paints = how.paints, from = how.from or name })
   if rec then rec.kind, rec.id = 'camp', 'part' end
