@@ -214,4 +214,11 @@ function T.aFindTakenIsYours()
   assert(profile.forget(p, 'find:y')) h.eq(profile.finds['find:y'], nil, 'into the debender: gone') h.eq(p.camp.beer, had + 1)
 end
 
+-- Whatever lies about is a thing this game has.
+function T.everyThingIsReal()
+  local gear = require('beamngFishing/gear')
+  for name, t in pairs(finds.THINGS) do if t.bait then assert(gear.bait(t.bait), name .. ': no such bait') end end
+  for kind, l in pairs(finds.TABLES) do for name in pairs(l) do assert(finds.THINGS[name], kind .. ': ' .. name) end end
+end
+
 return T

@@ -225,12 +225,7 @@ end
 M.weightText = weightText
 function M.weightRound(kg) return (weightText(kg):gsub('%.0+ ', ' ')) end    -- ('3 kg', not '3.00 kg')
 
--- The hour of day (0..24) on the level's clock (BeamNG's 0 is noon), or nil without a TimeOfDay.
-local function hourNow()
-  local ok, tod = pcall(getObjectByClass, 'TimeOfDay')
-  if not ok or not tod or tod.time == nil then return nil end
-  return ((tonumber(tod.time) + 0.5) % 1) * 24
-end
+local hourNow = require('beamngFishing/daytime').hour
 
 local function paused()
   return simTimeAuthority and simTimeAuthority.getPause and simTimeAuthority.getPause() == true
@@ -3861,6 +3856,7 @@ local function resetLevel()
   M.trip.levelGone()                                   -- (first: it writes down where everything of it is)
   if st.phase ~= 'off' then setMap('BeamNGFishingRod', false) end
   items.forget()
+  require('beamngFishing/daytime').forget()
   local pr = P()
   if #pr.dropped > 0 then profile.returnDropped(pr) save() end   -- (the gear lying about went with the level)
   setBlocked(false)

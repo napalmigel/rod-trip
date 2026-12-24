@@ -770,7 +770,13 @@ function M.start()
   if not next(state.mine or {}) then newTrip(cx.trip()) else goOn() end
 end
 
-local function stopping(k, g) keep, gone = k == true, g == true end
+-- (you're out of the car before it goes: the workshop puts all of them away before it's our turn, and with nobody in a seat the game takes whatever is left, or nothing)
+local function stopping(k, g)
+  keep, gone = k == true, g == true
+  if gone or not (state and state.mine) then return end
+  local v = you()
+  if v and not onFoot() and (by[v:getId()] or cx.cars.of and cx.cars.of(v:getId())) then stand(vec3(v:getPosition()) + vec3(0, 0, 1.5), vec3(v:getDirectionVector())) end
+end
 
 -- Everything of it out of the world (the purse and what lies about: `stopped`, once the others have cleared up).
 function M.stop()

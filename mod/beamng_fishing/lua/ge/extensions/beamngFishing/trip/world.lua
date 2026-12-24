@@ -1094,6 +1094,10 @@ function M.start(s, h)
   refresh()
   for _, f in pairs(state.finds) do f.bad, f.out = nil, nil end
   for _, w in pairs(state.wrecks) do w.broken, w.vid = nil, nil end           -- (another session's)
+  -- (roads from before 0.3.0-alpha.3: a bait there never was)
+  local function real(t) if type(t) == 'table' and t.kind == 'bait' and t.id == 'corn' then t.id = 'bread' end end
+  for _, f in pairs(state.finds) do real(f.thing) end
+  for _, w in pairs(state.wrecks) do for _, t in ipairs(type(w.boot) == 'table' and w.boot or {}) do real(t) end end
   if cx.water and cx.water.scan then pcall(cx.water.scan, os.clockhp(), true, cx.player() and cx.player().pos or nil) end
 end
 

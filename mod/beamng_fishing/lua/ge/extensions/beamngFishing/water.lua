@@ -220,31 +220,29 @@ local function near(box, c)
 end
 
 -- (still: water that doesn't run, whatever its flow says: BeamNG.Earth's canals, as its river sounds treat them)
-local function addRiver(name, nodes, flow, center, still)
+local function addRiver(into, name, nodes, flow, center, still)
   local box = M.riverBox(nodes)
-  if near(box, center) then rivers[name] = { nodes = nodes, flow = flow, box = box, still = still or nil } end
+  if near(box, center) then into[name] = { nodes = nodes, flow = flow, box = box, still = still or nil } end
 end
 
--- Read the scene's water objects again (every SCAN_EVERY_S, or now with force); rivers only near center (the player).
-function M.scan(now, force, center)
-  if not force and scannedAt and now - scannedAt < M.SCAN_EVERY_S then return end
-  scannedAt = now
-  blocks, rivers = {}, {}
-  local seen = {}
-  for _, class in ipairs({ 'WaterBlock', 'WaterPlane' }) do
+-- One look through the level for each of these: 2 to 3 ms, for the game goes through all of its objects each time. into: { blocks, rivers }.
+local LOOKS = { 'WaterBlock', 'WaterPlane', 'River' }
+local function lookFor(class, into, center)
+  if class ~= 'River' then
     for _, obj in ipairs(getObjectsByClass(class) or {}) do
       local ok, b = pcall(readBlock, obj, class)
-      if ok and b then blocks[#blocks + 1] = b end
+      if ok and b then into.blocks[#into.blocks + 1] = b end
     end
+    return
   end
   -- BeamNG.Earth's rivers from its own data (their River objects' nodes are the same lines)
-  local sea = earthSea()
+  local seen, sea = {}, earthSea()
   local earthRivers = sea and sea.rivers()
   if type(earthRivers) == 'table' then
     for key, r in pairs(earthRivers) do
       if type(r.nodes) == 'table' and #r.nodes >= 2 then
         seen[M.EARTH_RIVER .. key] = true
-        addRiver(M.EARTH_RIVER .. key, r.nodes, r.flow, center, r.kind == 'canal')
+        addRiver(into.rivers, M.EARTH_RIVER .. key, r.nodes, r.flow, center, r.kind == 'canal')
       end
     end
   end
@@ -252,12 +250,29 @@ function M.scan(now, force, center)
     local name = obj.getName and obj:getName() or ''
     if not seen[name] then
       local nodes = readRiver(obj)
-      if nodes then addRiver(name ~= '' and name or ('River' .. obj:getId()), nodes, readFlow(obj), center) end
+      if nodes then addRiver(into.rivers, name ~= '' and name or ('River' .. obj:getId()), nodes, readFlow(obj), center) end
     end
   end
 end
 
-function M.forget() scannedAt = nil end
+-- Read the scene's water objects again (every SCAN_EVERY_S, or now with force); rivers only near center (the player). Again and again it's one look a frame, and the lists change when all are done:
+-- the three in one frame were a hitch of 6 to 9 ms.
+local going = nil               -- { blocks, rivers, n = looks done }
+function M.scan(now, force, center)
+  if force or not scannedAt then going = { blocks = {}, rivers = {}, n = 0 }
+  elseif not going then
+    if now - scannedAt < M.SCAN_EVERY_S then return end
+    going = { blocks = {}, rivers = {}, n = 0, slowly = true }
+  end
+  repeat
+    going.n = going.n + 1
+    lookFor(LOOKS[going.n], going, center)
+  until going.n == #LOOKS or going.slowly and not force
+  if going.n < #LOOKS then return end
+  blocks, rivers, scannedAt, going = going.blocks, going.rivers, now, nil
+end
+
+function M.forget() scannedAt, going = nil, nil end
 
 -- The current at p on the river named (water.surfaceAt's name) from the last scan: water.riverFlow's { x, y, speed,
 -- cross }, speed 0 on still water; nil when that river isn't there or p is outside its banks.

@@ -66,4 +66,17 @@ function T.bestTakesTheHighestSurface()
   assert(water.best({}, {}, { x = 0, y = 0 }) == nil, 'no water')
 end
 
+-- The level looked through three times in one frame was a hitch you see: after the first time it's one look a frame, and what was found before counts till all three are done.
+function T.theWaterIsLookedForOneLookAFrame()
+  local was, looked, there = getObjectsByClass, {}, {}
+  getObjectsByClass = function(c) looked[#looked + 1] = c return {} end
+  water.forget()
+  water.scan(10) h.eq(#looked, 3, 'the first time all at once')
+  water.scan(11) h.eq(#looked, 3, 'not yet again')
+  water.scan(14) h.eq(#looked, 4) water.scan(14.02) h.eq(#looked, 5) water.scan(14.04) h.eq(#looked, 6) water.scan(14.06) h.eq(#looked, 6, 'done, and it waits')
+  water.scan(18) water.scan(18.02, true) h.eq(#looked, 10, 'asked for now, in the middle of it: all of it')
+  water.forget()
+  getObjectsByClass = was
+end
+
 return T

@@ -8,7 +8,7 @@ local M = {}
 -- of the time none: dry)
 M.THINGS = {
   beer = { id = 'beer' }, cigar = { id = 'cigar' }, wood = { id = 'wood' }, lantern = { id = 'lantern' }, chair = { id = 'chair' }, trap = { id = 'trap' }, bowl = { id = 'fire' },
-  stick = { id = 'rest' }, debender = { id = 'debender' }, worms = { bait = 'worm', n = { 8, 20 } }, corn = { bait = 'corn', n = { 6, 15 } }, ice = { ice = true },
+  stick = { id = 'rest' }, debender = { id = 'debender' }, worms = { bait = 'worm', n = { 8, 20 } }, bread = { bait = 'bread', n = { 6, 15 } }, ice = { ice = true },
   fuel = { id = 'jerrycan', of = 'fuel', l = { 2, 11 } }, oil = { id = 'jerrycan', of = 'oil', l = { 1, 4 } }, coolant = { id = 'jerrycan', of = 'coolant', l = { 1.5, 5 } }, can = { id = 'jerrycan' },
   triangle = { id = 'triangle' }, hubcap = { id = 'hubcap' }, radio = { id = 'radio' }, copper = { id = 'copper' }, powerbank = { id = 'powerbank', charge = { 0.15, 0.8 } }, mug = { id = 'mug' },
   vest = { id = 'vest' }, childseat = { id = 'childseat' }, roadsign = { id = 'roadsign' }, catalyst = { id = 'catalyst' }, evcable = { id = 'evcable' },
@@ -23,8 +23,8 @@ M.TABLES = {
   yard = { wheel = 5, battery = 3, radiator = 3, light = 2, door = 1.5, seat = 1, gearbox = 1, engine = 0.6, exhaust = 1, oil = 3, can = 2, kit = 3, wrench = 1, jack = 1.5, welder = 0.7,
     copper = 2, hubcap = 2, catalyst = 1.2, vest = 2, beer = 2, cigar = 2, radio = 1.5, debender = 0.4, brush = 1, roadsign = 1 },
   barn = { wheel = 3, fuel = 3, can = 2, wood = 3, lantern = 2, beer = 3, cigar = 1, copper = 2, vest = 1.5, roadsign = 1.5, chair = 1, trap = 1, battery = 1.5, radiator = 1, engine = 0.5,
-    brush = 1, corn = 1, childseat = 0.6 },
-  camp = { wood = 5, beer = 5, cigar = 2, worms = 3, corn = 2, chair = 1.5, lantern = 1, trap = 1, stick = 1.5, ice = 1.5, bowl = 0.5, mug = 3, powerbank = 2.5, coolant = 1, can = 1,
+    brush = 1, bread = 1, childseat = 0.6 },
+  camp = { wood = 5, beer = 5, cigar = 2, worms = 3, bread = 2, chair = 1.5, lantern = 1, trap = 1, stick = 1.5, ice = 1.5, bowl = 0.5, mug = 3, powerbank = 2.5, coolant = 1, can = 1,
     childseat = 0.5 },
   boot = { can = 2, fuel = 1.5, oil = 2, coolant = 2, jack = 2, wrench = 1, triangle = 2, vest = 2, beer = 3, cigar = 1.5, worms = 1, stick = 1, powerbank = 2.5, mug = 2, kit = 1.5, radio = 0.4,
     lantern = 0.7, chair = 0.6, childseat = 1.2, evcable = 0.5, ice = 0.2 },
