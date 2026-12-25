@@ -394,6 +394,13 @@ class WorkflowSafetyTests(unittest.TestCase):
         self.assertTrue(path.is_file(), f'missing workflow {name}')
         return path.read_text(encoding='utf-8')
 
+    def test_plain_lines_have_no_colon_and_space(self):
+        """YAML takes "a: b" in an unquoted value for a mapping: GitHub refused both files for the pip line's ":all: lupa" (0.4.0-beta.2's first push)."""
+        for name in ('ci.yml', 'release.yml'):
+            for n, line in enumerate(self._read(name).splitlines(), 1):
+                m = re.match(r'\s*(?:- )?[\w-]+: +(?![\'"|>])(.*?)(?: #.*)?$', line)
+                self.assertFalse(m and ': ' in m[1], f'{name}:{n}: quote this value: {line.strip()}')
+
     def test_workflows_pinned_and_safe(self):
         sha_pin = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}(?:\s+#.*)?$')
         for name in ('ci.yml', 'release.yml'):

@@ -24,7 +24,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install lupa (LuaJIT)
-        run: python -m pip install --only-binary=:all: lupa==2.9
+        run: "python -m pip install --only-binary=:all: lupa==2.9"
 
       - name: Run Lua tests
         run: python tests/run.py
