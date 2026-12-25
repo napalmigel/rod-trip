@@ -24,7 +24,7 @@ EARTH, MP = 'BeamNG.Earth-1.11.6-beta.exe', 'BeamMP-Launcher.exe'
 SCENES = {
     'first': ((), [], 1.5, 100),
     'first-80': ((), [], 1.5, 80),
-    'readme': (('real',), ['Up', 'Space', 'Up', 'Up', 'Space', 'Down', 'Down', 'Down'], 0.6, 80),
+    'readme': (('real',), ['Up', 'Up', 'Up', 'Space', 'Down', 'Down', 'Down'], 0.6, 80),
     'choosing': (('0.3.0', 'mp'), ['Up', 'Space', 'Up', 'Space', 'Up', 'Space', 'Down'], 0.6, 100),
     'news': (('0.4.0',), ['Down', 'Enter'], 0.6, 100),
     'countdown': (('0.4.0', 'earth', 'both', 'mp'), [], 0.9, 100),
@@ -48,7 +48,7 @@ def there(case, what, github):
     notes = (ROOT / 'docs/release-notes/0.4.0-beta.2.md').read_text(encoding='utf-8')
     if 'real' in what:                                              # (the README's: the versions there really are)
         github.publish('0.1.2', t.mod('0.1.2', 30_986_348), title='the perch has its orange fins back')
-        github.publish('0.4.0-beta.2', t.mod('0.4.0-beta.2', MOD_MB), beta=True, title='where do you begin?', notes=notes)
+        github.publish('0.4.0-beta.3', t.mod('0.4.0-beta.3', MOD_MB), beta=True, title='where do you begin?', notes=notes)
         github.publish('1.11.6-beta', bytes(EARTH_MB), whose=t.EARTH, name=EARTH)
         return github.publish('2.8.1', t.mod('2.8.1', MP_MB), whose=t.MP, name=MP)
     old = github.publish('0.3.0', t.mod('0.3.0', MOD_MB), title='smoother')

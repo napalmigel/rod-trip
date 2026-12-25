@@ -209,6 +209,13 @@ class Launcher(unittest.TestCase):
         self.assertEqual([a[0] for a in self.github.asked], [f'/repos/{MOD}/releases?per_page=100'])     # (nothing to do: only the list)
         self.assertEqual({a[3] for a in self.github.asked}, {'RodTripLauncher'})
 
+    def test_the_first_time_it_offers_the_one_with_the_road(self):
+        """Stable was 0.1.2, just fishing: whoever pressed Play the first time got a mod without what its page shows."""
+        self.github.publish('0.1.2')
+        beta = self.github.publish('0.4.0-beta.2', beta=True)
+        self.install()
+        self.assertEqual(self.zip.read_bytes(), beta)
+
     def test_stable_and_beta(self):
         stable = self.github.publish('0.4.0')
         self.github.publish('0.5.0-alpha.2', beta=True)

@@ -15,8 +15,8 @@ Bug reports, ideas, fixes, translations and fishing spots are welcome.
 neighbours connect them to the game. Models, textures and sounds are made by scripts in `tools/`: change those, not the files they
 write. Please say so if part of what you send was made by an AI, and don't send anything taken from other games or mods.
 
-**The terms.** Rod Trip's source is public, but it isn't open source: [LICENSE](LICENSE). What you send in stays yours; by sending it
-you let it be used and published with Rod Trip. You're named in the release notes.
+**The terms.** Rod Trip is free with open source for everything but commercial use, CC BY-NC-SA 4.0: [LICENSE](LICENSE). What you send in
+stays yours; by sending it you let the author use and publish it with Rod Trip, commercially too. You're named in the release notes.
 
 ## Checking a download
 

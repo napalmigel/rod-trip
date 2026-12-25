@@ -14,6 +14,7 @@ sealed class Launcher
 {
     const int ForKey = 3;               // seconds in which a key brings the list
     const int Linger = 5;               // seconds the window stays when the game is started
+    const string WithRoad = "0.4.0";    // the first version with life on the road
     const string Tried = "1.11";        // the newest BeamNG.Earth that Rod Trip has been played with
     const string EarthHasMP = "1.7.0-beta";     // since this one BeamNG.Earth starts BeamMP itself, unless it's told not to
 
@@ -102,7 +103,9 @@ sealed class Launcher
         {
             mod.Ask(!options.Dry);
             Release now = mod.WithHash(installed);
-            if (!settings.chosen && !switched && now != null && now.Beta) settings.beta = true;      // (put in by hand: they want betas)
+            Release stable = mod.Newest(false);
+            if (!settings.chosen && !switched && (now != null && now.Beta || stable != null && stable.Number.CompareTo(new VersionNumber(WithRoad)) < 0))
+                settings.beta = true;                       // (a beta put in by hand: they want betas; or the stable one is still without life on the road)
             newer = mod.NewerLauncher(settings.beta, Download.Hash(typeof(Launcher).Assembly.Location));
         }));
         asking = tasks.ToArray();
