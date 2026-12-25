@@ -1,0 +1,2 @@
+# (it goes into the launcher as it lies here: with other line ends the same source would make another file than the one GitHub built)
+launcher/app.manifest text eol=crlf
