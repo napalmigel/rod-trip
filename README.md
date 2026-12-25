@@ -6,12 +6,12 @@
 
 **Fishing and road trips for BeamNG.drive.** Made for [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth), the real planet; it works on any map.
 
-**[Download the launcher](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.2/RodTripLauncher.exe)** · [All releases](https://github.com/napalmigel/rod-trip/releases) · [What's new](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.2) · [Report a problem](https://github.com/napalmigel/rod-trip/issues)
+**[Download the launcher](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.3/RodTripLauncher.exe)** · [All releases](https://github.com/napalmigel/rod-trip/releases) · [What's new](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.3) · [Report a problem](https://github.com/napalmigel/rod-trip/issues)
 
 | | |
 |---|---|
-| ![The start window: continue your road, begin a new one, or just fishing](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.2/docs/pictures/0.4.0-beta.2/start.jpg) | ![A used car at a gas station, its price at the door](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.2/docs/pictures/0.4.0-beta.2/shop.jpg) |
-| ![A red coupe in the desert with a V8 standing up out of its trunk](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.2/docs/pictures/0.4.0-beta.2/trunk.jpg) | ![A camp by a lake at sunrise: a tent, a fire in its bowl, a chair, ducks on the misty water](docs/pictures/camp.jpg) |
+| ![The start window: continue your road, begin a new one, or just fishing](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.3/docs/pictures/0.4.0-beta.2/start.jpg) | ![A used car at a gas station, its price at the door](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.3/docs/pictures/0.4.0-beta.2/shop.jpg) |
+| ![A red coupe in the desert with a V8 standing up out of its trunk](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.3/docs/pictures/0.4.0-beta.2/trunk.jpg) | ![A camp by a lake at sunrise: a tent, a fire in its bowl, a chair, ducks on the misty water](docs/pictures/camp.jpg) |
 | ![The fight: gloved hands on the rod, the reel turning](docs/pictures/fight.jpg) | ![The pike over the cooler](docs/pictures/cooler.jpg) |
 
 ## Two ways to play
@@ -26,24 +26,24 @@ Everything is a thing you can carry, as in *My Summer Car*: a beer, a pike, a wh
 
 ## Install
 
-**With the launcher:** download [RodTripLauncher.exe](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.2/RodTripLauncher.exe) and double-click it. It installs Rod Trip, keeps it up to date
+**With the launcher:** download [RodTripLauncher.exe](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.3/RodTripLauncher.exe) and double-click it. It installs Rod Trip, keeps it up to date
 and starts the game. If you tick them, it also gets BeamNG.Earth and BeamMP from their makers.
 
-![The launcher: Rod Trip, BeamNG.Earth and BeamMP with boxes to tick, Stable or Beta, and Play](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.2/docs/pictures/launcher.png)
+![The launcher: Rod Trip, BeamNG.Earth and BeamMP with boxes to tick, Stable or Beta, and Play](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.3/docs/pictures/launcher.png)
 
 Windows warns about it, because it isn't signed: *More info*, then *Run anyway*. It's built by GitHub from the source here, and it talks to nobody but GitHub: [what it does, and how to check
-it](https://github.com/napalmigel/rod-trip/blob/v0.4.0-beta.2/launcher/README.md).
+it](https://github.com/napalmigel/rod-trip/blob/v0.4.0-beta.3/launcher/README.md).
 
 **By hand:** put `beamng_fishing.zip` from the [releases](https://github.com/napalmigel/rod-trip/releases) in the game's `mods` folder (don't unpack it) and restart the game.
 
 | | | |
 |---|---|---|
-| **Beta** | [0.4.0-beta.2](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.2) | Everything above. It becomes 0.4.0 when it holds |
+| **Beta** | [0.4.0-beta.3](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.3) | Everything above. It becomes 0.4.0 when it holds |
 | **Stable** | [0.1.2](https://github.com/napalmigel/rod-trip/releases/tag/v0.1.2) | Just fishing, alone |
 
 Then get out of the car by some water (**F**) and press **1** for the rod. Something broke? [Tell me](https://github.com/napalmigel/rod-trip/issues), with your `beamng.log`.
 
-*From here on this page is about the stable version, 0.1.2. The beta has [its own page](https://github.com/napalmigel/rod-trip/blob/v0.4.0-beta.2/README.md), with its controls and life on the road.*
+*From here on this page is about the stable version, 0.1.2. The beta has [its own page](https://github.com/napalmigel/rod-trip/blob/v0.4.0-beta.3/README.md), with its controls and life on the road.*
 
 ## Controls
 
@@ -253,3 +253,6 @@ Made for BeamNG.drive 0.41 and BeamNG.Earth 1.11.
 Copyright (C) 2026 napalmigel. Free software under the [GNU General Public License, version 3](LICENSE): play it, pass
 it on, change it; what you publish of it, changed or not, comes with its source under the same licence. [NOTICE](NOTICE) has
 the permission to run it inside BeamNG.drive, and the parts that aren't the mod's own.
+
+That's for 0.1.2, the version on this page. Newer ones, from 0.3.0-alpha.1 on, are free with open source too, but not for commercial use:
+[CC BY-NC-SA 4.0](https://github.com/napalmigel/rod-trip/blob/v0.4.0-beta.3/LICENSE).
