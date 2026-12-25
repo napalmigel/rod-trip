@@ -2,34 +2,48 @@
 
 # Rod Trip
 
-![The trailer in 16 seconds: a car rolls up to a river at sunset, a cast, a leaping salmon, a pike into the cooler, a packed boot, a pickup off the bank, night by lantern](docs/pictures/trailer.webp)
+![The trailer in 16 seconds: a car rolls up to a river at sunset, a cast, a leaping salmon, a pike into the cooler, a packed trunk, a pickup off the bank, night by lantern](docs/pictures/trailer.webp)
 
-Fishing for BeamNG.drive, made for [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth): fish in the
-real-world sea, lakes and rivers that BeamNG.Earth streams in. It also works on any stock map with water.
+**Fishing and road trips for BeamNG.drive.** Made for [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth), the real planet; it works on any map.
 
-You get out of the car, take out a low-poly rod with a working reel, and cast. A bite pulls the float under, and you
-fight the fish. When you land it, it hangs on your line, a soft-body fish thrashing for its life: take it off the hook
-into your hands and put it in your cooler, or it may wriggle free and flop back toward the water. The cooler, the rods,
-the bait packs and the camp gear are physical too, in the spirit of *My Summer Car*: carry them, throw them, load them
-into a pickup's bed or a car's boot and drive off. Pump up an inflatable boat to reach the deep water, or stay the night:
-a tent, a chair, a fire to grill your catch on. You drive the
-catch to a market's stall by the road to sell it, and buy better rods, bait, coolers and camp gear there. Your phone
-has the forecast, the way to the market, and every species you caught, including a rare golden variant of each one. The
-look and feel aims at the light, low-poly style of *How to Fish*.
+**[Download the launcher](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.2/RodTripLauncher.exe)** · [All releases](https://github.com/napalmigel/rod-trip/releases) · [What's new](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.2) · [Report a problem](https://github.com/napalmigel/rod-trip/issues)
 
 | | |
 |---|---|
-| ![A camp by a lake at sunrise: a tent, a fire in its bowl, a chair, ducks on the misty water](docs/pictures/camp.jpg) | ![The fight: gloved hands on the rod, the reel turning](docs/pictures/fight.jpg) |
-| ![The car by the river at sunset](docs/pictures/arriving.jpg) | ![A pike on the line](docs/pictures/landed.jpg) |
-| ![The pike over the cooler](docs/pictures/cooler.jpg) | ![The fishing events on the phone](docs/pictures/events.jpg) |
+| ![The start window: continue your road, begin a new one, or just fishing](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.2/docs/pictures/0.4.0-beta.2/start.jpg) | ![A used car at a gas station, its price at the door](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.2/docs/pictures/0.4.0-beta.2/shop.jpg) |
+| ![A red coupe in the desert with a V8 standing up out of its trunk](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.2/docs/pictures/0.4.0-beta.2/trunk.jpg) | ![A camp by a lake at sunrise: a tent, a fire in its bowl, a chair, ducks on the misty water](docs/pictures/camp.jpg) |
+| ![The fight: gloved hands on the rod, the reel turning](docs/pictures/fight.jpg) | ![The pike over the cooler](docs/pictures/cooler.jpg) |
 
-**It's a beta.** Tell me what breaks, with your `beamng.log`.
+## Two ways to play
+
+**Just fishing.** Your own cars, any water. Get out of the car, cast, fight the fish, and put it in the cooler with your own hands before it flops back in. 22 kinds of
+fish, five rods and reels, a boat, a camp with a fire, fishing events after real ones. The market by the road buys your catch.
+
+**Life on the road.** Everybody has left. One old car stands there with the key in it, and your rod. Drive from town to town, by the real roads on BeamNG.Earth. What's bent stays
+bent till you mend it. Take the parts you need out of wrecks, an engine too, order them from the car's catalog, or buy another car at a gas station.
+
+Everything is a thing you can carry, as in *My Summer Car*: a beer, a pike, a wheel, a V8. **Together:** fish with friends on a BeamMP server.
 
 ## Install
 
-Put `beamng_fishing.zip` from the [latest release](https://github.com/napalmigel/rod-trip/releases/latest) in the game's
-`mods` folder (don't unpack it) and restart the game. Then get out of the car by some water (**F**) and press **1** for the
-rod.
+**With the launcher:** download [RodTripLauncher.exe](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.2/RodTripLauncher.exe) and double-click it. It installs Rod Trip, keeps it up to date
+and starts the game. If you tick them, it also gets BeamNG.Earth and BeamMP from their makers.
+
+![The launcher: Rod Trip, BeamNG.Earth and BeamMP with boxes to tick, Stable or Beta, and Play](https://raw.githubusercontent.com/napalmigel/rod-trip/v0.4.0-beta.2/docs/pictures/launcher.png)
+
+Windows warns about it, because it isn't signed: *More info*, then *Run anyway*. It's built by GitHub from the source here, and it talks to nobody but GitHub: [what it does, and how to check
+it](https://github.com/napalmigel/rod-trip/blob/v0.4.0-beta.2/launcher/README.md).
+
+**By hand:** put `beamng_fishing.zip` from the [releases](https://github.com/napalmigel/rod-trip/releases) in the game's `mods` folder (don't unpack it) and restart the game.
+
+| | | |
+|---|---|---|
+| **Beta** | [0.4.0-beta.2](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.2) | Everything above. It becomes 0.4.0 when it holds |
+| **Stable** | [0.1.2](https://github.com/napalmigel/rod-trip/releases/tag/v0.1.2) | Just fishing, alone |
+
+Then get out of the car by some water (**F**) and press **1** for the rod. Something broke? [Tell me](https://github.com/napalmigel/rod-trip/issues), with your `beamng.log`.
+
+*From here on this page is about the stable version, 0.1.2. The beta has [its own page](https://github.com/napalmigel/rod-trip/blob/v0.4.0-beta.2/README.md), with its controls and life on the road.*
 
 ## Controls
 
