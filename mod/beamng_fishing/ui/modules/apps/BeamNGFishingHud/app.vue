@@ -130,7 +130,8 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
     </div>
     <!-- a goal reached: what it was and what it paid -->
     <div v-if="s.goal" class="toast goal"><BngIcon :type="icons.medal" /><div class="toast-body"><span class="tag">{{ s.goal.tag || 'Goal reached' }}</span>
-      <div class="toast-name">{{ s.goal.title }}</div></div><div v-if="s.goal.pay" class="toast-price">+${{ s.goal.pay }}</div></div>
+      <div class="toast-name">{{ s.goal.title }}</div><div v-if="s.goal.sub" class="toast-sub">{{ s.goal.sub }}</div></div><div v-if="s.goal.pay" class="toast-price">+${{ s.goal.pay }}</div>
+      <span v-if="s.goal.act" class="key toast-key"><BngBinding :action="s.goal.act" show-unassigned />{{ s.goal.keyText }}</span></div>
     <div v-if="s.banner" class="banner">{{ s.banner }}</div>
 
     <!-- a contest being fished: the time left, your place and score, the leader's -->
@@ -694,6 +695,7 @@ $head: Overpass, var(--fnt-defs);
 .tag { font-size: 0.85rem; font-weight: 600; }
 .toast-name { font: 800 italic 1.35rem/1.15 $head; }
 .toast-sub { font-size: 0.85rem; color: $muted; .good { color: $green; font-weight: 600; } }
+.toast .toast-key { background: none; border-radius: 0; padding: 0 0 0 1rem; border-left: 1px solid rgba(var(--bng-off-white-rgb), 0.2); font-size: 0.95rem; align-self: stretch; }
 .toast .toast-price { font: 800 italic 1.5rem/1 $head; color: $green; }
 .a-uncommon { --accent: var(--bng-add-green-500); } .a-rare { --accent: var(--bng-add-blue-500); }
 .a-legendary { --accent: var(--bng-add-magenta-500); } .a-gold { --accent: var(--bng-ter-yellow-400); } .a-junk { --accent: var(--bng-ter-peach-500); }

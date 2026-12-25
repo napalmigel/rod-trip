@@ -176,4 +176,21 @@ function T.whatHangsOnGoesAlong()
   o.getNodeClusterId = nil h.eq(#career.hangsOn(o, 0, same), 0, 'an older game')
 end
 
+-- With others: whoever is far from the next stop of the road they share has one of their own.
+function T.farFromTheSharedRoad()
+  local far = { 5000, 612000, 39000 }
+  local function m(s) return far[s] end
+  h.eq(career.isFar({ 1, 2, 3 }, 1, m), false) h.eq(career.isFar({ 1, 2, 3 }, 2, m), true) h.eq(career.isFar({ 1, 2, 3 }, 9, m), false, 'past its end: by its last stop')
+  h.eq(career.isFar({ 1 }, 1, function() end), false, 'nobody knows how far: the shared one') h.eq(career.isFar(nil, 1, m), false) h.eq(career.isFar({}, 1, m), false)
+end
+
+-- a road at its end, in numbers of its own: the second road doesn't count the first one's
+function T.aRoadInNumbers()
+  local road = { start = { name = 'A' }, stops = { { name = 'B' }, { name = 'C' } } }
+  local e = career.summary(road, { km = 31.26, days = 4 }, { km = 11.6, day = 2, fish = 3 }, 5)
+  h.eq(e.from, 'A') h.eq(e.to, 'C') h.eq(e.stops, 2) h.near(e.km, 19.7, 1e-9) h.eq(e.days, 3) h.eq(e.fish, 2)
+  h.eq(career.numbers(e), '19.7 km · 3 days · 2 fish')
+  h.eq(career.numbers(career.summary(road, { km = 11.6, days = 1 }, nil, 0)), '11.6 km · 1 day · 0 fish', 'a road from before')
+end
+
 return T

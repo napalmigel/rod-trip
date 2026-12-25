@@ -181,7 +181,7 @@ function T.its_dents_come_back_with_it()
   end)
 end
 
--- (a dented Bolide flies to pieces when it's made anew: nobody is to pay for one)
+-- (a car that wouldn't last, as a Bolide once: nobody is to pay for one)
 function T.what_would_not_last_is_not_sold()
   local was, wrecks = shop.NOT_YET, require('beamngFishing/trip/wrecks')
   inWorld(function(w)
@@ -192,7 +192,7 @@ function T.what_would_not_last_is_not_sold()
     assert(#w.list('used') > 0) for _, c in ipairs(w.list('used')) do assert(c.name:find('Covet') or c.name:find('Bastion'), c.name) end
   end)
   shop.NOT_YET = was
-  assert(was.bolide)
+  h.eq(next(was), nil, 'none now')
 end
 
 -- A used one's gearbox gets what its bar says once, the way the game writes it; from then on the game's own word on it is the bar.

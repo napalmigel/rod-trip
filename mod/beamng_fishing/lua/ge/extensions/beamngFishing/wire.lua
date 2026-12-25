@@ -247,6 +247,10 @@ function M.what(kind, d, level)
     end
     return w
   end
+  -- (a part off a car: as big as it is, half its box in cm, how it looks packed, what it's called)
+  if kind == 'part' and type(d.half) == 'table' then
+    return { 'thing', 'part', 0, int(d.half[1] * 100), int(d.half[2] * 100), int(d.half[3] * 100), require('beamngFishing/trip/parts').packOf(d), tostring(d.name or ''):gsub('[%c<>]', ''):sub(1, 40) }
+  end
   return { 'thing', kind, d.lit and 1 or 0, level }
 end
 
@@ -270,6 +274,10 @@ function M.looks(w, known)
     return gear.reel(id) and { kind = 'gear', rec = { kind = 'reel', id = id } } or nil
   elseif kind == 'pack' then
     return known['pack_' .. id] and { kind = 'gear', rec = { kind = 'bait', id = id } } or nil
+  elseif kind == 'thing' and id == 'part' then
+    local h = { num(w[4], 1, 300), num(w[5], 1, 300), num(w[6], 1, 300) }
+    if not (h[1] and h[2] and h[3] and str(w[7])) then return nil end
+    return { kind = 'gear', rec = { kind = 'camp', id = 'part', half = { h[1] / 100, h[2] / 100, h[3] / 100 }, pack = w[7], name = type(w[8]) == 'string' and w[8]:gsub('[%c<>]', ''):sub(1, 40) or nil } }
   elseif kind == 'thing' then
     if not known[id] then return nil end
     local more

@@ -712,7 +712,7 @@ local function dress(m)
   m.dressed = true
   local rec = m.rec
   local s = rec.dress or {}
-  tell(m.vid, string.format('bfishWreck.dress(%s,%d)', lua({ hits = (rec.shape or wrecks.UNDENTED[rec.model]) and {} or s.hits, flat = s.flat, open = rec.shape and {} or s.open }), rec.seed or 1))
+  tell(m.vid, string.format('bfishWreck.dress(%s,%d)', lua({ hits = rec.shape and {} or s.hits, flat = s.flat, open = rec.shape and {} or s.open }), rec.seed or 1))
 end
 
 -- Where a wreck is now (towed, pushed), into its record.
@@ -804,6 +804,7 @@ end
 
 -- Somebody stands where a wreck nobody has seen was to be: it goes to another place of its kind not far off, or isn't there at all.
 local function elsewhere(rec, pos, cars)
+  if cx.commons.on() then return end                     -- (with others a wreck is where it's written down)
   unmake(rec.id)
   for id, f in pairs(state.finds) do if f.by == rec.id and not things[id] then state.finds[id] = nil end end
   local was = atOf(rec)
@@ -1116,6 +1117,20 @@ end
 -- Does the player know this one: seen, spoken of, or had their hands on it?
 local function known(rec) return state.seen[rec.id] ~= nil or rec.met == true or rec.touched == true or rec.shape ~= nil end
 
+-- (with others: one that somebody stands by, or you do, is there for you too, before your eyes if it must be: the other has it under their hands)
+M.FRIEND_M = 15             -- m from a thing that lies about: the same
+M.MATE_M = 45               -- m from a wreck: whoever is so near stands by it
+local mates = {}                   -- where the others are, this look
+M.ON_THE_WAY_S = 12         -- s between two made while you drive, on the planet: what stands ahead there is known for some 300 m only, and it must be there
+local function wantedNow(rec, p, d)
+  if not cx.commons.on() or d > M.SHOW_M + 80 then return false end
+  if planet() and speed >= M.CRAWL and d > 110 and makeT > M.ON_THE_WAY_S then return true end
+  if d > M.SHOW_M then return false end
+  if d < M.MATE_M and speed < M.CRAWL then return true end
+  for _, q in ipairs(mates) do if (q - p):length() < M.MATE_M then return true end end
+  return false
+end
+
 local function wrecksStep(pos, cam, fwd, dt)
   if country.carrying() then return true end
   if #depot > 0 then depotStep(dt) end
@@ -1138,10 +1153,11 @@ local function wrecksStep(pos, cam, fwd, dt)
   end
   table.sort(list, function(a, b) return a.d < b.d end)
   local free, wantMake = freeGb(), nil
+  mates = cx.commons.on() and cx.others and cx.others() or {}
   local cars = standing()
   for _, e in ipairs(list) do
     local m = made[e.rec.id]
-    if e.d < M.MAKE_M and not (m and m.step == 'out') and M.mayGo(e.rec, state) and taken(e.rec, cars) then elsewhere(e.rec, pos, cars) return end
+    if not cx.commons.on() and e.d < M.MAKE_M and not (m and m.step == 'out') and M.mayGo(e.rec, state) and taken(e.rec, cars) then elsewhere(e.rec, pos, cars) return end
   end
   local room = M.room(free + all * M.WRECK_GB)           -- (what these take counts as free, or they'd push each other out)
   -- nobody has met these: they're in reserve; the farthest that sleeps goes first when there are too many
@@ -1191,7 +1207,9 @@ local function wrecksStep(pos, cam, fwd, dt)
       if e.rec.touched or e.rec.shape or e.rec.at and (vec3(e.rec.at.x, e.rec.at.y, 0) - vec3(e.rec.place.x, e.rec.place.y, 0)):length() > 1.5 then unmake(e.rec.id)
       elseif grounded(e.rec) then e.rec.at = nil carry(m) end
     elseif m and m.step == 'ready' then
-      if e.d < show and (e.d > M.NEVER_M or byYou(e.rec, pos, m.vid)) and (out < M.OUT or M.dev.force == e.rec.id) and (black() or e.d > M.FAR_M or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) and freeFor(e.rec, m.vid) then
+      local now = wantedNow(e.rec, e.p, e.d)
+      if (e.d < show and (e.d > M.NEVER_M or byYou(e.rec, pos, m.vid)) and (out < M.OUT or M.dev.force == e.rec.id) and (black() or e.d > M.FAR_M or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6))
+        or now and not M.meet(footOf(e.rec), { x = pos.x, y = pos.y, z = pos.z, dx = 1, dy = 0, l = 0.4, w = 0.4 }, 0.15)) and freeFor(e.rec, m.vid) then
         local before = not black() and inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)
         if before then setAlpha(obj(m.vid), 0) m.fade = 0 end
         obj(m.vid):setActive(1)
@@ -1229,7 +1247,10 @@ local function wrecksStep(pos, cam, fwd, dt)
         p.cars = type(p.cars) == 'table' and p.cars or {}
         if #e.rec.boot > 0 and not p.cars[e.rec.id] then
           local t = {}
-          for _, rec in ipairs(e.rec.boot) do t[#t + 1] = { kind = 'gear', rec = rec } end
+          for i, rec in ipairs(e.rec.boot) do
+            if cx.commons.on() then rec.tid = 'b:' .. e.rec.id .. ':' .. (rec.n or i) rec.n = nil end
+            if not (rec.tid and cx.commons.note(rec.tid)) then t[#t + 1] = { kind = 'gear', rec = rec } end
+          end
           p.cars[e.rec.id] = { name = e.rec.full or e.rec.name, things = t }
         end
         e.rec.boot = nil
@@ -1239,13 +1260,18 @@ local function wrecksStep(pos, cam, fwd, dt)
         state.seen[e.rec.id], state.heard[e.rec.id] = math.floor(cx.clock()), nil
         cx.emit('found', { kind = e.rec.place.kind, id = e.rec.place.id }, e.rec)
       end
+    elseif not m and free > M.KEEP_GB and wantedNow(e.rec, e.p, e.d) then
+      e.now = true
+      local mate = not wantHand and M.mate(e.rec, e.d, asleep)
+      if mate and freeFor(e.rec) and grounded(e.rec) then wantHand = { e = e, m = mate.made }
+      elseif not wantHand and not wantYours and freeFor(e.rec) and grounded(e.rec) then wantMake, wantYours = e, true end
     elseif not m and (e.d > M.NEVER_M or byYou(e.rec, pos)) and (speed < M.CRAWL or e.d > speed * M.COMES_S) and not stranded.going() and (e.d < M.MAKE_M or black() and not planet() and M.unmet(e.rec, state)) then      -- (in the dark at the beginning: farther ones too, for the reserve)
       -- (the car is there already, somewhere far off, as another wreck)
       local soon = e.d < math.min(M.TRADE_M, M.soon(speed))
       local mate = not wantHand and soon and M.mate(e.rec, e.d, asleep)
       if mate and freeFor(e.rec) and grounded(e.rec) and (e.d > 60 or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) then wantHand = { e = e, m = mate.made } end
-      -- (one you've had your hands on is made in time wherever you come from: it must be there, with what you left in it, room or no room, and at the price of one hitch)
-      local yours = (e.rec.touched or e.rec.shape) and e.d < M.TRADE_M
+      -- (one you've had your hands on, or that a note tells of (rec.must), is made in time wherever you come from: it must be there, with what you left in it, room or no room, and at the price of one hitch)
+      local yours = (e.rec.touched or e.rec.shape or e.rec.must) and e.d < M.TRADE_M
       -- (else made while you drive is only one you know of, and only if no car can be it. One before your eyes, or on whose place a car stands now, can wait: it must not keep the others from being made.)
       if (not wantMake or yours and not wantYours) and (not enough or known(e.rec) and e.d < M.KNOWN_M) and (yours or (not has[e.rec.body or ''] or e.d < M.MUST_M and not mate) and (black() or speed < M.CRAWL or e.rec.met or state.seen[e.rec.id])
         and i <= (black() and 1e9 or room) and all + #depot <= room) and free > M.KEEP_GB and (black() or e.d > 60 or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) and freeFor(e.rec) and grounded(e.rec) then
@@ -1255,6 +1281,8 @@ local function wrecksStep(pos, cam, fwd, dt)
       if not wantTrade and soon and M.unmet(e.rec, state) then wantTrade = e end
     end
   end
+  -- (with others none changes its place or its kind: what's written down is what everybody sees)
+  if cx.commons.on() then wantTrade = nil end
   if wantHand and not busy and hand(wantHand.m, wantHand.e.rec, wantHand.e.d) then return true end
   -- (the planet: one that has no place yet)
   if planet() and wantTrade and not busy and freeFor(wantTrade.rec) and fromDepot(wantTrade, pos, speed > M.SLOW) then return true end
@@ -1274,7 +1302,7 @@ local function wrecksStep(pos, cam, fwd, dt)
     end
   end
   paceT = paceT + dt
-  if dry > M.DRY_M and speed > M.CRAWL and not busy and paceT > M.PACE_S and reserve > 0 then
+  if not cx.commons.on() and dry > M.DRY_M and speed > M.CRAWL and not busy and paceT > M.PACE_S and reserve > 0 then
     paceT = 0
     local on, why = onYourRoad(list, pos)
     M.dev.pace = why
@@ -1285,7 +1313,7 @@ local function wrecksStep(pos, cam, fwd, dt)
   -- (the planet: one that sleeps can be it when you come near)
   if planet() and wantMake and not wantYours and not black() and (M.unmet(wantMake.rec, state) or wantMake.d > M.MUST_M) and depotReady() + #asleep > 1 then wantMake = nil end
   -- (one that can't change places, and is worth it: before the others, and near by even on the move, once)
-  if planet() and #depot < (black() and M.spares(all) or M.SPARES) and (black() or all + #depot < M.FEW) and free > M.KEEP_GB and all + #depot < room + 2 and not (wantFirst and wantFirst.d < M.MUST_M) then
+  if planet() and not cx.commons.on() and #depot < (black() and M.spares(all) or M.SPARES) and (black() or all + #depot < M.FEW) and free > M.KEEP_GB and all + #depot < room + 2 and not (wantFirst and wantFirst.d < M.MUST_M) then
     local steady = 0
     for _, m in pairs(made) do if m.step ~= 'making' and m.step ~= 'moving' or black() then steady = steady + 1 end end
     if (not wantMake or black() and steady >= M.SEEN_FIRST and not known(wantMake.rec)) and makeT + dt > (black() and 0 or M.patience(speed, false, cx.menuOpen and cx.menuOpen(), calm)) and stock(pos, cam, fwd) then
@@ -1302,7 +1330,7 @@ local function wrecksStep(pos, cam, fwd, dt)
   local must = wantFirst and wantFirst.d < M.MUST_M
   if wantFirst and not wantYours and (must or reserve >= 1) then wantMake = wantFirst end
   makeT = makeT + dt
-  if wantMake and makeT > (black() and 0 or wantYours and M.REST_S or M.patience(speed, must or reserve == 0 and dry > M.DRY_M, cx.menuOpen and cx.menuOpen(), calm)) and (black() or wantMake.d > 60 or not inView(wantMake.p + vec3(0, 0, 0.9), cam, fwd, 2.6))
+  if wantMake and makeT > (black() and 0 or wantYours and M.REST_S or M.patience(speed, must or reserve == 0 and dry > M.DRY_M, cx.menuOpen and cx.menuOpen(), calm)) and (black() or wantMake.now or wantMake.d > 60 or not inView(wantMake.p + vec3(0, 0, 0.9), cam, fwd, 2.6))
     and freeFor(wantMake.rec) then
     makeT = 0
     make(wantMake.rec, wantMake.d)
@@ -1351,6 +1379,12 @@ local function findsStep(pos, cam, fwd)
     for _, b in ipairs(cars) do if M.meet({ x = f.x, y = f.y, z = f.z, dx = 1, dy = 0, l = 0.3, w = 0.3 }, b, 0.2) then return true end end
     return false
   end
+  -- (with others: one a friend stands by is there for you too, before your eyes if it must be: they have it under their hands)
+  local friends = cx.commons.on() and cx.others and cx.others() or {}
+  local function friendAt(f)
+    for _, q in ipairs(friends) do if (q.x - f.x) ^ 2 + (q.y - f.y) ^ 2 < M.FRIEND_M ^ 2 then return true end end
+    return false
+  end
   local items, n, best, bestD = cx.items, 0, nil, nil
   local all = items.all()
   for id, vid in pairs(things) do
@@ -1362,6 +1396,7 @@ local function findsStep(pos, cam, fwd)
         profile.finds[state.finds[id].thing.key or ''] = nil
         cx.emit('found', state.finds[id].site, state.finds[id].thing)
         state.had[state.finds[id].site or ''] = true
+        if cx.commons.on() then cx.commons.took('t:' .. id, { kind = 'gear', rec = state.finds[id].thing }) end
         state.finds[id], state.taken = nil, (state.taken or 0) + 1
       end
     else
@@ -1382,7 +1417,7 @@ local function findsStep(pos, cam, fwd)
     if not things[id] and not f.bad and (f.thing.kind ~= 'part' or f.thing.kg or loose()) then
       local d = math.sqrt((f.x - pos.x) ^ 2 + (f.y - pos.y) ^ 2 + (f.z - pos.z) ^ 2)
       if d < M.ITEM_M and (speed < M.ITEM_V or f.thing.id == 'triangle') and (not bestD or d < bestD) and not underCar(f) and not (f.by and state.wrecks[f.by] and not made[f.by])
-        and (d > 60 or not inView(vec3(f.x, f.y, f.z + 0.3), cam, fwd, 0.3)) then best, bestD = f, d end
+        and (d > 60 or not inView(vec3(f.x, f.y, f.z + 0.3), cam, fwd, 0.3) or friendAt(f)) then best, bestD = f, d end
     end
   end
   if not best or not items.canSpawn() then return end
@@ -1429,6 +1464,7 @@ local function findsStep(pos, cam, fwd)
     t = rec
   end
   t.key, t.find = 'find:' .. best.id, best.id
+  t.tid = cx.commons.on() and 't:' .. best.id or nil
   local fine, vid = pcall(items.spawn, items.kindOf(t), t, vec3(best.x, best.y, z + 0.06), vec3(best.dx, best.dy, 0))
   if not fine or not vid then
     best.bad = true
@@ -1453,6 +1489,7 @@ local function adoptHeld()
   t.key, t.find = p.dropSeq, nil
   p.dropped[#p.dropped + 1] = t
   local f = state.finds[id]
+  cx.commons.took('t:' .. id, { kind = 'gear', rec = t })
   state.had[f and f.site or ''] = true
   things[id], state.finds[id], state.taken = nil, nil, (state.taken or 0) + 1
   cx.emit('found', f and f.site, t)
@@ -1466,6 +1503,7 @@ local inIt = {}
 
 function M.setup(c)
   cx = c
+  c.commons = c.commons or require('beamngFishing/trip/commons')      -- (alone, and in the tests: it does nothing)
   spots.water = function(x, y)
     local ok, s = pcall(cx.water.surfaceAt, { x = x, y = y })
     return ok and s and s.z or nil
@@ -1495,6 +1533,15 @@ function M.setup(c)
     for _, m in pairs(made) do if m.vid == vid then m.dirty = M.READ_S end end
   end
   for _, e in ipairs({ 'carRebuilt', 'stitched', 'fluid' }) do c.on(e, touched) end
+  -- (a part off a wreck: the others hear of it; one put on it again too)
+  c.on('unitOff', function(vid, unit, rec)
+    if not cx.commons.on() then return end
+    for id, m in pairs(made) do if m.vid == vid and state.wrecks[id] then cx.commons.took('p:' .. id .. ':' .. tostring(unit), { kind = 'gear', rec = rec }) end end
+  end)
+  c.on('unitOn', function(vid, unit)
+    if not cx.commons.on() then return end
+    for id, m in pairs(made) do if m.vid == vid and state.wrecks[id] and cx.commons.note('p:' .. id .. ':' .. tostring(unit)) then cx.commons.put('p:' .. id .. ':' .. tostring(unit), false) end end
+  end)
   local function wheel(vid, unit)
     touched(vid)
     local w = tostring(unit):match('^wheel_(%u%u)$')
@@ -1601,6 +1648,172 @@ function M.hud(s) if state then field.hud(s) scraps.hud(s) end end
 -- How bad it is for electronics where you are: 0..1 as you feel it, 0..1 as it's heard (from farther off). For a radio, say.
 function M.noise() return field.state().k, field.state().loud end
 
+------------------------------------------------------------------------------------------
+-- with others (commons.lua says what comes and goes)
+
+-- What the server's notes say, into a road's own books: the plan, less what is taken since. What this game knows of a wreck itself (its dents, where it was towed to) stays.
+function M.fill(s, list, level)
+  list = list or cx.commons.all()
+  if not (list.plan and list.plan.v.done) and level ~= 'beamng_earth' then return false end
+  local mine = type(s.wrecks) == 'table' and s.wrecks or {}
+  s.wrecks, s.finds, s.fields = {}, {}, {}
+  local off = {}
+  for k, n in pairs(list) do
+    local kind, id = k:match('^(%a+):(.+)$')
+    if kind == 'w' and not list['a:' .. id] then
+      s.wrecks[id] = mine[id] or deepcopy(n.v)
+      for i, t in ipairs(s.wrecks[id].boot or {}) do t.n = t.n or i end
+    elseif kind == 'f' and not list['t:' .. id] then s.finds[id] = deepcopy(n.v)
+    elseif kind == 'z' then s.fields[id] = deepcopy(n.v)
+    elseif kind == 'p' and n.v ~= false then
+      local w, unit = id:match('^(.+):([^:]+)$')
+      if w then off[#off + 1] = { w, unit } end
+    end
+  end
+  for _, e in ipairs(off) do if s.wrecks[e[1]] then M.without(s.wrecks[e[1]], e[2]) end end
+  for id, w in pairs(s.wrecks) do
+    local n = list['r:' .. id]
+    if n and type(n.v) == 'table' then
+      w.touched, w.body, w.fluids = true, nil, deepcopy(n.v.fluids) or w.fluids
+      if type(n.v.at) == 'table' and not (w.at and dist2(w.at, n.v.at) < M.SHIFT_M ^ 2) then w.at, w.shape = deepcopy(n.v.at), nil w.at.shaped = nil end
+    end
+  end
+  if level ~= 'beamng_earth' then s.planned, s.bodies = level, true end
+  return true
+end
+
+-- A wreck's record without a unit (units.lua's), or a small part (pieces.lua's: which slots that empties is asked of the car's parts tree when it's made).
+function M.without(rec, unit)
+  local k = units.byId[unit] and 'off' or 'bare'
+  rec[k] = type(rec[k]) == 'table' and rec[k] or {}
+  for _, u in ipairs(rec[k]) do if u == unit then return end end
+  rec[k][#rec[k] + 1] = unit
+  rec.touched, rec.body = true, nil
+  if rec.units then rec.units[unit] = nil end
+end
+
+-- The road's books, once it's planned (nil: not yet).
+function M.shared() return state and (planned or planet()) and state or nil end
+-- (the planet has no plan of its whole: it's planned site by site, by whoever comes there first)
+function M.roaming() return planet() ~= nil end
+
+-- Somebody else has it: a thing that lay about; one out of a boot nobody here has looked into yet; a part off a wreck; the whole wreck.
+function M.gone(id)
+  local f = state and state.finds[id]
+  if not f then return end
+  local vid = things[id]
+  profile.finds[f.thing.key or ''] = nil
+  things[id], state.finds[id] = nil, nil
+  if vid then cx.items.remove(vid) end
+end
+function M.boot(tid)
+  local id = tid:match('^b:(.+):%d+$')
+  local rec = state and id and state.wrecks[id]
+  for i = #(rec and rec.boot or {}), 1, -1 do if 'b:' .. id .. ':' .. (rec.boot[i].n or i) == tid then table.remove(rec.boot, i) end end
+end
+local vanish = {}                  -- { id, unit }: to come off a wreck that stands here, one after the other
+function M.unitGone(id, unit)
+  local rec, m = state and state.wrecks[id], made[id]
+  if not rec then return end
+  if m and m.step == 'out' and obj(m.vid) then vanish[#vanish + 1] = { id = id, unit = unit } return end
+  if m then unmake(id) end
+  M.without(rec, unit)
+end
+function M.wreckGone(id)
+  if not (state and state.wrecks[id]) then return end
+  unmake(id, true)
+  state.wrecks[id], state.heard[id] = nil, nil
+  local p = cx.P()
+  if type(p.cars) == 'table' then p.cars[id] = nil end
+end
+local function vanishStep()
+  local e = vanish[1]
+  if not e then return end
+  local m, w = made[e.id], cx.area('workshop')
+  if not (m and m.step == 'out' and obj(m.vid)) then
+    table.remove(vanish, 1)
+    M.unitGone(e.id, e.unit)
+  elseif w and w.vanish and not cx.cars.busy(m.vid) then
+    local went = w.vanish(m.vid, e.unit, function() m.dirty = M.READ_S end)
+    if went ~= false then table.remove(vanish, 1) end      -- (false: not now)
+  end
+end
+-- Laid out by somebody else's game: here too.
+function M.came(kind, id, v)
+  if not M.shared() then return end
+  local t = state[({ w = 'wrecks', f = 'finds', z = 'fields' })[kind]]
+  if t and not t[id] and not cx.commons.note((kind == 'w' and 'a:' or 't:') .. id) then
+    t[id] = deepcopy(v)
+    if kind == 'w' then for i, x in ipairs(t[id].boot or {}) do x.n = x.n or i end end
+    local api = planet()
+    if api then
+      earth.fresh(kind == 'w' and t[id].place or t[id], api)
+      for _, g in ipairs(kind == 'z' and t[id].signs or {}) do earth.fresh(g, api) g.set = nil end
+    end
+  end
+end
+-- The boots of the wrecks that are here: what has gone out of one since the last look, you have taken. noted(tag): somebody's already.
+local boots = {}                   -- wreck id -> { [tag] = the thing }
+function M.watchBoots(noted)
+  if not state then return end
+  for id in pairs(boots) do if not made[id] then boots[id] = nil end end
+  for id in pairs(made) do
+    local car, now = (cx.P().cars or {})[id], {}
+    for _, t in ipairs(car and car.things or {}) do
+      local tid = t.rec and t.rec.tid
+      if type(tid) == 'string' and tid:sub(1, 2) == 'b:' then now[tid] = t end
+    end
+    for tid, t in pairs(boots[id] or {}) do if not now[tid] and not noted(tid) then cx.commons.took(tid, { kind = 'gear', rec = t.rec }) end end
+    boots[id] = now
+  end
+end
+
+-- What's in a wreck's tank, its battery, where it stands (r:<wreck>): told when somebody here changed it, heard when somebody else did.
+M.LEVEL = 0.02                     -- of a full tank: a difference worth telling
+M.SHIFT_M = 1.5                    -- m a wreck is elsewhere than was told
+local levels, levelT = {}, 0       -- wreck id -> as told last
+local function differs(a, b)
+  for k, v in pairs(a) do if type(v) == 'number' and math.abs(v - (tonumber(b[k]) or 0)) > M.LEVEL or type(v) ~= 'number' and type(v) ~= 'table' and v ~= b[k] then return true end end
+  return false
+end
+function M.tellWrecks(dt)
+  levelT = levelT + dt
+  local fl, pl = cx.area('fluids'), cx.player()
+  if levelT < 2 or not (state and fl and fl.read and pl) then return end
+  levelT = 0
+  for id, m in pairs(made) do
+    local o = m.step == 'out' and obj(m.vid)
+    if o and state.wrecks[id] and not cx.cars.busy(m.vid) then
+      local p, was = o:getPosition(), levels[id]
+      local lv = fl.read(m.vid)
+      if lv and not was then levels[id] = { fluids = lv, at = m.rec.at and { x = m.rec.at.x, y = m.rec.at.y, z = m.rec.at.z } or { x = p.x, y = p.y, z = p.z } }
+      elseif lv and (vec3(p) - pl.pos):length() < 8 and (differs(lv, was.fluids) or (vec3(p) - vec3(was.at.x, was.at.y, was.at.z)):length() > M.SHIFT_M and o:getVelocity():length() < 0.3) then
+        local at = cx.cars.where(o)
+        levels[id] = { fluids = lv, at = at }
+        cx.commons.put('r:' .. id, { fluids = lv, at = planet() and earth.stamp(at, planet()) or at })
+      end
+    end
+  end
+end
+function M.wreckIs(id, v)
+  local rec, m = state and state.wrecks[id], made[id]
+  if not rec or type(v) ~= 'table' then return end
+  local at = type(v.at) == 'table' and deepcopy(v.at) or nil
+  if at and planet() then earth.fresh(at, planet()) end
+  levels[id] = { fluids = v.fluids or {}, at = at or levels[id] and levels[id].at or rec.at or rec.place }
+  rec.fluids = rec.fluids or {}
+  for k, x in pairs(v.fluids or {}) do rec.fluids[k] = x end
+  rec.touched, rec.body = true, nil
+  local moved = at and (vec3(at.x, at.y, at.z) - atOf(rec)):length() > M.SHIFT_M
+  if m and obj(m.vid) and not moved then
+    local fl = cx.area('fluids')
+    if fl and fl.apply then fl.apply(m.vid, v.fluids or {}) end
+  elseif moved then
+    if m then unmake(id, true) end
+    at.shaped, rec.at, rec.shape = nil, at, nil           -- (made again there: its dents are the plan's)
+  end
+end
+
 -- A wreck that is somebody's now (career.lua): out of these books, the car stays where it is.
 function M.adopt(rec)
   if not (state and rec and state.wrecks[rec.id]) then return end
@@ -1612,6 +1825,7 @@ function M.start(s, h)
   for _, k in ipairs({ 'known', 'wrecks', 'finds', 'seen', 'fields', 'heard', 'hinted', 'trod', 'provide', 'had' }) do state[k] = type(state[k]) == 'table' and state[k] or {} end
   made, things, flocks, lookT, makeT, lastPos, speed, log_ = {}, {}, {}, 0, 0, nil, 0, {}
   dry, paceT, boot, others = M.DRY_M / 2, 0, nil, nil
+  boots, vanish, levels = {}, {}, {}
   scraps.forget()
   if cx.hands then cx.hands.register(drawer) cx.hands.looker(scraps) end
   if state.planned == getCurrentLevelIdentifier() then planned = true end
@@ -1704,7 +1918,7 @@ function M.settling()
     local steady = 0
     for _, m in pairs(made) do if m.step == 'ready' or m.step == 'out' then steady = steady + 1 end end
     local streets = #spots.near(cx.player() and cx.player().pos or vec3(0, 0, 0), 420, { roadside = true }) > 0
-    return reading or free > M.KEEP_GB and (steady < math.min(M.SEEN_FIRST, could) or streets and depotReady() < M.spares(n) or missing)
+    return reading or free > M.KEEP_GB and (steady < math.min(M.SEEN_FIRST, could) or streets and not cx.commons.on() and depotReady() < M.spares(n) or missing)
   end
   return reading or free > M.KEEP_GB and n < math.min(M.DARK, could, M.room(free + n * M.WRECK_GB))
 end
@@ -1736,7 +1950,7 @@ local function pickOthers(ms)
     local skip, seed = {}, (cx.trip() or {}).seed or 1
     for _, m in ipairs(wrecks.MODELS) do skip[m.model] = true end
     wrecks.more = {}
-    others = { at = 1, names = versions.others(skip, function(name) return spots.hash(seed, 'other' .. name) end, not cx.modCars or cx.modCars()) }
+    others = { at = 1, names = versions.others(skip, function(name) return spots.hash(seed, 'other' .. name) end, not cx.commons.on() and (not cx.modCars or cx.modCars())) }      -- (with others no mods' cars: not everybody has them)
   end
   local t0 = os.clockhp()
   while others.names[others.at] and #wrecks.more < M.OTHERS_N and others.at <= M.OTHERS_LOOK do
@@ -1789,6 +2003,12 @@ local function planSites(ready, pos)
       local fields = {}
       for _, z in pairs(state.fields) do fields[#fields + 1] = z end
       local W, F, Z = M.site((cx.trip() or {}).seed or 1, s.id, s.places, { fields = fields, mem = cx.mem and cx.mem() or nil, level = 'beamng_earth', share = tonumber(how.finds) or 1, gear = gearThere(), models = modelsHere(), wrecks = there, must = #there == 0 and road, own = (ownCar() or {}).model, side = side })
+      if cx.commons.on() then
+        for _, w in ipairs(M.alike(W, state.wrecks, (cx.trip() or {}).seed or 1, (ownCar() or {}).model)) do
+          for i = #F, 1, -1 do if F[i].by == w.id then table.remove(F, i) end end
+          M.furnish((cx.trip() or {}).seed or 1, s.id, w.place, w, { share = tonumber(how.finds) or 1, gear = gearThere(), level = 'beamng_earth', mem = cx.mem and cx.mem() or nil }, F)
+        end
+      end
       for _, w in ipairs(W) do
         if not state.wrecks[w.id] then                   -- (planned a second time, and it changed places since the first: there it stays)
           earth.stamp(w.place, planet())
@@ -1803,6 +2023,59 @@ local function planSites(ready, pos)
         for _, g in ipairs(Z.signs) do earth.stamp(g, planet()) end
         state.fields[Z.id] = earth.stamp(Z, planet())
       end
+    end
+  end
+end
+
+-- With others most wrecks are the same few cars too (M.bodies): one that has its like asleep somewhere costs no hitch. there: the wrecks there are ({ [id] = record }); new: those just planned. Returns
+-- those that changed. Pure.
+M.PLANET_BODIES = 6
+function M.alike(new, there, seed, own)
+  local all, changed = {}, {}
+  for id, r in pairs(there) do if r.body == id and not r.touched then all[#all + 1] = r end end
+  table.sort(all, function(a, b) return tostring(a.id) < tostring(b.id) end)
+  for _, r in ipairs(new) do
+    if not (r.rare or r.wanted or r.other or r.state == 'drowned' or r.state == 'laidup' or r.model == own) then
+      local best, bestD
+      for _, b in ipairs(all) do
+        local d = math.huge
+        for _, o in pairs(there) do if o.body == b.id then d = math.min(d, dist2(o.place, r.place)) end end
+        if b ~= r and d > M.SAME_M ^ 2 and (not bestD or d > bestD) then best, bestD = b, d end
+      end
+      if #all < M.PLANET_BODIES or not best then
+        r.body = r.id
+        all[#all + 1] = r
+      else
+        wrecks.as(r, best)
+        r.paint = wrecks.colour(r.year, wrecks.dice(seed, 'coat' .. tostring(r.id)))
+        changed[#changed + 1] = r
+      end
+    end
+  end
+  return changed
+end
+
+-- A site is planned once, by whoever comes there first: the server says who that is.
+local asked = {}
+local function claimSites(ready, pos)
+  if asked.of ~= state then asked = { of = state } end
+  for _, s in ipairs(ready) do
+    local k = 'h:' .. tostring(s.id):gsub('[^%w_%-%.:,/#+]', '_'):sub(1, 70)
+    if state.known[s.id] or asked[k] then            -- (nothing to do)
+    elseif cx.commons.note(k) then
+      state.known[s.id] = true
+      for key, n in pairs(cx.commons.all()) do      -- (forgotten on the way, and here again)
+        local kind, id = key:match('^([wfz]):(.+)$')
+        local site = kind and type(n.v) == 'table' and (kind == 'w' and (n.v.place or {}).site or n.v.site)
+        if site == s.id then M.came(kind, id, n.v) end
+      end
+    else
+      asked[k] = true
+      local of = state
+      cx.commons.put(k, true, function(ok)
+        asked[k] = nil
+        if ok and state == of then planSites({ s }, pos) elseif state == of then state.known[s.id] = true end
+      end)
     end
   end
 end
@@ -2067,9 +2340,17 @@ function M.update(dt, pl, dtReal)
     if black() or speed < M.SLOW then pickOthers(1) end
     -- (gone on with a road: the country round here is looked at again, though what stands in it is planned already: a tow, those who stopped, the spares need its places)
     local ready = earth.work(3, vec3(pl.pos), planet())
-    if ready then planSites(ready, vec3(pl.pos)) end
+    if ready then if cx.commons.on() then claimSites(ready, vec3(pl.pos)) else planSites(ready, vec3(pl.pos)) end end
   elseif not planned then
-    if spots.work(black() and 60 or 6) and pickOthers(black() and 60 or 6) then planLevel(vec3(pl.pos)) end
+    if spots.work(black() and 60 or 6) and pickOthers(black() and 60 or 6) then
+      local with = cx.commons.on()
+      local may, there = true, nil
+      if with then may, there = cx.commons.mayPlan() end
+      if may then
+        planLevel(vec3(pl.pos))
+        if with then cx.commons.planned(state) end
+      elseif there then M.fill(state, nil, getCurrentLevelIdentifier()) planned = state.planned ~= nil end
+    end
     return
   end
   if M.dev.show then M.debug() end
@@ -2087,6 +2368,7 @@ function M.update(dt, pl, dtReal)
     end
   end
   field.update(dt, pl, state)
+  vanishStep()
   stranded.update(dt, pl)
   scraps.update(dt)
   crowsStep(dt, pl)

@@ -306,6 +306,23 @@ function M.name()
   return p.place and p.region and p.place .. ', ' .. p.region or p.place or p.region
 end
 
+-- ... and in which country: 'Wallerstein, Germany'.
+function M.place()
+  local a = api()
+  local p = a and a.has('place') and a.place()
+  if type(p) ~= 'table' then return nil end
+  local l = {}
+  for _, k in ipairs({ 'place', 'region', 'country' }) do if type(p[k]) == 'string' and p[k] ~= '' and p[k] ~= l[1] and not (k == 'region' and l[1]) then l[#l + 1] = p[k] end end
+  return l[1] and table.concat(l, ', ') or nil
+end
+
+-- m from you to a place on the globe ({ lat, lon }), or nil.
+function M.farFrom(p)
+  local a = api()
+  local you = a and a.pose()
+  return you and you.lat and p.lat and M.way(you, p) or nil
+end
+
 function M.here() return rawget(_G, 'getCurrentLevelIdentifier') and getCurrentLevelIdentifier() == 'beamng_earth' end
 
 -- Can a road be asked for? true, or false and why.

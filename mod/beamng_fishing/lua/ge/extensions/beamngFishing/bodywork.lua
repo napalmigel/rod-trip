@@ -483,7 +483,7 @@ end
 function M.info()
   local fuel = M.fuelWords(cx.P())
   if not hit then return { name = 'Debender', detail = fuel } end
-  if hit.theirs then return { name = hit.name, detail = 'Not your car · only its driver can straighten it' } end
+  if hit.theirs then return { name = hit.name, detail = trunk.THEIRS } end
   if M.bent() and hit.far > M.ARM then return { name = hit.name, detail = M.words(hit.bent, 0) .. ' · step closer' } end
   return { name = hit.name, detail = M.words(hit.bent, hit.torn) }
 end

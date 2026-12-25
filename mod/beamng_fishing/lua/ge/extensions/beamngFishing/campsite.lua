@@ -286,19 +286,32 @@ end
 function M.sleep()
   if asleep then return end
   local to, long = M.wake(cx.hour())
-  asleep = { t = 0, to = to, long = long }
-  sfx.play('zip')
-  cx.send()                                              -- (the HUD goes dark: its own, the game's fade shows a car)
+  local function dark()
+    asleep = { t = 0, to = to, long = long }
+    sfx.play('zip')
+    cx.send()                                            -- (the HUD goes dark: its own, the game's fade shows a car)
+  end
+  -- (on a road with others: when everybody lies down)
+  local all = cx.night
+  if all and all.on() then
+    if all.lying() then all.up() say('Up again', 'zip', 0.9) return end
+    all.lie(dark, long)
+    local up = all.awake()
+    if #up > 0 then say('Waiting for ' .. table.concat(up, ', '), 'zip', 0.9) end
+    return
+  end
+  dark()
 end
 
 -- Hours gone by at once (a night in the tent; trip mode's shutdown): what ages does, the fires burn down, the clock moves on (to: the
 -- hour it is then). Nothing where the clock is the real one: returns that ('together', true) then.
 function M.skip(long, to)
   local real = cx.clockIsReal()
-  if real then return real end
+  local all = cx.night and cx.night.on()
+  if real and not all then return real end
   cx.passTime(long)
   local h = tonumber(cx.hour())
-  if to or h then cx.setHour(to or (h + long) % 24) end
+  if (to or h) and not all then cx.setHour(to or (h + long) % 24) end      -- (with others the road's own clock goes on: commons.lua)
   for _, it in pairs(items.all()) do                     -- (the fires burnt down meanwhile, what lay on them with them)
     if it.kind == 'fire' and it.data.lit then
       hearth.burn(it.data, long * 3600)

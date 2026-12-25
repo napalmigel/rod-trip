@@ -218,6 +218,8 @@ local function toWorld(f, x, y, z)
 end
 local function toCar(f, x, y, z) return rot({ f.q[1], -f.q[2], -f.q[3], -f.q[4] }, x - f.t[1], y - f.t[2], z - f.t[3]) end
 
+M.wheelOf, M.nameNodes, M.nameBeams, M.stands, M.toWorld, M.toCar = wheelOf, nameNodes, nameBeams, stands, toWorld, toCar      -- (bfishLook.lua's too)
+
 ------------------------------------------------------------------------------------------
 -- held in place
 
@@ -757,6 +759,8 @@ local function catch(state, new)
     end
   end
 end
+
+M.latches, M.catch = latches, catch                    -- (bfishLook.lua's too)
 
 -- Would a weld in a ball { x, y, z, r } (the car's own frame) join this torn beam again? places: where its nodes are, in that frame.
 function M.reaches(b, places, ball)

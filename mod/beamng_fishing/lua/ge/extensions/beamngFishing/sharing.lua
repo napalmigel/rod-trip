@@ -72,9 +72,10 @@ function M.title(kind, d)
   if kind == 'pack' or kind == 'bait' then return (gear.bait(d.id) or {}).name or 'Bait' end
   if kind == 'ice' then return gear.ICE.name end
   if containers.isBox(kind) then return containers.spec(kind, d.level).name end
+  if kind == 'part' then return d.name and d.name ~= '' and d.name or 'Car part' end
   return (camp.gear(kind) or {}).name or 'Item'
 end
-local function kindOf(look) return look.kind == 'gear' and look.rec.kind or look.kind end
+local function kindOf(look) return look.kind == 'gear' and (look.rec.id == 'part' and 'part' or look.rec.kind) or look.kind end
 local function titleOf(t) return M.title(kindOf(t.look), t.look.c or t.look.rec or t.more) end
 local function owners(id, what) return company.nameOf(id) .. "'s " .. lower(what) end
 
@@ -209,7 +210,8 @@ end
 local function recordOf(d)
   local p = cx.P()
   local rec = profile.record(p, d.kind, d.id, d.count)
-  rec.reel, rec.minnows, rec.fuel, rec.lit = d.reel, d.minnows, d.fuel, d.lit
+  for k, v in pairs(d.more or {}) do if k ~= 'key' and k ~= 'kind' and k ~= 'id' then rec[k] = v end end
+  rec.reel, rec.minnows, rec.fuel, rec.lit = d.reel or rec.reel, d.minnows or rec.minnows, d.fuel or rec.fuel, d.lit or rec.lit
   if d.kind == 'rod' then p.mounted[d.id] = d.reel ~= gear.rod(d.id).comes and d.reel or nil end
   return rec
 end

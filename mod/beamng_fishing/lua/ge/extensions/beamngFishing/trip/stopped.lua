@@ -226,7 +226,14 @@ local function add(state, p, pos)
   local c = M.hide(spots.near(vec3(p.x, p.y, p.z), M.CASE_M[2]), u, director.roll(seed, 'case', n))
   if c then u.case = { x = c.x, y = c.y, z = c.z, kind = c.kind, a = director.roll(seed, 'case way', n) * 2 * math.pi } end
   state.units[#state.units + 1] = u
+  if cx.commons.on() then
+    local atlas = require('beamngFishing/trip/atlas')
+    for _, q in ipairs(atlas.here() and { u, u.case } or {}) do q.lat, q.lon, q.h = atlas.toGeo(q.x, q.y, q.z) end
+    cx.commons.put('u:' .. n, u)
+  end
 end
+-- (with others: somebody else's game has met one, and here it sits too)
+function M.another(state) state.unitKm = M.due(cx.trip().seed, #state.units, state.log.km) end
 
 -- Once a second: is one due? state: career.lua's; pos: you; driving.
 function M.slow(state, pos, driving)
@@ -288,8 +295,20 @@ local function wake(u)
   cx.save()
 end
 
-local function openCase(u)
+local openCase
+function openCase(u)
   local c = u.case
+  -- (with others: the first who opens it has what's in it)
+  if cx.commons.on() and u.asked ~= 'yes' then
+    if u.asked then return end
+    u.asked = 'asked'
+    cx.commons.put('c:' .. u.n, true, function(ok)
+      u.asked = ok and 'yes' or nil
+      if ok then openCase(u) elseif cx.commons.note('c:' .. u.n) then c.open = true cx.banner('Already empty', 'fail') end
+    end)
+    return
+  end
+  u.asked = nil
   c.open = true
   local got, cash = {}, math.floor(between(M.CASH, math.random()) + 0.5)
   local list = {}
@@ -431,7 +450,10 @@ function M.where(i)
 end
 
 local tool, looker = { kinds = {}, draw = draw }, { look = look, order = 55 }
-function M.setup(c, state, t) cx, st, tins = c, state, t end
+function M.setup(c, state, t)
+  cx, st, tins = c, state, t
+  c.commons = c.commons or require('beamngFishing/trip/commons')      -- (alone, and in the tests: it does nothing)
+end
 function M.on(is)
   giving, awake, shown, lastPos, heads = nil, {}, nil, nil, {}
   if is then cx.hands.register(tool) cx.hands.looker(looker) else cx.hands.unregister(tool) cx.hands.unregister(looker) end

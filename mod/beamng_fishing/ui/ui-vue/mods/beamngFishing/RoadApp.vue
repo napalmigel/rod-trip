@@ -12,7 +12,7 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
   <!-- on the road -->
   <div v-else class="tr on">
     <div v-if="c.goal" class="tr-card goal">
-      <span class="tr-lab">Drive to</span>
+      <span class="tr-lab">{{ c.own ? 'Drive to · your own road' : 'Drive to' }}</span>
       <b>{{ c.goal.name }}</b>
       <span>{{ c.goal.d }} {{ c.goal.road ? 'by road' : 'in a straight line' }}</span>
       <button class="tr-btn" @click="$emit('do', 'gps')">Set route</button>
@@ -24,9 +24,17 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
     </div>
     <div v-else class="tr-card goal">
       <span class="tr-lab">End of the road</span>
-      <b>Destination reached</b>
-      <button class="tr-btn main" @click="$emit('do', 'on')">Start the next road</button>
+      <b>{{ c.ended ? c.ended.name : 'Destination reached' }}</b>
+      <span v-if="c.ended">{{ c.ended.line }}</span>
+      <button class="tr-btn main" @click="$emit('do', 'on')">Next road</button>
     </div>
+    <template v-if="arr(c.friends).length">
+      <div class="tr-lab out">Friends</div>
+      <div class="tr-list">
+        <button v-for="f in arr(c.friends)" :key="f.id" class="tr-li" :class="{ tap: f.far }" :disabled="!f.far" @click="$emit('do', 'friend', f.id)">
+          <span class="tr-t">{{ f.name }}<small>{{ f.place || 'Place unknown' }}</small></span><small>{{ f.d || '' }}</small><em v-if="f.far" class="tr-route">Route</em></button>
+      </div>
+    </template>
     <p v-if="c.box" class="tr-box"><b>Lunchbox</b> · {{ c.box.d }} {{ c.box.dir }}</p>
     <ol class="tr-stops">
       <li v-for="(s, i) in arr(c.stops)" :key="i" :class="{ done: s.done, now: s.now }"><i></i><span>{{ s.name }}</span><small>{{ s.km }}</small></li>
@@ -63,6 +71,11 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
       </div>
     </template>
 
+    <template v-if="arr(c.roads).length">
+      <div class="tr-lab out">Roads driven</div>
+      <div class="tr-list"><div v-for="(r, i) in arr(c.roads)" :key="i" class="tr-li"><span class="tr-t">{{ r.name }}<small>{{ r.line }}</small></span></div></div>
+    </template>
+
     <template v-if="arr(c.notes).length">
       <div class="tr-lab out">Notes</div>
       <div v-for="(n, i) in arr(c.notes)" :key="i" class="tr-paper">{{ n.text }}<small>{{ n.from }} · {{ n.where }}</small></div>
@@ -70,7 +83,7 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
 
     <div class="tr-foot">
       <button v-if="c.before" class="tr-link" @click="back">{{ asked === 'before' ? 'Sure? Everything after it is lost' : 'Load the save from ' + c.before.ago }}</button>
-      <button class="tr-link" @click="over">{{ asked === 'over' ? 'Sure? This car, road and log will be lost' : 'Start over' }}</button>
+      <button v-if="!c.with" class="tr-link" @click="over">{{ asked === 'over' ? 'Sure? This car, road and log will be lost' : 'Start over' }}</button>
       <small>Your own cars, money and tackle are kept: Settings, Life on the road.</small>
     </div>
   </div>
@@ -123,6 +136,7 @@ small { display: block; flex: none; font-size: 13.5px; line-height: 1.35; color:
 .tr-box { margin: 0 0 12px; padding: 12px 18px; border-radius: 18px; background: $card; font-size: 15px; b { color: #ffd08a; font-weight: 600; } }
 .tr-foot { display: flex; flex-direction: column; margin: 26px 6px 6px; padding-top: 6px; border-top: 1px solid $rule; > small { margin-top: 14px; } }
 .tr-link { margin-top: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.75); text-align: center; &:hover { color: #fff; } }
+.tr-route { font: 600 13.5px/1 var(--fnt-defs); padding: 7px 11px; border-radius: 11px; background: rgba(255, 255, 255, 0.12); }
 .tr-list { border-radius: 20px; overflow: hidden; background: $card; margin-bottom: 12px; }
 .tr-li { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; min-height: 34px; padding: 11px 16px;
   & + & { border-top: 1px solid $rule; }

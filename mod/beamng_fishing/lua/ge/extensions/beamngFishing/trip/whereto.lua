@@ -3,6 +3,8 @@
 --   asks()        first.lua, before a road begins by itself: true, it's asked here (or was put away till the next map)
 --   open(over)    the page; over: a road that's on begins anew there (the phone's Start over)
 --   where(what)   'map', 'another', 'surprise', 'here'; on the question: 'anyway', 'town', 'page'; 'back'
+--   with(hard)    a road on a server (trip/shared.lua): the same page, and on it each friend with where they are ('friend', id) and where the road began ('start'); on other maps than the planet only
+--                 these. Nobody is set down by a friend without having pressed that. to(what, id): that at once, without the page (whoever comes back)
 -- A picked place is looked at once you're there (petrol, towns, a street): if it's poor you're told before the road begins, and may still have it. A place that doesn't come up: back
 -- to where you were. Water isn't said to be missing: BeamNG.Earth's map tells of beaches and piers, not of every lake.
 -- The rules are pure (tests/test_whereto.lua).
@@ -22,6 +24,7 @@ M.BACK_S = 0.4              -- s the map is closed without a Go: our page again
 M.OPENS_S = 6               -- s its map may take to open
 M.TAKES_S = 8               -- s after a Go in which the world must have moved, else it was refused
 M.COMES_S = 120             -- s till you must have been set down there
+M.LEFT_M = 1500             -- m: farther than this from where you left, you're taken back there first
 M.TRIES = 5                 -- times the page is tried again if something else took the screen
 
 ------------------------------------------------------------------------------------------
@@ -267,15 +270,61 @@ function M.drop() s = nil end
 -- Is it at it: a page of its, its map, or on the way?
 function M.on() return s ~= nil end
 
+------------------------------------------------------------------------------------------
+-- a road with others
+
+local function friends() return c.trip.shared.friends end
+-- Is there anything to choose from? The page, then. False: not here: it begins where such a road begins.
+function M.with(hard)
+  local earth, list = M.can(), friends().list()
+  if not earth and #list == 0 then return false end
+  away = false
+  s = { with = { hard = hard }, from = earth and here() or nil }
+  if earth then another() lookHere() end
+  page('where')
+  return true
+end
+-- Without the page: by a friend ('friend', id), or where you left ('left', { lat, lon }). True: on the way, or begun.
+function M.to(what, arg)
+  s = { with = {}, from = M.can() and here() or nil }
+  if M.where(what, arg) then return true end
+  s = nil
+  return false
+end
+
+local function begun(choice)
+  local hard = s.with.hard
+  s = nil
+  c.close()
+  return c.trip.shared.go(hard, choice)
+end
+
+function M.friendsOf()
+  local out = {}
+  for i, f in ipairs(friends().list()) do out[i] = { id = f.id, name = f.name, text = f.text, known = f.pos ~= nil or nil } end
+  return out
+end
+-- Where the road began: { text }, or nil: nobody has begun one, or nobody wrote it down.
+function M.startOf()
+  local o = c.trip.shared.offer or {}
+  if not o.road then return nil end
+  local at = o.start
+  if not at then return not M.can() and {} or nil end
+  return { text = friends().words(at.n or at.name, (friends().off(friends().point(at)))) }
+end
+
 -- What it shows, or nil: the first page.
 function M.page()
   if not s or not s.page then return nil end
+  if s.with and s.page == 'where' and not M.can() then
+    return { page = 'where', with = true, first = 'start', start = M.startOf(), friends = M.friendsOf() }
+  end
   local l = s.look
   local name, land = named(l)
   local j = l and M.judge(l.k)
   if s.page == 'ask' then return { page = 'ask', ask = { name = name or 'This place', land = land, lines = s.verdict.lines, town = s.verdict.town } } end
   local d = s.draw
-  return { page = 'where', word = s.word, over = s.over or nil, draw = d and { name = d.name, land = d.land, text = d.text } or nil,
+  return { page = 'where', word = s.word, over = s.over or nil, with = s.with and true or nil, first = s.with and 'here' or nil, start = s.with and M.startOf() or nil, friends = s.with and M.friendsOf() or nil, draw = d and { name = d.name, land = d.land, text = d.text } or nil,
     here = l and name and { name = name, land = land, facts = #j.facts > 0 and j.facts or nil } or nil }
 end
 
@@ -283,6 +332,7 @@ end
 -- there
 
 local function begin()
+  if s.with then return begun(s.moved and not s.with.left and { moved = true } or nil) end
   local over, hard = s.over, c.cfg.roadHard
   s = nil
   local career = c.trip.area('career')
@@ -347,8 +397,28 @@ local function go(p, checked)
   c.close()
 end
 
-function M.where(what)
+-- (some steps beside a point of the planet, not on whoever stands there)
+M.BESIDE_M = 40
+local function near(p) return { lat = p.lat + M.BESIDE_M / 111320, lon = p.lon, name = p.name } end
+
+function M.where(what, arg)
   if not s then return false end
+  if s.with and what == 'friend' then
+    local f = friends().one(arg)
+    if not f or not f.pos then page('where', 'Place unknown') return true end
+    if not M.can() then begun({ by = f.id }) return true end
+    local lat, lon = atlas.toGeo(f.pos.x, f.pos.y, f.pos.z)
+    go(near({ lat = lat, lon = lon, name = f.name }), true)
+    return true
+  elseif s.with and what == 'start' then
+    local o = (c.trip.shared.offer or {}).start
+    if M.can() and o and o.lat then go(near({ lat = o.lat, lon = o.lon, name = o.n or o.name }), true) else begun() end
+    return true
+  elseif s.with and what == 'left' then
+    s.with.left = true                                   -- (there you go on as if you'd never been away)
+    go({ lat = arg.lat, lon = arg.lon, name = 'Your road' }, true)
+    return true
+  end
   if what == 'another' then another() s.word = nil c.show()
   elseif what == 'page' then lookHere() page('where')
   elseif what == 'back' then
@@ -376,6 +446,15 @@ function M.heard(name, info)
 end
 
 -- Is its map up, flat or round?
+-- (a road with others: the server answers first, and it stays dark till then; not for ever)
+local heldT = nil
+local function held()
+  heldT = heldT or os.clockhp()
+  if c.trip.shared.busy() and os.clockhp() - heldT < 12 then return true end
+  heldT = nil
+  return false
+end
+
 local function mapUp()
   local e, m3, at = settings(), rawget(_G, 'beamngEarth_map3d'), c.at()
   return e and e.isMapOpen and e.isMapOpen() or type(m3) == 'table' and m3.isActive and m3.isActive() or at ~= nil and at ~= 'play'
@@ -384,7 +463,7 @@ end
 -- Every frame. dt: s.
 function M.update(dt)
   if not s then return end
-  if not M.can() then s = nil return end
+  if not M.can() then if not s.with then s = nil end return end
   if s.page and s.look then towns(s.look) end
   if s.doing == 'map' then
     local a = api()
@@ -396,7 +475,7 @@ function M.update(dt)
     elseif e then page('where', e == 'never' and 'Map not opened' or nil) end
   elseif s.doing == 'going' then
     s.t = s.t + dt
-    if not s.dark then s.dark = c.trip.inDark(arrived, nil, ready, M.COMES_S + planet.ROADS_S + 30) == true end
+    if not s.dark then s.dark = c.trip.inDark(arrived, s.with and held or nil, ready, M.COMES_S + planet.ROADS_S + 30) == true end
   end
 end
 

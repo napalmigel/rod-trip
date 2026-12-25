@@ -7,6 +7,8 @@ M.DRIVABLE = 0.25           -- roads worse than this count as so much longer: RO
 M.ROUGH = 4
 M.NEAR_M = 220              -- m: a place farther from any road than this is no place to drive to
 M.WET = 6000                -- a last stop with water by it is worth so many m of road (the note says there is water at the end)
+M.SHORE = 7000              -- ... and one right at the water so many more: you stop, and there it is (a yard 100 m off, over the water, has it on paper)
+M.BEEN = 14000              -- an end where a road of yours ended before is worth so much less
 M.LEG_MIN_M, M.LEG_MAX_M = 1200, 14000   -- m by road: a leg is best between these
 M.FIRST_M = 4000            -- m: the first stop is no farther than this, if there's one: something should come of it soon
 M.PLAIN = 700               -- a place that has only its kind for a name is worth so many m less than one the map names
@@ -107,7 +109,7 @@ function M.places(nodes, g, list, apart)
     for _, q in ipairs(out) do
       if ok and (q.name == p.name or q.node == node or (vec3(q.pos) - vec3(p.pos)):length() < (apart or 250)) then ok = false end
     end
-    if ok then out[#out + 1] = { name = p.name, pos = p.pos, node = node, off = off, kind = p.kind, q = p.q, wet = p.wet, plain = p.plain } end
+    if ok then out[#out + 1] = { name = p.name, pos = p.pos, node = node, off = off, kind = p.kind, q = p.q, wet = p.wet, shore = p.shore, plain = p.plain } end
   end
   return out
 end
@@ -120,7 +122,7 @@ function M.side(x, y, mx, my, half)
 end
 
 -- More places to drive to, for a map that names few: petrol stations, yards, barns, car parks, shores, ends of tracks (list: spots.lua's), and the crossroads of its graph; spread over the map,
--- none near one it has already (have). Each { name, pos, dir (as a car stands there; nil: a crossroads), kind, plain = true, wet }.
+-- none near one it has already (have). Each { name, pos, dir (as a car stands there; nil: a crossroads), kind, plain = true, wet, shore (right at the water) }.
 function M.more(nodes, g, have, list)
   local x0, y0, x1, y1 = 1e9, 1e9, -1e9, -1e9
   for id, n in pairs(nodes) do
@@ -154,7 +156,7 @@ function M.more(nodes, g, have, list)
         if off and off <= M.OFF_M then
           -- (a shore's own place is in the shallows: the stop is on the road by it, and no car is put there)
           local wet = k[1] == 'water'
-          out[#out + 1] = { name = name, pos = wet and vec3(nodes[node].pos) or p.pos, dir = not wet and p.dir or nil, kind = k[1], plain = true, wet = k[1] == 'water' or nil }
+          out[#out + 1] = { name = name, pos = wet and vec3(nodes[node].pos) or p.pos, dir = not wet and p.dir or nil, kind = k[1], plain = true, wet = wet or nil, shore = wet or nil }
           at[#at + 1], names[name] = p.pos, true
         end
       end
@@ -166,8 +168,9 @@ end
 -- A trip over them: legs of them, rand() -> 0..1, g: the graph; near: it starts at the place nearest to there, else at one a car can stand on (q).
 -- Returns { start = place, stops = { { name, pos, node, m (of road from the one before) } ... }, m = all of it }, or nil: the map has too few.
 -- The next stop is one not seen yet, of a good length, away from where you come from; the last is the farthest from the start of those
--- left, best with water by it (wet).
-function M.plan(places, legs, rand, g, near)
+-- left, best with water by it (wet), best of all right at it (shore).
+-- been: { [name] = true }, where your roads ended before: rather somewhere new.
+function M.plan(places, legs, rand, g, near, been)
   if #places < 2 then return nil end
   local d = {}
   for i, p in ipairs(places) do d[i] = M.from(g, p.node) end
@@ -206,11 +209,11 @@ function M.plan(places, legs, rand, g, near)
       if far then
         local s = -math.max(0, M.LEG_MIN_M - far) * 2 - math.max(0, far - M.LEG_MAX_M) * 0.5 + rand() * 900
         -- (on the way out: rather away from the start; the last one the farthest from it)
-        s = s + (m(first, k) or 0) * (leg == legs and 2 or 0.25) + (leg == legs and places[k].wet and M.WET or 0)
+        s = s + (m(first, k) or 0) * (leg == legs and 2 or 0.25) + (leg == legs and (places[k].wet and M.WET or 0) + (places[k].shore and M.SHORE or 0) - (been and been[places[k].name] and M.BEEN or 0) or 0)
         if leg < legs and places[k].wet then s = s - M.WET / 2 end      -- (kept for the end)
         if leg < legs then s = s - far * 0.15 end
         if leg == 1 and not near then s = s - math.max(0, far - M.FIRST_M) * 2 end
-        if places[k].plain then s = s - M.PLAIN end
+        if places[k].plain and not (leg == legs and places[k].shore) then s = s - M.PLAIN end
         if not score or s > score then pick, score = k, s end
       end
     end

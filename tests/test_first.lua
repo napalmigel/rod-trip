@@ -6,13 +6,13 @@ local first = require('beamngFishing/first')
 local T = {}
 
 local w
-local function world(cfg)
+local function world(cfg, tip)
   w = { cfg = cfg or { road = true, roadHard = 'fair' }, routes = {}, saves = 0, at = 'play', menu = false, server = false, road = nil, on = false, closed = 0 }
   first.forget()
   first.opened(false)
   getCurrentLevelIdentifier = function() return w.level or 'utah' end
   core_gamestate = { state = { state = w.state or 'freeroam' } }
-  first.setup({ cfg = w.cfg, save = function() w.saves = w.saves + 1 end, menuOpen = function() return w.menu end, navigate = function(r) w.routes[#w.routes + 1] = r end,
+  first.setup({ cfg = w.cfg, tip = tip, save = function() w.saves = w.saves + 1 end, menuOpen = function() return w.menu end, navigate = function(r) w.routes[#w.routes + 1] = r end,
     close = function() w.closed = w.closed + 1 first.opened(false) end, connected = function() return w.server end, at = function() return w.at end,
     set = function(k, v) w.cfg[k] = v if k == 'road' then w.cfg.chosen = true end end,
     trip = { on = function(e, fn) w.ears = w.ears or {} w.ears[e] = fn end, drop = function() w.dropped, w.road = true, nil end, active = function() return w.on end, saved = function() return w.road end, area = function() return { HOW = { easy = { name = 'Easy', text = 'x', money = 120 } }, can = function() return w.can ~= false, w.why end } end } })
@@ -143,6 +143,16 @@ function T.whatItShows()
   h.eq(first.view().noRoad, true)
   w.why, w.road = 'Please wait', {}
   h.eq(first.view().noRoad, nil) h.eq(first.view().waits, true, 'the first page, and there is a road: a version that did not ask')
+end
+
+-- In your own car nothing on the screen says how fishing begins: a tip does, the first time only.
+function T.howFishingBeginsIsSaidOnce()
+  local n = 0
+  world({}, function() n = n + 1 end)
+  run(3) first.choose('fishing') h.eq(n, 1)
+  enter() run(3) first.choose('fishing') h.eq(n, 1, 'known by now')
+  world({}, function() n = n + 1 end)
+  run(3) first.choose('fair') h.eq(n, 1, 'the road has words of its own')
 end
 
 return T

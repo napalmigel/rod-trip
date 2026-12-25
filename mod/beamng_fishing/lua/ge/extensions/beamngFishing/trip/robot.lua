@@ -373,7 +373,12 @@ function M.key(_, on)
   local pl = cx.player()
   if not pl then return end
   if pl.boat then say('No socket here', 'fail') return end
-  if not pl.walking then M.plugInto('car', pl.veh:getId()) return end
+  local trunk = require('beamngFishing/trunk')
+  if not pl.walking then
+    if trunk.friends(pl.veh:getId()) then say(trunk.THEIRS, 'fail') return end
+    M.plugInto('car', pl.veh:getId())
+    return
+  end
   local r = M.boiler.near(pl.pos, M.CORD_M)
   if r then M.plugInto('reactor', r) return end
   local id, d = nearestCar(pl.pos, M.CAR_M)
@@ -386,6 +391,7 @@ function M.key(_, on)
     return
   end
   if not id then say('Nothing to plug into here', 'fail') return end
+  if trunk.friends(id) then say(trunk.THEIRS, 'fail') return end
   local b = battery(id)
   local rec = leftover(id)
   if rec and atBonnet(id) then M.lick(id, rec, b) return end
@@ -573,12 +579,21 @@ local function shutDown(pl)
 end
 
 -- Dozing off in a car: till dawn or dusk, plugged in or not.
-function M.doze()
+function M.doze(now)
   local pl = cx.player()
   local camp = beamngFishing_core and beamngFishing_core.campsite
   if out or not s or not standing(pl) or not (camp and camp.skip) then return end
   if storm.level(w, cx.clock()) > 0 then say('Not during a solar storm', 'fail') return end
   local to, long = camp.wake(cx.hour())
+  -- (on a road with others: when everybody lies down)
+  local all = cx.commons
+  if all and all.on() and not now then
+    if all.lying() then all.up() say('Up again') return end
+    all.lie(function() M.doze(true) end, long)
+    local up = all.awake()
+    if #up > 0 then say('Waiting for ' .. table.concat(up, ', ')) end
+    return
+  end
   out = { t = 0, nap = { to = to, long = long, car = pl.veh:getId() }, lines = {} }
   -- (you turn the key before you shut your eyes)
   cx.tell(out.nap.car, 'if controller.mainController and controller.mainController.setEngineIgnition then controller.mainController.setEngineIgnition(false) end')

@@ -441,6 +441,13 @@ methods were found.
   `tools/dev/together.lua` joins each game to it, no BeamMP needed. The game tidies a new user folder at its first start and takes
   links in `mods/unpacked` away: copy the mod in, never link it. With BeamMP each needs a launcher of its own (`--port 4454
   --user-path F --no-launch`, in a folder of its own) and the setting `launcherPort`: both games connect to theirs.
+- **BeamMP's client without a server:** `tools/dev/beammp_here.py` speaks to it as its launcher does (4 bytes of length, then the packet; the port in `launcherPort` for `MPCoreNetwork`, the next one for `MPGameNetwork`). The client gives up
+  looking for a launcher some 20 s after the game's start: `MPCoreNetwork.connectToLauncher(true)`. `leaveServer(false)` at a scenario's end, or the game's MCP stays off and only ending the game helps.
+- **In a session `core_gamestate.state.state` is `multiplayer`,** and who joins has no vehicle: `getPlayerVehicle(0)` is nil till something is spawned or `gameplay_walk.setWalkingMode(true, pos, rot, true)`.
+- **A car made anew** (`respawn`) makes BeamMP send its whole configuration 15 s later, and every copy of it is made anew. Not calling its `onVehicleSpawned` holds that back; the new car still needs
+  `extensions.loadModulesInDirectory('lua/vehicle/extensions/BeamMP')`. `MPVehicleGE.sendVehicleEdit(id)` sends at once. The parts go as a flat list laid over the copy's configuration: a key that's gone there stays here.
+- **One car too many** (`MaxCars`) is spawned and deleted again on your side in the same moment, with you in it.
+- **A shape on a running car** (`bfishLook.lua`): nodes, then lengths, then `obj:commitLoad()`; without it a third of the joints tears. A wheel's axle left out, or the wheel stays behind.
 - **One game, two anglers:** `beamngFishing_core.company.echo(2, 2)` plays you back to yourself, 2 m east and 2 m north, through the
   whole of the wire's format; `echo()` ends it.
 - **BeamNG.Earth's ground is solid for 250 m round the player only** (a block of 1024 m that moves with them). Farther off `getSurfaceHeightBelow` still finds ground, but a car falls through it: whatever
@@ -617,7 +624,7 @@ methods were found.
   (`bfishShop.lua`, `turn`). Measure it as toe: the front axles (`wheels.wheels[i].node1`, `node2`) against `obj:getDirectionVector()`.
 - **`commitLoad()` opens a car's own couplers too, not only its latches** (nodes with `couplerTag` and `couplerStartRadius`; the other half has that `tag`): a Bolide's and a Scintilla's subframes, a Sunburst's struts, a semi's tail
   lamps, a limousine's halves. `beamstate.attachedCouplers` goes on listing them. In the console's physics that alone, with nothing moved, tears a Bolide apart, and closed again in the same call nothing tears: `bfishCouple.lua`. In the
-  game itself a Bolide and a Scintilla without dents mostly come out well (12 of 14 at the first go), so the console is harsher; a dented Bolide's "Instability detected" (Magpie, 24 December 2026) hasn't been looked at in the game since.
+  game itself a Bolide and a Scintilla without dents mostly come out well (12 of 14 at the first go), so the console is harsher; a dented Bolide's "Instability detected" (24 December 2026) hasn't come back since: 11 of them, hit up to full strength, each made anew twice in the game, none in the log.
 - **A latch may have several places to be in** (`cid2` a list: the seven notches of a semi's fifth wheel, 24 cm apart, 13 MN): take the nearest, not the first within reach.
 - **A car made anew under its driver leaves them in no vehicle at all** (`setConfigOfVehicle`, `autoEnterVehicle` false): nobody in a seat while `cars.busy(id)`.
 - **`obj:commitLoad()` opens every latch and tells no controller:** `getGroupState()` goes on saying `attached`. Ask how far its two nodes are apart. Such a latch never catches again by itself: `obj:detachCoupler` for both nodes and the

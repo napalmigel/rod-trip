@@ -8,6 +8,7 @@ local hands = require('beamngFishing/hands')
 local sfx = require('beamngFishing/sfx')
 local visuals = require('beamngFishing/visuals')
 local grip = require('beamngFishing/grip')
+local trunk = require('beamngFishing/trunk')
 
 local M = {}
 
@@ -147,7 +148,7 @@ end
 function tool.info()
   local a = shop.aimed()
   if not a then return { name = 'Stitcher', detail = 'Aim at a torn mount' } end
-  if a.theirs then return { name = a.name, detail = 'Not your car' } end
+  if a.theirs then return { name = a.name, detail = trunk.THEIRS } end
   local name = a.unit and a.unit.name or a.name
   if a.far > M.ARM then return { name = name, detail = 'Step closer' } end
   local n = seam and seam.n or 0

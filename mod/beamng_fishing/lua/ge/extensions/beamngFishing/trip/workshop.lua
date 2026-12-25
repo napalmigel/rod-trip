@@ -107,6 +107,7 @@ M.seats = {}
 local seats = M.seats       -- vehicle id .. unit .. other -> true or false
 function M.stuck(id, unit)
   local list = listOf(id)
+  if trunk.friends(id) then return trunk.THEIRS end
   if (cars.of(id) or {}).owner == 'lent' then return "Loaner: parts can't be taken off" end
   if (cars.of(id) or {}).owner == 'sale' then return 'For sale: buy first' end
   return units.stuck(list, unit, jack.lifted(id), function(other)
@@ -384,6 +385,29 @@ function M.takeOff(id, unit, done)
   if u.wheel then change.gone = { [u.wheel] = true } else change.parts = { [u.path] = '' } end
   cars.rebuild(id, change, came)
   return true
+end
+
+-- A unit gone off a car because somebody else took it, in their game (world.lua): nothing of it is yours. False: not now; done(): it's off.
+function M.vanish(id, unit, done)
+  if busy or cars.busy(id) then return false end
+  local function came()
+    busy = false
+    M.changed(id)
+    local rec = cars.of(id)
+    if rec and rec.units then rec.units[unit] = nil end
+    if done then done() end
+  end
+  if not units.byId[unit] then return smalls.vanish(id, unit, came) end
+  local u = listOf(id)[unit]
+  if not u or u.part == '' then came() return true end
+  busy = true
+  if units.byId[unit].quick and #units.drops(listOf(id), unit) == 0 then
+    local m = parts.measure(core_vehicle_manager.getVehicleData(id).vdata, u)
+    if m and #m.meshes > 0 then return cars.hide(id, u, m.meshes, came, units.byId[unit].lid) end
+  end
+  local change = { lift = jack.height(id), ease = units.byId[unit].heavy }
+  if u.wheel then change.gone = { [u.wheel] = true } else change.parts = { [u.path] = '' } end
+  return cars.rebuild(id, change, came)
 end
 
 -- One job at a time, whoever does it (smalls.lua): false: there is one. release: it's over, and the car isn't what it was.
@@ -742,7 +766,7 @@ function gun.info()
   local l = gun.loose
   if l then return { name = l.rec.name, detail = l.fitting and 'Fitting...' or setin.words(l), dots = not l.fitting and setin.dots(l) or nil } end
   if not bolted then return { name = 'Unbolter', detail = busy and 'Taking off...' or 'Aim at a part' } end
-  if bolted.theirs then return { name = bolted.name, detail = 'Not your car' } end
+  if bolted.theirs then return { name = bolted.name, detail = trunk.THEIRS } end
   local u = bolted.unit
   if not u then return { name = bolted.name, detail = 'Nothing to unbolt here' } end
   if u.lies then return { name = u.name, detail = 'Mouse wheel: parts inside' } end
@@ -904,6 +928,7 @@ local function findPlace(rec, camPos, camFwd)
       if p.kind == require('beamngFishing/trip/pieces').kind(rec.piece).id then return smallPlace(rec, { id = lies, name = M.lower(host.name), bench = true }, camPos, camFwd) end
     end
   end
+  if car and trunk.friends(car.id) then return { vid = car.id, name = car.name, f = frame(obj(car.id)), why = trunk.THEIRS } end
   if car and rec.piece and not cars.busy(car.id) then return smallPlace(rec, car, camPos, camFwd) end
   local d = units.byId[rec.unit]
   if not car or not d or cars.busy(car.id) then return nil end
@@ -1135,7 +1160,7 @@ function M.onBeamNGEarthRebased() jack.rebased() setin.rebased() cars.rebased() 
 -- (into a car somebody has had apart: it says what's missing)
 function M.onVehicleSwitched(_, id)
   local o = id and id ~= -1 and obj(id)
-  if not o or not trunk.usable(o) then return end
+  if not o or not trunk.usable(o) or trunk.friends(id) then return end
   local s = setin.warn(id) or units.lacks(cars.units(id)) or smalls.lacks(id)
   if s then say(s) end
 end

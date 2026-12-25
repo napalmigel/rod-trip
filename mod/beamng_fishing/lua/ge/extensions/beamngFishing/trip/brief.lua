@@ -42,6 +42,7 @@ function M.road(t)
     -- (over the globe it's as the crow flies: the road is longer)
     fact('Next stop', g.name .. (m and ', ' .. (globe and '~' or '') .. km(globe and m * atlas.BEND or m) or ''))
   end
+  if not g and #(road.stops or {}) > 0 and (tonumber(c.leg) or 0) > #road.stops then fact('Next stop', 'None · end of the road') end
   return out
 end
 

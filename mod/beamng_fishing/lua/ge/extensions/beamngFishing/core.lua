@@ -2076,7 +2076,8 @@ function M.togglePhone(app)
   if st.phase == 'charging' then setPhase('ready') end
   local p = player()
   if p and not cfg.remoteShop then findMarket(p.pos) end
-  M.phoneApp = type(app) == 'string' and app or nil
+  local road = M.trip.area('career')
+  M.phoneApp = type(app) == 'string' and app or road and road.phoneAt and road.phoneAt() or nil
   navigate(M.PHONE_ROUTE)
 end
 
@@ -4082,9 +4083,14 @@ local function onExtensionLoaded()
     watched = function(p) return st.phase ~= 'off' and st.phase ~= 'ready' or M.campsite.watched(p) end,
     detector = function() return cfg.detector ~= false end,
     asks = function() return M.first.asks() end, road = function() return cfg.road == true and cfg.chosen == true end, roadHard = function() return cfg.roadHard end, modCars = function() return cfg.modCars ~= false end,
-    changePurse = M.changePurse, openBook = function() M.openBook() end, ensureHud = function() ensureHud() end, close = function() M.uiClose() end, outing = outing, connected = function() return M.session.online() or M.company.connected() end })
+    changePurse = M.changePurse, openBook = function() M.openBook() end, ensureHud = function() ensureHud() end, close = function() M.uiClose() end, outing = outing, connected = function() return M.session.online() or M.company.connected() end,
+    others = function() local l = {} for id in pairs(M.company.others()) do l[#l + 1] = M.company.whereIs(id) end return l end,
+    friends = function() local l = {} for id in pairs(M.company.others()) do l[#l + 1] = { id = id, name = M.company.nameOf(id), pos = M.company.whereIs(id) } end table.sort(l, function(a, b) return a.name < b.name end) return l end,
+    together = function() return M.session.status == 'together' end, fireRoad = function(json) M.session.fire('rtRoad', json) end })
+  M.session.onRoad, M.trip.shared.onOffer, M.session.cars = M.trip.shared.hear, M.first.offered, require('beamngFishing/trip/convoy')
   M.first.setup({ cfg = cfg, set = M.setOption, save = saveSettings, P = P, menuOpen = function() return menuOpen == true end, navigate = navigate, trip = M.trip,
     close = function() M.uiClose() end, connected = function() return M.session.online() or M.company.connected() end,
+    tip = function() hint('[action=toggleWalkingMode] Get out   [action=beamngFishing_slot1] Rod', 12) end,
     at = function()
       local r = rawget(_G, 'ui_router')
       local ok, e = pcall(function() return r.getCurrent() end)
@@ -4092,7 +4098,7 @@ local function onExtensionLoaded()
     end })
   M.campsite.setup({ P = P, save = save, st = function() return st end, send = function() if sendHud then sendHud() end end,
     player = player, setDown = setDown, note = outing.note, hour = hourNow, rain = M.rainNow, passTime = M.passTime,
-    fires = function() return M.company.fires end, leftSeat = M.sharing.leftSeat,
+    night = M.trip.shared.commons, fires = function() return M.company.fires end, leftSeat = M.sharing.leftSeat,
     take = function(rec) profile.forget(P(), rec.key) end,
     setHour = function(h)
       local env = rawget(_G, 'core_environment')

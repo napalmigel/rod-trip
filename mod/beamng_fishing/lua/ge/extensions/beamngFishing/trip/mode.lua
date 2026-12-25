@@ -30,6 +30,7 @@ M.BEFORE_S = 600            -- s of play between the older ones kept
 M.dev = {}                  -- <area> -> its test functions
 
 local rest = require('beamngFishing/trip/rest')
+M.shared = require('beamngFishing/trip/shared')
 local lastlook = require('beamngFishing/trip/lastlook')
 local core                  -- core.lua's: P, save, st, send, player, hands, water, ...
 local ctx = nil
@@ -43,6 +44,7 @@ local quiet = rest.new()     -- nobody there: the road rests
 local stopped = false        -- ... and the hour with it
 local dark = nil            -- it's dark, so that nobody sees the world change: { t (s to go), go, hold, ready }
 local failed = {}           -- area -> errors so far
+local opened = nil          -- a server's road that waits for its dark (open)
 
 ------------------------------------------------------------------------------------------
 -- the rules (pure)
@@ -99,13 +101,13 @@ function M.setup(c)
   ears = {}
   local items, sfx, visuals = require('beamngFishing/items'), require('beamngFishing/sfx'), require('beamngFishing/visuals')
   ctx = setmetatable({ items = items, sfx = sfx, visuals = visuals, motes = visuals.motes, active = M.active, area = M.area, on = M.on, emit = M.emit,
-    start = M.start, stop = M.stop, save = M.save, saved = M.saved, resume = M.resume, touch = M.touch, gone = function() return M.gone == true end,
+    start = M.start, stop = M.stop, save = M.save, saved = M.saved, resume = M.resume, opened = M.opened, with = function() return M.with end, touch = M.touch, gone = function() return M.gone == true end,
     state = function(name) return trip and trip.areas[name] or {} end,
     trip = function() return trip end,
     inDark = M.inDark, boot = M.boot, dark = function() return dark ~= nil and dark.go ~= nil end, black = function() return dark ~= nil end,
     clock = function() return trip and trip.played or 0 end,
     resting = M.resting,
-    folder = function() return M.DIR .. tostring(trip and trip.level or level()):lower():gsub('[^%w_%-]', '_') .. '/' end,   -- (files of an area's own, this map's)
+    folder = function() return M.path(trip and trip.level):gsub('%.json$', '/') end,   -- (files of an area's own, this road's)
     rand = function() return math.random() end,
     banner = function(text, sound)
       c.st().banner = text
@@ -118,6 +120,16 @@ function M.setup(c)
       return o ~= nil
     end,
     saveProfile = c.save }, { __index = c })
+  M.shared.setup({ mode = M, online = function() return c.together ~= nil and c.together() end, fire = function(json) c.fireRoad(json) end, level = function() return getCurrentLevelIdentifier and getCurrentLevelIdentifier() or nil end,
+    how = function(h) return areas.career and areas.career.choice(h.hard) or {} end, area = M.area, hour = c.hour, DAY_S = 2880, BEGIN_H = 9,      -- (career.lua's DAY_S, BEGIN_H)
+    friends = function() return c.friends and c.friends() or {} end, player = function() return c.player() end, places = function() return areas.career and areas.career.places and guard('its places', areas.career.places) or {} end,
+    road = c.road or function() return false end, onFoot = function() local w = rawget(_G, 'gameplay_walk') if w and w.setWalkingMode then pcall(w.setWalkingMode, true) end end,
+    setHour = function(h) if areas.career then areas.career.setHour(h) end end, say = function(text) c.message(text, 6) end, rand = math.random,
+    place = function(x) return areas.career ~= nil and areas.career.laid(x) end, strike = function(tid) if areas.career then areas.career.struck(tid) end end, promise = function() end })
+  ctx.together = M.shared.rules
+  ctx.whereabouts = M.shared.friends                   -- (where the others are, in words)
+  ctx.choice = M.shared.choice                         -- (where you chose to be on a road with others)
+  ctx.commons = M.shared.commons                       -- (what's everybody's on a road with others)
   local cars = require('beamngFishing/trip/cars')
   ctx.cars = cars
   ctx.director = require('beamngFishing/trip/director')   -- (what happens next, in what words; its memory: ctx.mem())
@@ -156,7 +168,11 @@ local function begin(t)
 end
 
 -- Where a map's road is kept (before: as it was some time ago, to go back to when something went badly wrong).
-function M.path(l, before) return M.DIR .. tostring(l or level()):lower():gsub('[^%w_%-]', '_') .. (before and '_before' or '') .. '.json' end
+-- M.with: the id of a server's road you're on (shared.lua): its file is another one.
+M.with = nil
+function M.path(l, before)
+  return M.DIR .. tostring(l or level()):lower():gsub('[^%w_%-]', '_') .. (M.with and '_with_' .. tostring(M.with):gsub('[^%w]', '') or '') .. (before and '_before' or '') .. '.json'
+end
 
 -- The last look at this map's road: its picture's file; for the interface (nil: none).
 local function picture(l) return (M.path(l):gsub('%.json$', '.jpg')) end
@@ -175,10 +191,10 @@ end
 
 -- This map's saved one (nil: none), without starting it. before: the older one.
 function M.saved(before)
-  if not jsonReadFile or not level() then return nil end
+  if not jsonReadFile or not level() or before and M.with then return nil end      -- (with others nobody goes back: what was given away since would be there twice)
   local ok, t = pcall(jsonReadFile, M.path(nil, before))
   t = ok and M.normalize(t) or nil
-  if not t and not before then
+  if not t and not before and not M.with then
     ok, t = pcall(jsonReadFile, M.OLD)
     t = ok and M.normalize(t) or nil
     if t and t.level ~= level() then t = nil end
@@ -196,22 +212,45 @@ function M.resume(before)
   return true
 end
 
--- Every area may put its things into its state first (save()).
+-- A road into its file: true when it's in there. (Written beside it and put in its place: a crash in the middle leaves the one before whole.)
+function M.write(t)
+  if not jsonWriteFile then return false end
+  local ok, done = pcall(jsonWriteFile, M.path(t.level), t, false, nil, true)
+  if not ok and log then log('E', 'beamngFishing', 'the trip was not saved: ' .. tostring(done)) end
+  return ok and done ~= false
+end
+
+-- One that shared.lua has read already, begun in the dark: when it's its turn. first(): just before it does.
+function M.open(t, first)
+  local c = areas.career
+  if trip or not (c and c.ui) then return false end
+  opened = { t = t, first = first }
+  return guard('opening', c.ui, 'open')
+end
+function M.opened()
+  local o = opened
+  opened = nil
+  if not o or trip or not M.with then return end         -- (the line went while it got dark)
+  if o.first then guard('what the server says', o.first) end
+  begin(o.t)
+  M.save()
+end
+
+-- Every area may put its things into its state first (save()). True when it's written.
 function M.save()
-  if not trip then return end
+  if not trip then return false end
   each('save', trip)
   saveT = 0
   if jsonWriteFile then
-    if trip.played - (beforeAt or 0) >= M.BEFORE_S then
+    if not M.with and trip.played - (beforeAt or 0) >= M.BEFORE_S then
       beforeAt = trip.played
       local older = deepcopy(trip)
       M.emit('older', older)                           -- (whoever has files of his own beside it copies them: the cars' shapes)
       pcall(jsonWriteFile, M.path(trip.level, true), older, false, nil, true)
     end
-    -- (written beside it and put in its place: a crash in the middle leaves the one before whole)
-    local ok, err = pcall(jsonWriteFile, M.path(trip.level), trip, false, nil, true)
-    if not ok and log then log('E', 'beamngFishing', 'the trip was not saved: ' .. tostring(err)) end
+    return M.write(trip)
   end
+  return false
 end
 
 -- Something changed that would be missed: saved within SOON_S.
@@ -252,6 +291,7 @@ end
 -- The level goes, or the mod: the trip is kept, its things are gone with the level.
 function M.levelGone()
   M.stop(true, true)
+  M.shared.shut()
   dark = nil
   waited, tries = 0, 0
 end
@@ -259,6 +299,7 @@ end
 -- The road is the game: with the switch on (core.lua's cfg.road) it begins by itself on every map, or goes on where it was left. dt: s, the
 -- player there. (career.lua says whether it can be here: free roam, no server; and what beginning takes.)
 function M.auto(dt, pl)
+  if M.shared.rules() then return end                    -- (on a server the server says)
   if trip or dark or not (core and core.road and core.road()) then waited = 0 return end
   if not pl then waited = 0 return end
   waited = waited + dt
@@ -371,6 +412,7 @@ local function watched(pl)
 end
 
 local function nobody(dtReal, pl)
+  if M.with then return end                              -- (with others the road never rests)
   local o = rest.look(quiet, dtReal, pl, ctx.tell)
   o.hold, o.watched = M.blind() or pl == nil, watched(pl)
   local now = rest.step(quiet, math.min(dtReal, 1), o)
@@ -391,6 +433,8 @@ end
 
 function M.update(dtReal, dt, pl)
   if dark then darkness(dtReal) end
+  local c = areas.career
+  M.shared.update(dtReal, os.clockhp(), pl, function() return not (dark and dark.go) and c ~= nil and c.can ~= nil and guard('auto', c.can) == true end)
   if not trip then M.auto(dtReal, pl) return end
   if dt > 0 then nobody(dtReal, pl) end
   guard('the last look', lastlook.update, M.blind())

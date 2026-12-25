@@ -213,8 +213,17 @@ class NotesAndTagTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'not in checkout'):
                 ci_release.check_notes('0.5.0-alpha.1', root=base)
             # Relative picture link rejected
-            notes.write_text('# Heading\n\n![Shot](../pictures/0.5.0-alpha.1/shot.jpg)\n', encoding='utf-8', newline='\n')
+            notes.write_text('# Heading\n\n![Shot](pictures/0.5.0-alpha.1/shot.jpg)\n', encoding='utf-8', newline='\n')
             with self.assertRaisesRegex(ValueError, 'not an https URL'):
+                ci_release.check_notes('0.5.0-alpha.1', root=base)
+            # from file to file, as they lie in the repository: each server shows its own; the release's page gets the whole address
+            notes.write_text('# Heading\n\n![Shot](../pictures/0.5.0-alpha.1/shot.jpg)\n', encoding='utf-8', newline='\n')
+            info = ci_release.check_notes('0.5.0-alpha.1', root=base)
+            self.assertEqual(len(info.pictures), 1)
+            self.assertTrue(info.pictures[0].startswith('https://raw.githubusercontent.com/') and info.pictures[0].endswith('/v0.5.0-alpha.1/docs/pictures/0.5.0-alpha.1/shot.jpg'), info.pictures)
+            self.assertIn(info.pictures[0], info.body)
+            notes.write_text('# Heading\n\n![Shot](../pictures/0.5.0-alpha.1/none.jpg)\n', encoding='utf-8', newline='\n')
+            with self.assertRaisesRegex(ValueError, 'not in checkout'):
                 ci_release.check_notes('0.5.0-alpha.1', root=base)
             # HTML <img> with wrong tag rejected
             notes.write_text(

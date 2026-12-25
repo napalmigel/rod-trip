@@ -323,7 +323,7 @@ const nextEvent = computed(() => running.value || evs.value.find(e => !e.world &
 const tripNow = computed(() => {
   const t = (ph.value.trip && ph.value.trip.career) || {}
   if (t.goal) return [`On the road · ${t.log.km} km`, `${t.goal.name}, ${t.goal.d}`]
-  if (t.on) return ["End of the road", "Start the next road"]
+  if (t.on) return ["End of the road", "Next road"]
   return null
 })
 const mineOf = e => (arr(e.table).find(r => r.me) || {}).score

@@ -78,6 +78,19 @@ function T.aTrip()
     if t.start.name == 'B' then ends = ends + 1 end
   end
   assert(ends >= 32, 'it ends by the water: ' .. ends .. ' of 40')
+  -- right at the water is better than near it, whichever of the two is named by the map
+  p[2].wet, p[3].wet, p[3].shore, p[3].plain = true, true, true, true
+  ends = 0
+  for seed = 1, 40 do
+    local t = route.plan(p, 3, require('beamngFishing/trip/career').dice(seed), g)
+    if t.start.name == 'C' or t.stops[3].name == 'C' then ends = ends + 1 end
+  end
+  assert(ends >= 36, 'it ends at the shore: ' .. ends .. ' of 40')
+  for seed = 1, 40 do
+    local t = route.plan(p, 3, require('beamngFishing/trip/career').dice(seed), g, vec3(0, 0, 0), { C = true })
+    assert(t.stops[3].name ~= 'C', 'not where the one before ended')
+  end
+  p[3].wet, p[3].shore, p[3].plain = nil, nil, nil
   h.eq(#route.plan(p, 9, half, g).stops, 4, 'no more legs than places')
   h.eq(route.plan({ p[1] }, 3, half, g), nil)
   h.eq(route.plan(p, 2, half, g, vec3(7400, 0, 0)).start.name, 'D', 'on from where you are')

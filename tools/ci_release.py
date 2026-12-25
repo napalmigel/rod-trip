@@ -328,6 +328,8 @@ def exists_exact_case(root, rel_posix):
 def check_picture_url(url, tag, repo=DEFAULT_REPO):
     """Check that a picture URL points to repo at tag and return (rel_path, error)."""
     parsed = urllib.parse.urlparse(url)
+    if not parsed.scheme and not parsed.netloc and url.startswith('../'):       # (as the notes lie in the repository: from docs/release-notes)
+        return 'docs/' + urllib.parse.unquote(url[3:]), None
     if parsed.scheme != 'https' or not parsed.netloc:
         return None, f'picture link is not an https URL for {tag}: {url}'
     parts = [urllib.parse.unquote(p) for p in parsed.path.lstrip('/').split('/')]
@@ -353,6 +355,12 @@ def check_picture_url(url, tag, repo=DEFAULT_REPO):
     if not rel_path:
         return None, f'picture link has no file path: {url}'
     return rel_path, None
+
+
+def on_github(body, tag, repo=DEFAULT_REPO):
+    """The notes for a release's page. In the repository their pictures are linked from file to file (../pictures/...), so that whatever shows
+    the file shows its own; a release's page isn't a file, and needs the whole address."""
+    return re.sub(r'(!\[[^\]]*\]\()\.\./', rf'\g<1>https://raw.githubusercontent.com/{repo}/{tag}/docs/', body)
 
 
 def check_notes(version, root=ROOT, repo=DEFAULT_REPO):
@@ -385,7 +393,8 @@ def check_notes(version, root=ROOT, repo=DEFAULT_REPO):
         urls.append(url)
     if errors:
         raise ValueError('release notes check failed:\n  ' + '\n  '.join(errors))
-    return NotesInfo(version=version, tag=tag, title=title, body=body, pictures=tuple(urls))
+    body = on_github(body, tag, repo)
+    return NotesInfo(version=version, tag=tag, title=title, body=body, pictures=tuple(u for _, u in find_picture_links(body)))
 
 
 def _read_launcher_meta(dist_dir):

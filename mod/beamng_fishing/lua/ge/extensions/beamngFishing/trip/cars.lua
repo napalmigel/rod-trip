@@ -9,7 +9,7 @@
 --                                 done(true, how it went) or done(false, why). One at a time a car; nobody sits in it.
 --   cars.keepShape(vid, file, done) its shape alone, for any car of its model (rec.shape = file)
 --   cars.of(vid) -> rec | cars.where(o) -> rec.at | cars.units(vid) -> units.lua's list | cars.busy(vid) | cars.remove(rec) | cars.adopt(vid, rec)
--- rec: { id, model, config (a .pc's name; nil: the model's own), parts = { [slot path] = part }, off = { unit ids or patterns of slots that are empty },
+-- rec: { id, model, config (a .pc's name; nil: the model's own), parts = { [slot path] = part }, off = { unit ids or patterns of slots that are empty }, bare = { small parts it hasn't got },
 --   gone = { FL = true } (wheels), paint = { baseColor = { r, g, b, a }, metallic, roughness, clearcoat, clearcoatRoughness } or a list of three,
 --   km, looks (its paint: 1 new .. 0 worn off), vars, units, fluids, engine, shape, at = { x, y, z, qx, qy, qz, qw, level } }
 local units = require('beamngFishing/trip/units')
@@ -85,6 +85,19 @@ function M.strip(tree, patterns, model)
     end
   end
   if #plain > 0 then walk(tree) end
+  return tree
+end
+
+-- ... and without the small parts named (rec.bare: pieces.lua's ids, 'battery'), which M.strip doesn't know.
+function M.small(tree, ids, model, gone)
+  local pieces = require('beamngFishing/trip/pieces')
+  for _, id in ipairs(ids) do
+    if pieces.kind(id) then
+      local p = pieces.get(pieces.list(tree, model, gone), id)
+      local puts = p and p.part ~= '' and pieces.put(model, tree, p, '')
+      if puts then M.change(tree, puts) end
+    end
+  end
   return tree
 end
 
@@ -165,6 +178,7 @@ local function configOf(rec)
       if w then rec.gone = rec.gone or {} rec.gone[w] = true end
     end
   end
+  if rec.bare then M.small(c.partsTree, rec.bare, rec.model, rec.gone) end
   if rec.vars then c.vars = tableMerge(c.vars or {}, rec.vars) end
   if rec.paint then
     local p = rec.paint.baseColor and { rec.paint } or rec.paint
@@ -267,8 +281,10 @@ function M.spawn(rec)
     af.addAction(0, 'beamngFishingSpawn', true)
   end
   local o
+  M.making = rec                                         -- (on a server it's asked in the middle of it whose this is: convoy.lua)
   ok, o = pcall(core_vehicles.spawnNewVehicle, rec.model, { config = config, pos = vec3(a.x, a.y, a.z),
     rot = quat(a.qx or 0, a.qy or 0, a.qz or 0, a.qw or 1), autoEnterVehicle = false, cling = not rec.shape, safeSpawn = false })
+  M.making = nil
   if af then af.addAction(0, 'beamngFishingSpawn', false) end
   if not ok or not o then
     if log then log('W', 'beamngFishing', 'no ' .. tostring(rec.model) .. ': ' .. tostring(o)) end
@@ -296,6 +312,9 @@ function M.lift(id, h) if jobs[id] and jobs[id].step == 'restore' then jobs[id].
 function M.remove(rec)
   local id = rec.vid
   local o = obj(id)
+  -- (you sit in it: out first, or the game puts you into whatever is next)
+  local you, walk = o and rawget(_G, 'getPlayerVehicle') and getPlayerVehicle(0), rawget(_G, 'gameplay_walk')
+  if you and you.getId and you:getId() == id and walk and walk.setWalkingMode then pcall(walk.setWalkingMode, true, nil, nil, true) end
   if o then o:delete() end
   if cx and id then cx.emit('carOff', id, rec) end
   if id then byVid[id], jobs[id], bad[id], hid[id] = nil, nil, nil, nil end
@@ -303,6 +322,7 @@ function M.remove(rec)
 end
 
 function M.of(id) return byVid[id] end
+function M.all() return byVid end
 -- A car in the world gets the colour its record says, as worn as it is. (It must be awake: its parts are painted one by one.)
 function M.paint(rec)
   local p = rec.paint and (rec.paint.baseColor and rec.paint or rec.paint[1])

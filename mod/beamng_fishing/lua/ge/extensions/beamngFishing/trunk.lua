@@ -143,6 +143,8 @@ end
 -- The nearest car of a model (key) to pos: the vehicle, m away, the way to it (vec3); nil: none in the world. On a server yours
 -- before somebody else's of that model.
 M.own = nil                  -- fn(id): is it yours (session.lua)
+M.THEIRS = "Your friend's car"
+function M.friends(id) return M.own ~= nil and not M.own(id) end      -- (nobody but its owner works on it, on a server)
 function M.find(key, pos)
   if not (be and be.getObjectCount) then return nil end
   local best, bestD, bestV, bestOwn

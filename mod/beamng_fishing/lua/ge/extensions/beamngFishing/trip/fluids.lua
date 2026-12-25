@@ -87,7 +87,7 @@ end
 local function roads() return string.format('bfishFluids.set({trouble=%.2f,thirst=%d})', trouble, require('beamngFishing/trip/planet').here() and 0 or 1) end
 
 local function attach(id)
-  if on[id] then return end
+  if on[id] or trunk.friends(id) then return end         -- (a friend's car: its own game keeps its fluids)
   on[id] = 0
   tell(id, roads() .. (' if not bfishLids then extensions.load("bfishLids") end if bfishLids then bfishLids.watch(true) end'))
 end

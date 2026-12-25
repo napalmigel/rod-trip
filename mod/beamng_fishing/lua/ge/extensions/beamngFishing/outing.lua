@@ -89,9 +89,11 @@ local function reached(list, sum)
   cx.send()
 end
 
--- Something else to say as a goal reached is said: a title, the money it brought (0: none), the line over it.
-function M.toast(title, pay, tag)
-  say({ title = title, pay = pay, tag = tag })
+-- Something else to say as a goal reached is said: a title, the money it brought (0: none), the line over it. more: { sub (a line under it), act, keyText (a key and what it does), stays (s) }.
+function M.toast(title, pay, tag, more)
+  local t = { title = title, pay = pay, tag = tag }
+  for k, v in pairs(more or {}) do t[k] = v end
+  say(t)
   cx.send()
 end
 
@@ -1305,7 +1307,7 @@ function M.lift(t) unbody(t) return t end
 -- Every frame: dt s of play (0: paused), the player.
 function M.update(dtReal, dt, pl)
   clock = clock + (dtReal or 0)
-  if toast and clock - toastAt > (waiting[1] and M.TOAST_NEXT_S or M.TOAST_S) then
+  if toast and clock - toastAt > (waiting[1] and M.TOAST_NEXT_S or toast.stays or M.TOAST_S) then
     toast, toastAt = table.remove(waiting, 1), clock
     cx.send()
   end

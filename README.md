@@ -6,7 +6,7 @@
 
 **Fishing and road trips for BeamNG.drive.** Made for [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth), the real planet; it works on any map.
 
-**[Download the launcher](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.3/RodTripLauncher.exe)** · [All releases](https://github.com/napalmigel/rod-trip/releases) · [What's new](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.3) · [Report a problem](https://github.com/napalmigel/rod-trip/issues)
+**[Download the launcher](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.6/RodTripLauncher.exe)** · [All releases](https://github.com/napalmigel/rod-trip/releases) · [What's new](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.6) · [Report a problem](https://github.com/napalmigel/rod-trip/issues)
 
 | | |
 |---|---|
@@ -22,11 +22,11 @@ fish, five rods and reels, a boat, a camp with a fire, fishing events after real
 **Life on the road.** Everybody has left. One old car stands there with the key in it, and your rod. Drive from town to town, by the real roads on BeamNG.Earth. What's bent stays
 bent till you mend it. Take the parts you need out of wrecks, an engine too, order them from the car's catalog, or buy another car at a gas station.
 
-Everything is a thing you can carry, as in *My Summer Car*: a beer, a pike, a wheel, a V8. **Together:** fish with friends on a BeamMP server.
+Everything is a thing you can carry, as in *My Summer Car*: a beer, a pike, a wheel, a V8. **Together:** on a BeamMP server, on one road or just fishing.
 
 ## Install
 
-**With the launcher:** download [RodTripLauncher.exe](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.3/RodTripLauncher.exe) and double-click it. It installs Rod Trip, keeps it up to date
+**With the launcher:** download [RodTripLauncher.exe](https://github.com/napalmigel/rod-trip/releases/download/v0.4.0-beta.6/RodTripLauncher.exe) and double-click it. It installs Rod Trip, keeps it up to date
 and starts the game. If you tick them, it also gets BeamNG.Earth and BeamMP from their makers.
 
 ![The launcher: Rod Trip, BeamNG.Earth and BeamMP with boxes to tick, Stable or Beta, and Play](docs/pictures/launcher.png)
@@ -38,7 +38,7 @@ it](launcher/README.md).
 
 | | | |
 |---|---|---|
-| **Beta** | [0.4.0-beta.3](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.3) | Everything above. It becomes 0.4.0 when it holds |
+| **Beta** | [0.4.0-beta.6](https://github.com/napalmigel/rod-trip/releases/tag/v0.4.0-beta.6) | Everything above. It becomes 0.4.0 when it holds |
 | **Stable** | [0.1.2](https://github.com/napalmigel/rod-trip/releases/tag/v0.1.2) | Just fishing, alone |
 
 Then get out of the car by some water (**F**) and press **1** for the rod. Something broke? [Tell me](https://github.com/napalmigel/rod-trip/issues), with your `beamng.log`.
@@ -118,7 +118,7 @@ Everybody has left. An old car stands there with the key in it, a quarter of a t
 a dent in its corner, and that's what you have; that and your rod. You're a machine that likes fishing.
 
 - **A road to drive,** from one place with a name to the next, the last one by the water. At each stop there's a lunchbox with a stone on it: a word
-  from No. 7, who drove here before you, and something it could spare. Leave what you can. On BeamNG.Earth the stops are real towns.
+  from No. 7, who drove here before you, and something it could spare. Leave what you can. The last stop is by the water, and the next road begins there when you like. On BeamNG.Earth the stops are real towns.
 - **You drive what you find.** No car from a menu, no reset: what's bent stays bent till you mend it. Wrecks stand by the road, each with something in it still
   good, and a note now and then that tells of a better one. Jack the car up, take the part off with the impact gun, carry it over in both hands, set it in, bolt it on: a wheel, a door, a
   radiator, a whole engine (a bigger one, if you find it). The stitcher mends torn mounts. Drive a wreck thirty meters and it's yours.
@@ -137,7 +137,7 @@ a dent in its corner, and that's what you have; that and your rod. You're a mach
   where it is, with what's in it (nearly), and there is a loaner car to go back for it. Broken by a bug, the *Road* app goes back some minutes.
 
 Your own cars, money and tackle wait as you left them. Each map keeps its own road, and goes on where you were. Changed your mind? The phone
-(**K**), *Settings*, *Life on the road* opens that first window again: harder, easier, or just the fishing, as below. (Not on a server yet.)
+(**K**), *Settings*, *Life on the road* opens that first window again: harder, easier, or just the fishing, as below. (On a server: *Together*, below.)
 
 ## What's in it
 
@@ -170,6 +170,10 @@ spare chair and cook on their fire. It's in
 the [alpha releases](https://github.com/napalmigel/rod-trip/releases) only, not in the latest one. How to host a server, what each player
 needs and what goes from hand to hand: [server/README.md](server/README.md). What has been tried and what hasn't: *Status*.
 
+**Life on the road, together:** one of you begins a road on the server, the others join it, all in the first window. It's one road for all of you: the same wrecks, things, stops and hour. Each has a first car and money
+of their own. What one takes is gone for the others: a part off a wreck, a thing from a trunk or a lunchbox, a used car, a wreck driven off. A stop reached by one is reached for all, and each gets paid. Night goes by
+when everybody lies down. Leave, or lose the line: you're back with your car and all that's yours. *Not on a server yet:* working on a friend's car, a rope to it, *Start over*, going back to an older save.
+
 ## How it works
 
 | `mod/beamng_fishing/` | |
@@ -181,7 +185,7 @@ needs and what goes from hand to hand: [server/README.md](server/README.md). Wha
 | `…/campsite.lua`, `hearth.lua` | The chair, the fire bowl and the tent in the world; the rules of the fire, the cooking and what a camp does for you (pure) |
 | `…/gift.lua`, `sharing.lua` | From hand to hand on a server: what may go, what is believed of it, who owns it meanwhile (pure); giving, picking up, their cooler, fire and chair |
 | `…/wire.lua`, `company.lua`, `session.lua`, `swap.lua` | Together on a BeamMP server: what anglers tell each other and what is believed of it (pure), the others and their things drawn, BeamMP's side of it, and which copy of the mod runs there |
-| `server/RodTrip/main.lua` | The server's plugin: passes the messages on, remembers who has what lying about |
+| `server/RodTrip/main.lua`, `road.lua` | The server's plugin: passes the messages on, remembers who has what lying about; the road's notebook: who was first, kept in a file |
 | `…/evening.lua`, `ducks.lua` | What a bank sounds and looks like: waves, crickets, frogs, an owl, a loon, mist, fireflies, your breath in the cold; the ducks on a lake and how they behave (pure) |
 | `…/look.lua` | The mouse's look around on foot: undoes the engine's over-counting of a fast-polling mouse (it reports a batch of events as a running total) |
 | `…/visuals.lua` | The models as TSStatics (no collision, not saved), moved every frame. Also the line, splashes and ripples. |
@@ -336,6 +340,8 @@ Made for BeamNG.drive 0.41 and BeamNG.Earth 1.11.
 - **The candidate** (0.4.0-beta.2), seen in the game: the start window and *Where do you begin?* on BeamNG.Earth, a road begun there twice, the drive to a gas station, a used car bought, a can filled; the way out on the planet; a car left
   behind and found again; on Utah the car shop from the first look to the sale, the jack on blocks with four cars, the tire pump, one way to hold everything with ten kinds of things; fishing together with two copies of the game, one round. All 32 stock
   cars made anew in the game's own physics without a window. *Not tried:* right here and a poor place on the start page, more than two players, parts of mods' cars in the shop.
+- **The road together** (0.4.0-beta.4), by two copies of the game on one PC, on Utah and BeamNG.Earth's planet: begun, joined, what's taken is gone for the other, handed over, stops, a night, the line cut, the server restarted, the game
+  killed. The cars side by side, a part off, dents, riding along: on Utah, through BeamMP's own client. *Not tried:* a real server, more than two players.
 - **Installed as the zip,** without the developer's link: loads, no errors in the log.
 - **Together, by two copies of the game on a BeamMP server (3.9.3):** joining from the menu and from a map, the server's copy of the mod
   taking over, a fight watched, a fish handed there and back, one picked up off the ground, one into the other's cooler, one cooked and

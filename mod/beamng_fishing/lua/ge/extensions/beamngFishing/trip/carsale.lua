@@ -143,7 +143,7 @@ function M.used(seed, key, models, often)
     elseif x == 'engine' then rec.engine.harm = { damageFrictionCoef = 1 + r(0.6, 1.4) }
     elseif x == 'gearbox' then rec.gearbox.harm = r(4.5, 6.5)
     elseif x == 'tyres' then rec.tyres[({ 'FL', 'FR', 'RL', 'RR' })[1 + math.floor(r() * 4)]] = r(0.25, 0.5)
-    elseif not rec.dress and not wrecks.UNDENTED[m.model] then
+    elseif not rec.dress then
       local at = ({ 'FL', 'FR', 'rear', 'left', 'right' })[1 + math.floor(r() * 5)]
       rec.dress = { hits = wrecks.hit(at, r(0.02, 0.22), r), where = at, flat = {}, open = {} }
     end

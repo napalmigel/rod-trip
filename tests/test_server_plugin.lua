@@ -125,7 +125,7 @@ function T.aHandHeldOut()
   h.eq(t.from, 0, 'who sent it, whatever they say') h.eq(t.to, nil) h.eq(t.a, 'give') h.eq(t.g.i, 'pike') h.eq(t.g.e[2], -12234137)
   h.eq(#s.got(2, 'rtHand'), 0) h.eq(#s.got(0, 'rtHand'), 0)
   s.clear()
-  for _, text in ipairs({ '{"to":0,"n":1}', '{"to":4,"n":1}', '{"to":9,"n":1}', '{"to":"x","n":1}', '{"n":1}', '[]', 'x', '5', '{"to":1,"a":"' .. ('x'):rep(2000) .. '"}' }) do
+  for _, text in ipairs({ '{"to":0,"n":1}', '{"to":4,"n":1}', '{"to":9,"n":1}', '{"to":"x","n":1}', '{"n":1}', '[]', 'x', '5', '{"to":1,"a":"' .. ('x'):rep(13000) .. '"}' }) do
     s.fire(0, 'rtHand', text)
   end
   s.fire(4, 'rtHand', '{"to":1,"n":1}')

@@ -86,6 +86,9 @@ local cx, st, tell
 local seen = nil            -- the tin looked at
 local shown = nil           -- the note on screen: { text, t (s left) }
 
+-- (a road of your own, far from the others', has boxes of its own)
+local function boxKey(state, i) return 'l:' .. (state.own and 'o' .. tostring(cx.commons.me()) .. '.' or '') .. (state.roads or 1) .. ':' .. i end
+
 -- The tins near you: put on the ground once there is ground (z).
 function M.slow(state, pos)
   if not pos then return end
@@ -104,6 +107,7 @@ function M.slow(state, pos)
       end
       if best and best[4] < 3 then s.tin = { x = best[1], y = best[2], z = best[3], a = a } end
     end
+    if s.tin and not s.tin.open and cx.commons.note(boxKey(state, i)) then s.tin.open = true end      -- (somebody else did)
   end
 end
 
@@ -149,7 +153,17 @@ local function leave(id, s)
   cx.save()
 end
 
-local function open(s, i)
+local open
+-- (with others: the first who opens it has what's in it)
+local function ask(s, i)
+  if s.asked then return end
+  s.asked = true
+  cx.commons.put(boxKey(st(), i), true, function(ok)
+    s.asked = nil
+    if ok then open(s, i) elseif cx.commons.note(boxKey(st(), i)) then s.tin.open = true cx.banner('Already empty', 'fail') end
+  end)
+end
+function open(s, i)
   local state = st()
   s.tin.open = true
   local fl = cx.area('fluids')
@@ -189,7 +203,7 @@ local function look(camPos, camFwd, carrying)
         if t.open then
           return { name = 'Lunchbox', detail = 'Open · leave an item for others', keys = { { key = 'E', text = 'Leave item' } }, use = function() leave(carrying, s) end }
         end
-        return { name = 'Lunchbox', detail = 'Closed · marked 7', keys = { { key = 'E', text = 'Open' } }, use = function() open(s, i) end }
+        return { name = 'Lunchbox', detail = 'Closed · marked 7', keys = { { key = 'E', text = 'Open' } }, use = function() if cx.commons.on() then ask(s, i) else open(s, i) end end }
       end
     end
   end
@@ -227,6 +241,7 @@ local tool = { kinds = {}, draw = draw }
 local looker = { look = look, order = 60 }
 function M.setup(c, state, say)
   cx, st, tell = c, state, say
+  c.commons = c.commons or require('beamngFishing/trip/commons')      -- (alone, and in the tests: it does nothing)
 end
 function M.on(is)
   if is then cx.hands.register(tool) cx.hands.looker(looker)

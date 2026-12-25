@@ -85,10 +85,10 @@ local function world(o)
     teleport = function(lat, lon, name) if w.refuses then return false, 'Loading the ground' end w.went[#w.went + 1] = { lat, lon, name } return true end }
   beamngEarth_settings = { MAP_ROUTE = 'theirMap', isMapOpen = function() return w.map end, navigate = function(r) w.routes[#w.routes + 1] = r w.map = true first.opened(false) end }
   first.forget() first.opened(false)
-  first.setup({ cfg = w.cfg, save = function() end, menuOpen = function() return false end, connected = function() return false end, at = function() return w.at end,
+  first.setup({ cfg = w.cfg, save = function() end, menuOpen = function() return false end, connected = function() return w.server ~= nil end, at = function() return w.at end,
     navigate = function(r) w.routes[#w.routes + 1] = r w.at = r first.opened(true) end, close = function() w.at = 'play' first.opened(false) end,
     set = function(k, v) w.cfg[k] = v if k == 'road' then w.cfg.chosen = true end end,
-    trip = { drop = function() w.dropped, w.road = (w.dropped or 0) + 1, nil end, active = function() return w.on end, saved = function() return w.road end, boot = function() end, inDark = function(go, hold, ready) w.dark = { go = go, hold = hold, ready = ready } return true end,
+    trip = { with = w.with, shared = w.server, drop = function() w.dropped, w.road = (w.dropped or 0) + 1, nil end, active = function() return w.on end, saved = function() return w.road end, boot = function() end, inDark = function(go, hold, ready) w.dark = { go = go, hold = hold, ready = ready } return true end,
       area = function() return { can = function() return true end, ui = function(what, arg) w.ui[#w.ui + 1] = what .. ':' .. tostring(arg) w.on = true return true end } end } })
   planet.heard('onClientStartMission') planet.heard('onNavgraphReloaded')
   first.ask()
@@ -203,9 +203,74 @@ function T.elsewhereNothingIsAsked()
 end
 
 function T.startedOver()
+  -- (on a road with others nobody is asked where: 'surprise me' flew one off to another continent, away from the friend)
+  world({ on = true, with = 'abc' }) h.eq(first.over(), false, 'with others') h.eq(page(), nil)
   world({ on = true }) h.eq(first.over(), true) h.eq(page(), 'where')
   first.where('back') h.eq(w.at, 'play') h.eq(#w.ui, 0)
   first.over() first.where('here') w.pass(1) h.eq(w.ui[1], 'over:nil')
+  done()
+end
+
+-- A road on a server: where you begin is asked, right here first; a friend is one choice among others, and nobody is flown to one without it. Whoever comes back is taken to where they left.
+local function server(o)
+  local FRIEND = { id = '3', name = 'Ann', text = 'Dingle, Ireland · 900 km', pos = vec3(900000, 0, 0) }
+  local sv = { offer = { road = true, was = o.left ~= nil, start = { lat = 40, lon = 9, n = 'Sassari, Italy' } }, gone = {}, friends = { list = function() return o.nobody and {} or { FRIEND } end, one = function(id) return id == '3' and FRIEND or nil end,
+    words = function(n, m) return n .. (m and ' ' .. m or '') end, off = function() return 7 end, point = function(p) return p end } }
+  sv.rules, sv.busy, sv.wanted = function() return true end, function() return false end, function() return #sv.gone > 0 end
+  sv.saved = function() return o.left and { areas = { career = { me = o.left, mine = {}, log = {} } } } or nil end
+  sv.go = function(hard, choice) sv.gone[#sv.gone + 1] = { hard = hard, choice = choice } w.on = true return true end
+  world({ server = sv })
+  beamngEarth_api.toGeo = function() return 52.1, -10.2, 0 end
+  return sv
+end
+function T.aRoadWithOthers()
+  local sv = server({})
+  h.eq(first.view().page, 'with') h.eq(first.view().people[1].text, 'Dingle, Ireland · 900 km')
+  first.choose('continue')
+  local p = first.view()
+  h.eq(p.page, 'where') h.eq(p.first, 'here', 'right here stands first') h.eq(p.friends[1].name, 'Ann') h.eq(p.start.text, 'Sassari, Italy 7')
+  w.pass(5) h.eq(#w.went, 0, 'nobody goes anywhere by themselves') h.eq(#sv.gone, 0)
+  first.where('back') h.eq(first.view().page, 'with')
+  first.later() w.pass(20) h.eq(#sv.gone, 0, 'Esc: nothing begins') h.eq(#w.went, 0)
+  -- right here
+  first.ask() first.choose('continue') first.where('here') w.pass(3)
+  h.eq(#w.went, 0) h.eq(#sv.gone, 1)
+  -- by the friend, because it was pressed: some steps beside them
+  sv = server({}) first.choose('hard') h.eq(first.view().page, 'where') first.where('friend', '3')
+  h.eq(#w.went, 1) h.near(w.went[1][1], 52.1, 0.001) assert(w.went[1][1] ~= 52.1) h.eq(w.went[1][3], 'Ann')
+  -- where the road began
+  sv = server({}) first.choose('continue') first.where('start') h.near(w.went[1][1], 40, 0.001)
+  -- nobody else there: the page all the same, for the planet is big
+  sv = server({ nobody = true }) first.choose('fair') h.eq(first.view().page, 'where') h.eq(first.view().friends[1], nil)
+  done()
+end
+-- Who joins again and again in the same map is asked each time.
+function T.askedAtEveryJoin()
+  local sv = server({})
+  first.opened(false) w.at = 'play'
+  for n = 1, 9 do
+    w.server = nil w.at = 'play' first.opened(false) w.pass(1)
+    w.server, w.routes, w.on = sv, {}, false w.pass(2)
+    h.eq(#w.routes, 1, 'join ' .. n)
+    first.choose('fishing')
+  end
+  done()
+end
+function T.whoeverComesBack()
+  -- (near where they left: on with it, and nobody asks)
+  local sv = server({ left = { lat = 10.001, lon = 10 } })
+  h.eq(first.view().road.was, true)
+  first.choose('continue') h.eq(#w.went, 0) h.eq(#sv.gone, 1) h.eq(sv.gone[1].choice, nil)
+  -- (the planet has put them somewhere else: back to where they left, not to the friend)
+  sv = server({ left = { lat = 48.9, lon = 10.4 } })
+  first.choose('continue') h.eq(#w.went, 1) h.near(w.went[1][1], 48.9, 1e-9) h.eq(#sv.gone, 0, 'once they are there')
+  -- by the friend only if they say so
+  sv = server({ left = { lat = 48.9, lon = 10.4 } })
+  first.choose('friend', '3') h.eq(w.went[1][3], 'Ann')
+  -- "Continue without asking": where they left too
+  sv = server({ left = { lat = 48.9, lon = 10.4 } })
+  first.opened(false) first.forget() w.at, w.routes, w.cfg.each, w.cfg.chosen, w.cfg.road = 'play', {}, false, true, false      -- (alone they were just fishing)
+  w.pass(4) h.eq(#w.routes, 0, 'not asked') h.near(w.went[1][1], 48.9, 1e-9)
   done()
 end
 

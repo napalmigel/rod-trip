@@ -23,7 +23,7 @@ function T.whatIsMissingIsLeftOut()
     h.eq(b.title, 'Your road') h.eq(facts(b)['Next stop'], nil) h.eq(facts(b).Car, nil)
   end
   -- the road is at its end
-  h.eq(facts(brief.road({ areas = { career = { leg = 2, log = {}, road = { stops = { { name = 'A' } } } } } }))['Next stop'], nil)
+  h.eq(facts(brief.road({ areas = { career = { leg = 2, log = {}, road = { stops = { { name = 'A' } } } } } }))['Next stop'], 'None · end of the road')
 end
 
 function T.justFishing()

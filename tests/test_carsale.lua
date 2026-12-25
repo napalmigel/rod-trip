@@ -41,7 +41,6 @@ function T.whatTheyAreLike()
     local whole, bars = sale.whole(rec)
     h.eq(#bars, 4) assert(whole > 0.1 and whole < 1, whole)
     for _, b in ipairs(bars) do assert(b.v >= 0 and b.v <= 1 and #b.k > 3) if b.v < 0.35 then low[b.k] = (low[b.k] or 0) + 1 end end
-    if rec.dress then assert(not wrecks.UNDENTED[rec.model]) end
   end
   for _, b in ipairs(sale.BARS) do assert((low[b.name] or 0) > 8 and low[b.name] < 160, b.name .. ' ' .. tostring(low[b.name])) end
   local a, b = sale.used(7, 'x3', wrecks.MODELS, often), sale.used(7, 'x3', wrecks.MODELS, often)

@@ -54,6 +54,15 @@ function M.shared(level) return level ~= 'nothing' end
 ------------------------------------------------------------------------------------------
 -- a thing as it's sent
 
+-- What else there is to say of a thing of the road's (what's in a can, a battery's charge; which part of which car, as worn as it is): all of its record but what only one game needs.
+local OWN = { kind = true, id = true, key = true, find = true, tid = true, set = true, mark = true, own = true, count = true, minnows = true, lit = true, by = true }
+local function more(d)
+  local out = {}
+  for k, v in pairs(d) do if not OWN[k] and type(v) ~= 'function' and type(v) ~= 'userdata' then out[k] = v end end
+  if not next(out) then return nil end
+  return require('beamngFishing/trip/commons').slim(out, function(t) return #jsonEncode(t) end)
+end
+
 -- kind, d: items.lua's; by: whose catch it is, if the record doesn't say. nil: not to be sent.
 function M.write(kind, d, by)
   if not M.handable(kind, d) then return nil end
@@ -70,7 +79,7 @@ function M.write(kind, d, by)
   if kind == 'pack' then return { k = 'bait', i = d.id, n = int(d.count or 1) } end
   if kind == 'ice' then return { k = 'ice', i = 'ice' } end
   if camp.gear(kind) then
-    return { k = 'camp', i = kind, n = kind == 'trap' and int(tonumber(d.minnows) or 0) or nil,
+    return { k = 'camp', i = kind, x = kind ~= 'fire' and kind ~= 'trap' and more(d) or nil, n = kind == 'trap' and int(tonumber(d.minnows) or 0) or nil,
       u = kind == 'fire' and tonumber(d.fuel) and int(d.fuel) or nil, o = kind == 'lantern' and d.lit and 1 or nil }
   end
 end
@@ -116,7 +125,7 @@ function M.read(t)
   elseif t.k == 'camp' and camp.gear(t.i) and t.i ~= 'tentup' then
     local fuel = t.i == 'fire' and num(t.u, 1, 3600) or nil
     return 'gear', { kind = 'camp', id = t.i, minnows = t.i == 'trap' and int(num(t.n, 0, 50) or 0) or nil, fuel = fuel,
-      lit = t.i == 'lantern' and t.o == 1 or nil }
+      lit = t.i == 'lantern' and t.o == 1 or nil, more = type(t.x) == 'table' and t.x or nil }
   end
 end
 

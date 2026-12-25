@@ -81,7 +81,7 @@ MP = { CreateTimer = function() return { GetCurrent = function() return now end 
 Util = { JsonEncode = json.encode, JsonDecode = json.decode }
 do local p = print print = function() end assert(loadfile(ROOT .. '/server/RodTrip/main.lua'))() print = p end
 MPCoreNetwork = { isMPSession = function() return me.on end }
-function TriggerServerEvent(name, text) _G[handlers[name]](me.id, text) end
+function TriggerServerEvent(name, text) if handlers[name] then _G[handlers[name]](me.id, text) end end      -- (no road.lua here)
 function AddEventHandler(name, fn) me.handlers[name] = fn end
 function RemoveEventHandler(name) me.handlers[name] = nil end
 

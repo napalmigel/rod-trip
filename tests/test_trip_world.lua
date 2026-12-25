@@ -32,19 +32,6 @@ local function sig(W, F)
   return table.concat(s, ';')
 end
 
--- A Bolide can't bear our dents: none has crashed.
-function T.noDentedBolide()
-  local wrecks = require('beamngFishing/trip/wrecks')
-  local n, more = 0, wrecks.more
-  wrecks.more = { { model = 'bolide', name = 'Civetta Bolide', years = { 1978, 1991 }, other = true } }
-  for seed = 1, 400 do
-    local rec = wrecks.make(seed, { id = 'r' .. seed, kind = 'roadside', x = 0, y = 0, z = 0, dx = 0, dy = 1 }, 'utah', nil, { model = 'bolide', plain = true })
-    if rec then n = n + 1 assert(rec.state ~= 'crashed' and #rec.dress.hits == 0, rec.state) h.eq(rec.how, wrecks.WORDS[rec.state]) end
-  end
-  wrecks.more = more
-  h.eq(n, 400)
-end
-
 -- A loose part is off a car that stands about, not off one whose files nobody has read yet (half a second in one frame); what you look for stays what it is.
 function T.partsOffCarsThatStandAbout()
   local r = require('beamngFishing/trip/wrecks').dice

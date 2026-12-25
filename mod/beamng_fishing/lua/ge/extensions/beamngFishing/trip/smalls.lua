@@ -12,6 +12,7 @@ local units = require('beamngFishing/trip/units')
 local pieces = require('beamngFishing/trip/pieces')
 local parts = require('beamngFishing/trip/parts')
 local items = require('beamngFishing/items')
+local trunk = require('beamngFishing/trunk')
 
 local M = {}
 
@@ -184,6 +185,7 @@ end
 
 -- Why one can't be had or put on now, or nil.
 function M.stuck(vid, id)
+  if trunk.friends(vid) then return trunk.THEIRS end
   if (shop.cars.of(vid) or {}).owner == 'lent' then return "Loaner: parts can't be taken off" end
   if (shop.cars.of(vid) or {}).owner == 'sale' then return 'For sale: buy first' end
   local c = M.of(vid)
@@ -390,6 +392,23 @@ function M.takeOff(vid, id, done)
     end
     shop.written(vid)
     done(r, item, more)
+  end)
+  return true
+end
+
+-- Gone off a car because somebody else took it (workshop.vanish): nothing of it is yours.
+function M.vanish(vid, id, done)
+  local c, p = M.of(vid), M.get(vid, id)
+  if not (c and p and p.part ~= '') then done() return true end
+  if not shop.claim(vid) then return false end
+  local puts = pieces.put(c.model, c.tree, p, '')
+  shop.cars.rebuild(vid, { parts = puts, lift = shop.jack.height(vid) }, function(ok)
+    if ok then
+      out[vid] = out[vid] or {}
+      for path in pairs(puts) do out[vid][path] = true end
+    end
+    shop.release(vid)
+    done()
   end)
   return true
 end

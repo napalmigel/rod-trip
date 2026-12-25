@@ -8,7 +8,47 @@ Data: 'BeamNGFishingStart' (lua/ge/extensions/beamngFishing/first.lua view, trip
     <div v-if="v && v.page === 'where'" class="st-in" :style="{ zoom }">
       <h1>Where do you begin?</h1>
       <p v-if="v.word" class="st-word">{{ v.word }}</p>
-      <div class="st-three">
+      <!-- a road with others: right here (or where it began) first; by a friend if you say so -->
+      <div v-if="v.with" class="st-back2" :style="{ gridTemplateColumns: v.first === 'here' ? '1.2fr 1.15fr 1fr' : '1.2fr 1fr' }">
+        <button v-if="v.first === 'here'" class="st-card go" :disabled="!v.here" @click="v.here && where('here')">
+          <i class="pic here"></i>
+          <span class="body">
+            <b>Right here</b>
+            <span v-if="v.here" class="st-place"><strong>{{ v.here.name }}</strong><span>{{ v.here.land }}</span></span>
+            <em>{{ v.here ? "Begin" : "World loading" }}</em>
+          </span>
+        </button>
+        <button v-else class="st-card go" @click="where('start')">
+          <i class="pic onroad"></i>
+          <span class="body">
+            <b>Where the road begins</b>
+            <span v-if="v.start && v.start.text">{{ v.start.text }}</span>
+            <em>Begin</em>
+          </span>
+        </button>
+        <div class="st-card">
+          <i class="pic" :class="v.first === 'here' ? 'onroad' : 'anew'"></i>
+          <span class="body st-who">
+            <b>By a friend</b>
+            <button v-for="f in friends" :key="f.id" :disabled="!f.known" @click="where('friend', f.id)"><strong>{{ f.name }}</strong><span>{{ f.text }}</span></button>
+            <span v-if="!friends.length">Nobody here</span>
+            <button v-if="v.first === 'here' && v.start" @click="where('start')"><strong>Where the road began</strong><span>{{ v.start.text }}</span></button>
+          </span>
+        </div>
+        <div v-if="v.first === 'here'" class="st-card">
+          <i class="pic surprise"></i>
+          <span class="body">
+            <b>Another place</b>
+            <span v-if="v.draw" class="st-place" :key="v.draw.name"><strong>{{ v.draw.name }}</strong><span>{{ v.draw.land }}</span></span>
+            <span class="st-both">
+              <button @click="where('another')"><em class="second">Another</em></button>
+              <button @click="where('surprise')"><em class="second">Begin there</em></button>
+            </span>
+            <button class="st-map" @click="where('map')"><em class="second">Open map</em></button>
+          </span>
+        </div>
+      </div>
+      <div v-else class="st-three">
         <button class="st-card" @click="where('map')">
           <svg class="pic map" viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
             <rect width="480" height="270" class="land" />
@@ -96,6 +136,44 @@ Data: 'BeamNGFishingStart' (lua/ge/extensions/beamngFishing/first.lua view, trip
       </div>
       <p><label class="st-check"><input type="checkbox" :checked="!v.each" @change="each(!$event.target.checked)" /> Continue without asking</label></p>
     </div>
+    <!-- on a server: its road, for everybody on it, or just fishing -->
+    <div v-else-if="v && v.page === 'with'" class="st-in" :style="{ zoom }">
+      <h1>Life on the road together</h1>
+      <div class="st-back2 with">
+        <div v-if="v.road" class="st-card go">
+          <i class="pic onroad"></i>
+          <span class="body">
+            <b>{{ v.road.left ? v.road.left.title : "This server's road" }}</b>
+            <span class="st-facts">
+              <template v-if="v.road.left"><span v-for="f in v.road.left.facts" :key="f.what"><small>{{ f.what }}</small><strong>{{ f.is }}</strong></span></template>
+              <template v-else><span><small>Difficulty</small><strong>{{ v.road.how }}</strong></span><span><small>Your car</small><strong>A first car</strong></span></template>
+            </span>
+            <button @click="choose('continue')"><em>{{ v.road.was ? "Continue where you left" : "Join" }}</em></button>
+          </span>
+        </div>
+        <div v-else class="st-card go">
+          <i class="pic anew"></i>
+          <span class="body">
+            <b>A new road</b>
+            <span>One road for all players. Own car, own money.</span>
+            <span class="st-lv"><button v-for="l in levels" :key="l.id" @click="choose(l.id)"><strong>{{ l.name }}</strong><span>{{ l.text }}</span><small v-if="l.money">${{ l.money }}</small></button></span>
+          </span>
+        </div>
+        <div class="st-card">
+          <i class="pic atwater"></i>
+          <span class="body">
+            <b>Just fishing</b>
+            <span>Own cars, own money</span>
+            <button @click="choose('fishing')"><em>Play</em></button>
+          </span>
+        </div>
+      </div>
+      <!-- who's there, and where: to go there is a choice -->
+      <div v-if="people.length" class="st-people">
+        <span v-for="p in people" :key="p.id"><b>{{ p.name }}</b><small>{{ p.on ? "On the road" : "Fishing" }}</small><i>{{ p.text }}</i>
+          <button v-if="v.road && v.road.was && p.known" @click="choose('friend', p.id)">Continue by {{ p.name }}</button></span>
+      </div>
+    </div>
     <!-- a new road where there is one already -->
     <div v-else-if="v && v.page === 'sure'" class="st-in narrow" :style="{ zoom }">
       <div class="st-card">
@@ -148,6 +226,8 @@ import { BngBinding } from "@/common/components/base"
 const events = useEvents()
 const cards = computed(() => (v.value && Array.isArray(v.value.cards) ? v.value.cards : []))
 const columns = computed(() => (cards.value.length < 3 ? "1fr 1fr" : cards.value.map(k => ({ road: "1.3fr", new: "1.25fr", fish: "0.95fr" })[k]).join(" ")))
+const people = computed(() => (v.value && Array.isArray(v.value.people) ? v.value.people : []))
+const friends = computed(() => (v.value && Array.isArray(v.value.friends) ? v.value.friends : []))
 const askLines = computed(() => (v.value && v.value.ask && Array.isArray(v.value.ask.lines) ? v.value.ask.lines : []))
 const v = ref(null)
 const zoom = ref(1)
@@ -163,18 +243,19 @@ function lua(cmd) {
   if (window.bngApi && window.bngApi.engineLua) window.bngApi.engineLua(`if beamngFishing_core then ${cmd} end`)
 }
 let done = false                 // (a click counts once, until the next page comes)
-function choose(what) {
+const id = x => (x === undefined ? "" : `, '${String(x).replace(/[^\w-]/g, "")}'`)      // (a friend's number)
+function choose(what, who) {
   if (done) return
   done = true
-  lua(`beamngFishing_core.first.choose('${what}')`)
+  lua(`beamngFishing_core.first.choose('${what}'${id(who)})`)
 }
 // shown at every start, or not
 function each(on) { lua(`beamngFishing_core.first.each(${on})`) }
 // the second page and its question
-function where(what) {
+function where(what, who) {
   if (done) return
   done = true
-  lua(`beamngFishing_core.first.where('${what}')`)
+  lua(`beamngFishing_core.first.where('${what}'${id(who)})`)
 }
 function later() {
   if (done) return
@@ -256,6 +337,15 @@ q { quotes: none; color: $text; }
 .st-back { padding: 11px 26px 9px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); font: 700 18px/1 $head; color: $text; &:hover { background: rgba(255, 255, 255, 0.2); } }
 .st-back2 { display: grid; gap: 24px;
   .pic { height: 330px; width: 100%; } }
+.with { grid-template-columns: 1.5fr 1fr; }
+.st-back2 .body > button:not(.st-row) { display: flex; margin-top: auto; em { flex: 1; } }
+.st-back2 .body > .st-both + .st-map { margin-top: 10px; }
+.st-people { display: grid; gap: 10px; margin-top: 24px; padding: 18px 24px; border-radius: 8px; background: #1a1d1e $plate; background-size: 576px 576px;
+  > span { display: grid; grid-template-columns: 220px 130px 1fr auto; align-items: baseline; gap: 18px; min-height: 34px; }
+  b { font: 700 20px/1.3 $head; } small { color: $dim; font-size: 15px; } i { font-style: normal; color: $dim; }
+  button { padding: 10px 18px 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); font: 700 16px/1 $head; &:hover { background: rgba(255, 255, 255, 0.22); } } }
+.st-back2 .st-who > button { flex-direction: column; margin: 0 0 10px; padding: 12px 16px 10px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); strong { font: 700 20px/1.3 $head; } span { color: $dim; }
+  &:hover:not(:disabled) { background: $orange; span { color: $text; } } &:disabled { opacity: 0.5; cursor: default; } }
 .onroad { background-image: url("/ui/modules/apps/BeamNGFishingHud/start/road.jpg"); }
 .anew { background-image: url("/ui/modules/apps/BeamNGFishingHud/start/here.jpg"); }
 .atwater { background-image: url("/ui/modules/apps/BeamNGFishingHud/start/fishing.jpg"); }

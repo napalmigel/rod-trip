@@ -322,6 +322,9 @@ local function thingNow(t)
   return t.now
 end
 
+-- (a car part: as big as it is each way)
+local function stretched(look) return look.stretch and vec3(look.stretch[1], look.stretch[2], look.stretch[3]) or nil end
+
 -- A thing packed in a car, in its place there (cars: their frames, found once a frame). It's only looked at: what's in somebody's
 -- car is theirs.
 local function drawPacked(who, t, keep, me, cars)
@@ -336,7 +339,7 @@ local function drawPacked(who, t, keep, me, cars)
   local at = { pos = places.toWorld(f, { t.at[2] / 100, t.at[3] / 100, t.at[4] / 100 }), fwd = places.dir(f, { t.fwd.x, t.fwd.y, t.fwd.z }),
     up = places.dir(f, { t.up.x, t.up.y, t.up.z }) }
   local key, s = who .. t.key, look.scale
-  visuals.place(key, look.shape, at, vec3(s, s * (look.fold or 1), s))
+  visuals.place(key, look.shape, at, stretched(look) or vec3(s, s * (look.fold or 1), s))
   keep[key] = true
   if look.also then
     visuals.place(key .. '_on', look.also, at, 1)
@@ -355,7 +358,7 @@ local function drawThing(who, t, keep, me, still)
   local b, s = look.box, look.scale
   local at = { fwd = n.fwd, up = up, pos = n.pos - right * ((b[1] + b[4]) / 2 * s) - n.fwd * ((b[2] + b[5]) / 2 * s) - up * ((b[3] + b[6]) / 2 * s) }
   local key = who .. t.key
-  visuals.place(key, look.shape, at, s)
+  visuals.place(key, look.shape, at, stretched(look) or s)
   keep[key] = true
   if look.also then
     visuals.place(key .. '_on', look.also, at, 1)
@@ -418,6 +421,15 @@ function M.thing(id, key) return others[id] and others[id].things[key] end
 function M.eyeOf(id)
   local o = others[id]
   return o and select(3, now(id, o)) or nil
+end
+
+-- Where one of them was when they last said so, however long ago: a vec3 (far ones say it every few seconds), or nil.
+function M.whereIs(id)
+  local o = others[id]
+  local l = o and o.track.list[#o.track.list]
+  local x, y, z = nil, nil, nil
+  if l then x, y, z = wire.toGame(frame(), l.pose.at) end
+  return x and vec3(x, y, z) or nil
 end
 
 -- The thing of another's the eyes rest on, as items.lookAt has yours: whose, its key, how far; ok(t): only such.

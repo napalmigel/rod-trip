@@ -8,13 +8,14 @@
 --   rtPose   "<on>,<a>,<b>|<json>"           -> rtPose "<pid>|<json>" to those near
 --   rtThings "<json>" { add, gone }          -> rtThings { from, add, gone } to everyone else with the mod
 --   rtHand   "<json>" { to, a, n, ... }      -> rtHand { from, a, n, ... } to that one: something handed over, asked for, used
+--   rtCar    "<car>|<json>"                  -> rtCar, as it came, to everyone else: what's off a car of theirs (only of theirs: BeamMP's number of it begins with its owner's)
 -- and rtGone "<pid>" when one leaves. What a player claims about others is never taken: the id is BeamMP's own.
 local V = 2                     -- the protocol: the mod's wire.lua has the same number
 local NEAR_M = 600              -- your poses go to those within this far ...
-local FAR_EVERY = 10            -- ... and every so many-th to the rest (they know you're about, and where)
+local FAR_S = 4                 -- s: ... and so often to the rest (they know you're about, and where)
 local MAX_THINGS = 80           -- remembered of one player
 local MAX_BYTES = 16000         -- a longer message is dropped (a full look at your things is about 2000)
-local MAX_HAND = 1500           -- ... from hand to hand (a fish with all that's known of it is about 300)
+local MAX_HAND = 12000          -- ... from hand to hand (a fish with all that's known of it is about 300, a car's engine some thousand)
 local RATE, BURST = 14, 40      -- messages a second one player may send, and at once
 
 local anglers = {}              -- pid -> { name, at = { on, x, y (m) }, things, count, tokens, clock, n }
@@ -23,7 +24,7 @@ local clock = MP.CreateTimer()
 local function angler(pid)
   local a = anglers[pid]
   if not a then
-    a = { name = MP.GetPlayerName(pid) or '?', things = {}, count = 0, tokens = BURST, clock = clock:GetCurrent(), n = 0 }
+    a = { name = MP.GetPlayerName(pid) or '?', things = {}, count = 0, tokens = BURST, clock = clock:GetCurrent(), far = -FAR_S }
     anglers[pid] = a
   end
   return a
@@ -68,6 +69,8 @@ function rtHello(pid, data)
     if o.v then names[tostring(id)] = o.name end
   end
   MP.TriggerClientEventJson(pid, 'rtWelcome', { v = V, you = pid, names = names })
+  -- (where everybody is, before anything else: who joins is set down by them)
+  for id, o in pairs(anglers) do if id ~= pid and o.v and o.pose then MP.TriggerClientEvent(pid, 'rtPose', o.pose) end end
   for id, o in pairs(anglers) do
     if id ~= pid and o.v and o.count > 0 then
       local add = {}
@@ -89,10 +92,12 @@ function rtPose(pid, data)
   local head, json = data:match('^([^|]*)|(.*)$')
   if not head then return end
   a.at = place(head) or a.at
-  a.n = (a.n + 1) % FAR_EVERY
-  local text = pid .. '|' .. json
+  local text, now = pid .. '|' .. json, clock:GetCurrent()
+  local far = now - a.far >= FAR_S
+  a.pose = text
+  if far then a.far = now end
   for id, o in pairs(anglers) do
-    if id ~= pid and o.v and (a.n == 0 or distance(a.at, o.at) <= NEAR_M) then MP.TriggerClientEvent(id, 'rtPose', text) end
+    if id ~= pid and o.v and (far or distance(a.at, o.at) <= NEAR_M) then MP.TriggerClientEvent(id, 'rtPose', text) end
   end
 end
 
@@ -135,6 +140,14 @@ function rtHand(pid, data)
   MP.TriggerClientEvent(to, 'rtHand', Util.JsonEncode(t))
 end
 
+function rtCar(pid, data)
+  local a = anglers[pid]
+  if not (a and a.v and allowed(a, data)) or tonumber(data:match('^(%d+)%-%d+|')) ~= pid then return end
+  for id, o in pairs(anglers) do
+    if id ~= pid and o.v then MP.TriggerClientEvent(id, 'rtCar', data) end
+  end
+end
+
 function rtLeft(pid)
   if not anglers[pid] then return end
   anglers[pid] = nil
@@ -147,5 +160,6 @@ MP.RegisterEvent('rtHello', 'rtHello')
 MP.RegisterEvent('rtPose', 'rtPose')
 MP.RegisterEvent('rtThings', 'rtThings')
 MP.RegisterEvent('rtHand', 'rtHand')
+MP.RegisterEvent('rtCar', 'rtCar')
 MP.RegisterEvent('onPlayerDisconnect', 'rtLeft')
 print('Rod Trip ' .. V .. ': anglers can see each other, and hand each other things')

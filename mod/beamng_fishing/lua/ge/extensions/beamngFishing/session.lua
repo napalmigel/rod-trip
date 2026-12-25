@@ -12,6 +12,7 @@ M.HELLOS = 8                 -- ... and after so many it has no plugin of ours: 
 M.NAME = 'beamngFishing'     -- our handlers' name with BeamMP
 M.HUD_S = 3                  -- s after the welcome BeamMP's own screen layout is there: ours goes into it (a thing given to you needs its
                              -- keys and its name, the rod never taken out)
+M.STAND_S = 1.5              -- s after the welcome with no body and no car (BeamMP gives none): you're stood on the ground before you
 M.SEAT_S = 0.5               -- s between two looks at who sits where
 M.STATUS_S = 5               -- s between two looks at how it goes, written to STATUS (BeamMP turns the game's MCP server off)
 M.STATUS = '/temp/beamngFishing/session.json'
@@ -20,11 +21,14 @@ local on, hellos, helloIn = false, 0, 0
 local wrapped, original = nil, nil
 local spawns, spawned = nil, nil      -- the game's spawn.spawnVehicle, and ours in its place
 local fetching, held = {}, {}         -- the options of the others' vehicles being loaded; your own that came up meanwhile
+local resets, resetOf = nil, nil      -- BeamMP's own onVehicleResetted, and ours in its place
 local say = function() end   -- fn(text): a line on the screen
+local standIn = nil          -- s till you're stood there
 local hud, hudIn = nil, nil  -- fn(): our HUD into the layout on the screen; s until it's asked for
 local count, statusIn = { out = 0, bytes = 0, poses = 0, things = 0, errors = 0 }, 0
 M.status = 'alone'           -- 'alone', 'asking', 'together', 'other version', 'no plugin'
 M.me = nil
+M.cars = nil                 -- trip/convoy.lua: the cars of the road you share
 
 function M.setup(context) say, hud = context.say or say, context.hud end
 
@@ -65,7 +69,7 @@ local function welcome(text)
   end
   M.me, M.status = tostring(t.you), 'together'
   company.myName = type(t.names) == 'table' and type(t.names[M.me]) == 'string' and t.names[M.me] or nil
-  company.bodyOf, hudIn = M.bodyOf, M.HUD_S
+  company.bodyOf, hudIn, standIn = M.bodyOf, M.HUD_S, M.STAND_S
   company.carNo, company.carObj, company.seat, trunk.own = M.carNo, M.carObj, M.seatOf, M.isYours
   company.connect(send)
   local names = {}
@@ -82,6 +86,7 @@ end
 local function joined(text)
   local t = decode(text)
   if t and t.id ~= nil then company.named(t.id, t.name) end
+  if M.cars then M.cars.joined() end
 end
 local function pose(text)
   local id, json = tostring(text):match('^(%d+)|(.*)$')
@@ -105,7 +110,14 @@ local function hand(text)
     company.hearHand(t.from, t)
   end
 end
-local EVENTS = { rtWelcome = welcome, rtJoined = joined, rtPose = pose, rtThings = things, rtHand = hand, rtGone = function(id) company.gone(id) end }
+M.onRoad = nil               -- fn(text): a word about the road you share (trip/shared.lua)
+local EVENTS = { rtWelcome = welcome, rtJoined = joined, rtPose = pose, rtThings = things, rtHand = hand,
+  rtGone = function(id) company.gone(id) if M.cars then M.cars.left(id) end end, rtCar = function(text) if M.cars then M.cars.hear(text) end end,
+  rtRoad = function(text) if M.onRoad then M.onRoad(text) end end }
+function M.fire(event, json)
+  local go = rawget(_G, 'TriggerServerEvent')
+  if go then go(event, wire.safe(json)) end
+end
 
 -- Where another player's walker stands here (BeamMP's copy of it): a vec3, or nil (in a car, too far, not spawned).
 function M.bodyOf(id)
@@ -138,7 +150,7 @@ local function inTurn()
     if #fetching == 0 and #held > 0 then
       local mine = held
       held = {}
-      for _, id in ipairs(mine) do if original and be:getObjectByID(id) then original(id) end end
+      for _, id in ipairs(mine) do if original and be:getObjectByID(id) then original(id) if M.cars then M.cars.told(id) end end end
     end
     if not ok then error(veh, 0) end
     return veh
@@ -234,6 +246,20 @@ local function seatThem(dt)
   end
 end
 
+-- Who joins has nothing of their own there, only a free camera at the map's start. A road waits for somebody who stands on it, so does the start window. (On BeamNG.Earth its own plugin sets them down.)
+local function standUp(dt)
+  if not standIn then return end
+  if getPlayerVehicle(0) or not (getCurrentLevelIdentifier and getCurrentLevelIdentifier()) or getCurrentLevelIdentifier() == 'beamng_earth' then standIn = nil return end
+  standIn = standIn - dt
+  local walk = rawget(_G, 'gameplay_walk')
+  if standIn > 0 or not walk then return end
+  standIn = 1
+  local p, f = core_camera.getPosition(), core_camera.getForward()
+  local z = be:getSurfaceHeightBelow(vec3(p.x, p.y, p.z + 1))
+  if not z or z < -1e5 then return end
+  pcall(walk.setWalkingMode, true, vec3(p.x, p.y, z + 0.5), quatFromDir(vec3(f.x, f.y, 0):normalized(), vec3(0, 0, 1)), true)
+end
+
 -- BeamMP told of a new vehicle: not of ours. (Its extension's hook is replaced and the game's list of hooks made again.)
 function M.keepOut()
   local ge = rawget(_G, 'MPVehicleGE')
@@ -243,17 +269,81 @@ function M.keepOut()
   wrapped = function(id, ...)
     local o = be and be:getObjectByID(id)
     if o and o:getJBeamFilename() == 'bfish_item' then return end
-    if o and mustWait(o) then held[#held + 1] = id return end
-    return orig(id, ...)
+    local c = M.cars
+    if o and c and c.private(id) then return end
+    if o and c and c.quiet(id) then                      -- (yours, made anew: its new Lua gets BeamMP's part, but nobody is told to make it anew: convoy.lua tells what's different)
+      o:queueLuaCommand("extensions.loadModulesInDirectory('lua/vehicle/extensions/BeamMP')")
+      return
+    end
+    if o and mustWait(o) then
+      for _, h in ipairs(held) do if h == id then return end end
+      held[#held + 1] = id
+      return
+    end
+    orig(id, ...)
+    if o and c and M.isYours(id) then c.told(id) end
   end
   ge.onVehicleSpawned = wrapped
+  -- (a car being made anew is set back in the middle of it: nobody else's copy is)
+  if type(ge.onVehicleResetted) == 'function' then
+    local was = ge.onVehicleResetted
+    resets = was
+    resetOf = function(id, ...)
+      if M.cars and M.cars.settling(id) then return end
+      if M.cars then M.cars.reset(id) end
+      return was(id, ...)
+    end
+    ge.onVehicleResetted = resetOf
+  end
   inTurn()
-  if extensions and extensions.hookUpdate then pcall(extensions.hookUpdate, 'onVehicleSpawned') end
+  if extensions and extensions.hookUpdate then
+    pcall(extensions.hookUpdate, 'onVehicleSpawned')
+    pcall(extensions.hookUpdate, 'onVehicleResetted')
+  end
 end
+
+-- What convoy.lua asks of BeamMP.
+M.net = {
+  send = function(text)
+    local fire = rawget(_G, 'TriggerServerEvent')
+    if fire then count.out, count.bytes = count.out + 1, count.bytes + #text fire('rtCar', wire.safe(text)) end
+  end,
+  no = function(id) return M.isYours(id) and M.carNo(id) or nil end,
+  obj = function(no) return M.carObj(no) end,
+  tell = function(id) if wrapped then wrapped(id) end end,
+  -- (off the server, and still in your game)
+  forget = function(id)
+    local ge = rawget(_G, 'MPVehicleGE')
+    if type(ge) == 'table' and ge.onVehicleDestroyed then pcall(ge.onVehicleDestroyed, id) end
+  end,
+  edit = function(id)
+    local ge = rawget(_G, 'MPVehicleGE')
+    if type(ge) == 'table' and ge.sendVehicleEdit then pcall(ge.sendVehicleEdit, id) end
+  end,
+  own = function()
+    local ge, out = rawget(_G, 'MPVehicleGE'), {}
+    local ok, l = pcall(function() return ge.getOwnMap() end)
+    for id in pairs(ok and type(l) == 'table' and l or {}) do
+      local o = be:getObjectByID(tonumber(id) or -1)
+      if o and o:getJBeamFilename() ~= 'unicycle' then out[#out + 1] = tonumber(id) end
+    end
+    return out
+  end,
+  sit = function(id)
+    local walk, o = rawget(_G, 'gameplay_walk'), be:getObjectByID(id)
+    if walk and walk.getInVehicle and o then pcall(walk.getInVehicle, o) end
+  end,
+  say = function(text) say(text) end,
+}
 function M.letIn()
   local ge = rawget(_G, 'MPVehicleGE')
   if type(ge) == 'table' and wrapped and ge.onVehicleSpawned == wrapped then
     ge.onVehicleSpawned = original
+    if resets and ge.onVehicleResetted == resetOf then
+      ge.onVehicleResetted = resets
+      if extensions and extensions.hookUpdate then pcall(extensions.hookUpdate, 'onVehicleResetted') end
+    end
+    resets, resetOf = nil, nil
     if extensions and extensions.hookUpdate then pcall(extensions.hookUpdate, 'onVehicleSpawned') end
   end
   wrapped, original, held = nil, nil, {}
@@ -282,8 +372,9 @@ end
 function M.leave()
   if not on then return end
   M.allUp()
+  if M.cars then M.cars.forget() end
   trunk.own = nil
-  on, M.status, M.me = false, 'alone', nil
+  on, M.status, M.me, standIn = false, 'alone', nil, nil
   handlers(false)
   company.connect(nil)
 end
@@ -336,7 +427,14 @@ function M.update(dt)
     end
     pcall(jsonWriteFile, M.STATUS, { t = os.time(), status = M.status, me = M.me, count = count, others = all }, true)
   end
-  if M.status == 'together' then seatThem(dt) end
+  if M.status == 'together' then
+    standUp(dt)
+    seatThem(dt)
+    if M.cars then
+      M.cars.net = M.net
+      M.cars.update(dt)
+    end
+  end
   if M.status == 'asking' then
     helloIn = helloIn - dt
     if helloIn <= 0 then

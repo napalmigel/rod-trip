@@ -88,9 +88,6 @@ M.WHERE = {
 }
 
 -- What each state is called, in the phone and under your eyes.
--- Cars that can't bear to be dented by us: a Bolide comes apart for a moment as its nodes are moved (its bonnet catch is thrown, and more), and the game writes "instability" on the screen. So none of
--- them has crashed, till that's understood (24 December 2026).
-M.UNDENTED = { bolide = true }
 M.WORDS = { stripped = 'stripped', crashed = 'crashed', dead = 'broken down', abandoned = 'abandoned', laidup = 'stored for years', drowned = 'flooded' }
 
 M.UNITS = { 'engine', 'gearbox', 'radiator', 'exhaust', 'fueltank', 'wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR', 'susp_F', 'susp_R', 'bonnet', 'boot', 'door_FL', 'door_FR',
@@ -298,7 +295,6 @@ function M.make(seed, place, level, id, known)
   local corners = { 'FL', 'FR', 'RL', 'RR' }
   local function flat(n) for _ = 1, n do add(dress.flat, corners[1 + math.floor(r() * 4)]) end end
 
-  if state == 'crashed' and M.UNDENTED[m.model] then state = 'dead' rec.state, rec.how = state, M.WORDS[state] end
   if state == 'stripped' then
     local w = r()
     if w < 0.45 then add(rec.off, 'wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR')

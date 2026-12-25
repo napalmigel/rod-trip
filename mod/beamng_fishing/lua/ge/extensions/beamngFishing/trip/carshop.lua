@@ -6,6 +6,7 @@
 local rules = require('beamngFishing/trip/carsale')
 local wrecks = require('beamngFishing/trip/wrecks')
 local versions = require('beamngFishing/trip/versions')
+local atlas = require('beamngFishing/trip/atlas')
 local M = {}
 
 M.SEE_M, M.GONE_M = 170, 240  -- m from its place: it's there from this near, and away again beyond this (BeamNG.Earth's solid ground may end 250 m from you: one left standing there fell through it)
@@ -21,7 +22,9 @@ M.LOOK_M = 2.4                -- m from your eyes to its side
 M.SURE_S = 5                  -- s in which E pressed again buys it
 M.ASK_S = 25                  -- s between two looks at your cars' gearboxes
 M.LIST_S = 4                  -- s the list is good for
-M.NOT_YET = { bolide = true } -- not for sale: with a dent in it, it flies to pieces when it's made anew (seen 24 December 2026; wrecks.lua's UNDENTED). Out of this list as soon as that is mended
+M.NOT_YET = {}                -- { [model] = true }: not for sale. What wouldn't last (a Bolide was it till 0.4.0-beta.4: bfishCouple.lua)
+M.PLACES_WITH = 6             -- with others a place has as many cars as if there were so many such places: each game knows its own number of them on the planet, and all must see the same cars
+M.ELSEWHERE_M = 1.5           -- m: a used one stands elsewhere than its place is written down
 M.READ_MS = 3                 -- ms a time for reading which new cars this game has
 
 local cx, get, api = nil, nil, nil
@@ -138,6 +141,9 @@ local function models()
   return l
 end
 
+-- (with others: an offer's key as the server takes one, without a station's spaces)
+local function tag(key) return 's:' .. (key:gsub('[^%w_%-%.:,/#+]', '_'):sub(1, 70)) end
+
 -- Every used one that stands somewhere now: { { key, site, rec, price } ... }, the nearest first.
 local recs = {}               -- key -> its record, as long as it's on the list
 local function offers(pos)
@@ -151,8 +157,8 @@ local function offers(pos)
   for _, site in ipairs(sites()) do
     local d = pos and gap(site, pos) or 0
     if d < M.FAR_M then
-      for _, e in ipairs(rules.at(seed(), site.id, day, #sites(), site.dealer)) do
-        if not s.gone[e.key] then
+      for _, e in ipairs(rules.at(seed(), site.id, day, cx.commons.on() and M.PLACES_WITH or #sites(), site.dealer)) do
+        if not s.gone[e.key] and not cx.commons.note(tag(e.key)) then
           local rec = out[e.key] or recs[e.key] or rules.used(seed(), e.key, models(), often())
           if rec and rec.model and versions.there(rec.model) then
             keep[e.key] = rec
@@ -169,6 +175,16 @@ local function offers(pos)
   return l
 end
 local function stale() cache = nil end
+-- (with others: somebody else bought it)
+function M.soldTo(id)
+  for key, rec in pairs(out) do
+    if tag(key) == 's:' .. id and rec.owner == 'sale' then
+      if rec.vid then pcall(cx.cars.remove, rec) end
+      out[key] = nil
+    end
+  end
+  stale()
+end
 
 -- Is one car (at its middle, half as big as h, facing f) in the way of another there: beside it no doors would open, before it nobody drives off? All { x, y }; h, k: { across, along }. Pure.
 function M.inWay(p, f, h, q, g, k)
@@ -259,9 +275,35 @@ local function away(key)
   out[key] = nil
 end
 
+-- With others it stands where the first of you found room for it (v:<offer>). { x, y, z, lat, lon, h, q = { x, y, z, w } }
+local function noted(key)
+  local n = cx.commons.note('v' .. tag(key):sub(2))
+  if type(n) ~= 'table' or type(n.q) ~= 'table' then return nil end
+  local x, y, z = n.x, n.y, n.z
+  if atlas.here() and n.lat then x, y, z = atlas.toGame(n.lat, n.lon, n.h or 0) end
+  return x and { x = x, y = y, z = z, qx = n.q[1], qy = n.q[2], qz = n.q[3], qw = n.q[4], level = getCurrentLevelIdentifier and getCurrentLevelIdentifier() or nil } or nil
+end
+local function noteAt(key, a)
+  local lat, lon, h = nil, nil, nil
+  if atlas.here() then lat, lon, h = atlas.toGeo(a.x, a.y, a.z) end
+  cx.commons.put('v' .. tag(key):sub(2), { x = a.x, y = a.y, z = a.z, lat = lat, lon = lon, h = h, q = { a.qx, a.qy, a.qz, a.qw } })
+end
+-- (another's word came later than ours stood there: put there anew)
+function M.placed(id)
+  for key, rec in pairs(out) do
+    if tag(key) == 's:' .. id and rec.owner == 'sale' and rec.at then
+      local a = noted(key)
+      if a and gap(a, rec.at) > M.ELSEWHERE_M then away(key) end
+    end
+  end
+end
+
 local function make(e)
   local rec = e.rec
-  if not stands(rec, e.site) then sale().gone[e.key] = api.day() stale() return end      -- (nowhere to stand it: nobody sells one there)
+  local there = noted(e.key)
+  if there then rec.at = there
+  elseif not stands(rec, e.site) then sale().gone[e.key] = api.day() stale() return      -- (nowhere to stand it: nobody sells one there)
+  elseif cx.commons.on() then noteAt(e.key, rec.at) end
   -- (its battery is off its clamp till it's paid for)
   rec.charge, rec.fluids.battery = rec.charge or rec.fluids.battery, 0.01
   if put(rec) then out[e.key] = rec else sale().gone[e.key] = api.day() end
@@ -278,10 +320,18 @@ local function mine(rec)
   api.book(rec)
 end
 
-local function buy(key)
+local buying = nil
+local function buy(key, sure_)
   local rec = out[key]
   local s = sale()
   if not (rec and s) then return end
+  -- (with others: the first who pays has it)
+  if cx.commons.on() and not sure_ then
+    if buying == key or rec.price > cx.P().money then return end
+    buying = key
+    cx.commons.took(tag(key), { kind = 'car', rec = rec }, function(ok) buying = nil if ok then buy(key, true) end end)
+    return
+  end
   if not api.pay(rec.price, rec.full) then cx.banner(string.format('$%d short', rec.price - cx.P().money), 'fail') return end
   out[key], s.gone[key] = nil, api.day()
   local fl = cx.area('fluids')
@@ -541,6 +591,7 @@ end
 
 function M.setup(c, stateFn, a)
   cx, get, api = c, stateFn, a
+  c.commons = c.commons or require('beamngFishing/trip/commons')      -- (alone, and in the tests: it does nothing)
   -- (the career's own rule for years and km; its file asks for nothing of a career to be read)
   local ok, calc = pcall(require, 'career/modules/valueCalculator')
   if ok and type(calc) == 'table' and calc.getAdjustedVehicleBaseValue then

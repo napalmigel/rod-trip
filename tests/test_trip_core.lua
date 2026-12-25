@@ -622,6 +622,195 @@ function T.ea_onThePlanet()
   h.eq(#errors, 0, errors[1])
 end
 
+-- On a server that keeps a road (server/RodTrip, the real one, its disk a table): yours is a file of its own, shut when the line goes and there again with everything when it's back: after a goodbye, a server
+-- that was started anew, a game that was killed. Things that came meanwhile lie at your feet, once; your own road waits untouched.
+function T.eb_withOthers()
+  if mode.active() then core.uiTrip('end') end
+  seat = mycar run(0.3)
+  core.setOption('road', true) core.setOption('each', false)
+  run(mode.WAIT_S + mode.DARK_S + 5)
+  h.eq(mode.active(), true, 'your own road')
+  P().money = 33 mode.save()
+
+  local json = require('json')
+  local encode, decode = jsonEncode, jsonDecode
+  jsonEncode, jsonDecode = json.encode, json.decode
+  -- (what's on a disk is a copy: a killed game's changes aren't in it)
+  local read0, write0 = jsonReadFile, jsonWriteFile
+  jsonReadFile = function(p) return deepcopy(read0(p)) end
+  jsonWriteFile = function(p, d) return write0(p, deepcopy(d)) end
+  local disk, on, mail, handlers, there, lines = {}, {}, {}, {}, false, 0
+  local pid = 0
+  local real_, os_, print_ = io, os, print
+  local io2 = { open = function(path, m)
+    if m == 'rb' then return disk[path] and { read = function() return disk[path] end, close = function() return true end } or nil end
+    if m == 'wb' then disk[path] = '' end
+    return { write = function(_, t) disk[path] = (disk[path] or '') .. t lines = lines + 1 return true end, close = function() return true end }
+  end }
+  local os2 = setmetatable({ remove = function(p) disk[p] = nil return true end, rename = function(a, b) disk[b], disk[a] = disk[a], nil return true end }, { __index = os_ })
+  local function asServer(fn, ...)
+    io, os, print = io2, os2, function() end
+    local ok, err = pcall(fn, ...)
+    io, os, print = real_, os_, print_
+    assert(ok, err)
+  end
+  local function start()
+    on = {}
+    MP = { CreateTimer = function() return { GetCurrent = function() return now end } end, RegisterEvent = function(e, fn) on[e] = on[e] or {} table.insert(on[e], fn) end, GetPlayerName = function(id) return 'P' .. id end,
+      TriggerClientEvent = function(id, name, text) if there and id == pid then mail[#mail + 1] = { name, text } end return true end }
+    MP.TriggerClientEventJson = function(id, name, t) return MP.TriggerClientEvent(id, name, json.encode(t)) end
+    Util = { JsonEncode = json.encode, JsonDecode = json.decode }
+    asServer(function() for _, f in ipairs({ 'main', 'road' }) do assert(loadfile(ROOT .. '/server/RodTrip/' .. f .. '.lua'))() end end)
+  end
+  local function fire(event, ...) for _, fn in ipairs(on[event] or {}) do asServer(_G[fn], ...) end end
+  AddEventHandler = function(name, fn) handlers[name] = fn end
+  RemoveEventHandler = function(name) handlers[name] = nil end
+  TriggerServerEvent = function(name, text) if there then fire(name, pid, text) end end
+  MPCoreNetwork = { isMPSession = function() return there end, isGoingMPSession = function() return false end }
+  local function live(seconds)
+    for _ = 1, math.floor(seconds * 10 + 0.5) do
+      local l = mail mail = {}
+      for _, m in ipairs(l) do if handlers[m[1]] then handlers[m[1]](m[2]) end end
+      run(0.1)
+    end
+  end
+  local function join() pid, there, mail = pid + 1, true, {} end
+  local function cut() there, mail = false, {} live(0.5) fire('onPlayerDisconnect', pid) end
+  local function shape() return { money = P().money, chairs = (P().camp or {}).chair or 0, lying = #P().dropped, car = mine() and mine().id, at = mine() and vec3(vehicles[mine().vid].pos) } end
+  local function same(a, b, what)
+    for k in pairs(a) do if k == 'at' then h.near((a.at - b.at):length(), 0, 1e-6, what .. ': the car where it stood') else h.eq(b[k], a[k], what .. ': ' .. k) end end
+  end
+  start()
+
+  -- nothing begins before you've said so; the server says what there is
+  local shared = mode.shared
+  local first = core.first
+  local function go(what) live(shared.WAIT_S + 1) first.choose(what or 'continue') live(mode.DARK_S + 6) end
+  if mode.active() then mode.stop(true) end
+  join() live(mode.WAIT_S + 8)
+  h.eq(shared.offer.road, false) h.eq(mode.active(), false) h.eq(first.view().page, 'with') h.eq(first.view().road, nil)
+  first.choose('fair') live(mode.DARK_S + 6)
+  h.eq(shared.state, 'on') h.eq(mode.active(), true) h.eq(P().money, 60, 'a new road, a purse of its own')
+  assert(mode.path():find('_with_'), mode.path())
+  h.eq(core.uiTrip('end'), false) h.eq(mode.active(), true, 'nobody ends it for you')
+  local rec = mine()
+  vehicles[rec.vid].pos = vehicles[rec.vid].pos + vec3(120, 0, 0)
+  P().money = 41 P().camp = { chair = 1 }
+  core._items.spawn('lantern', require('beamngFishing/profile').record(P(), 'camp', 'lantern'), vec3(walker.pos) + vec3(1, 1, 0.2), vec3(0, 1, 0))
+  live(1.5)
+  local was = shape()
+  h.eq(was.money, 41) h.eq(was.lying, 1)
+
+  -- a goodbye, or the line goes: all of it out of the world, and back
+  cut()
+  h.eq(mode.active(), false) h.eq(P().money, 500, 'your fishing save') h.eq(mode.with, nil)
+  join() go()
+  h.eq(shared.state, 'on') same(was, shape(), 'the line was cut')
+
+  -- the server falls over and is started again: its road is on its disk
+  cut() start() join() go()
+  h.eq(shared.state, 'on') same(was, shape(), 'the server started anew')
+
+  -- a killed game: what the file had
+  mode.save()
+  local write = jsonWriteFile
+  P().money = 7
+  jsonWriteFile = function() return true end
+  cut()
+  jsonWriteFile = write
+  join() go()
+  same(was, shape(), 'the game killed')
+
+  -- somebody hands you two things while you're away (the server's book has them for you): once each at your feet, and not again
+  local token
+  for path, text in pairs(disk) do if path:find('%.log$') then token = text:match('"token":"(%w+)"') end end
+  assert(token)
+  cut()
+  start()
+  local path = next(disk)
+  for i, x in ipairs({ { kind = 'gear', rec = { kind = 'camp', id = 'wood' } }, { kind = 'fish', c = { id = 'perch', name = 'European perch', kg = 0.5, len = 0.3, value = 1, alive = 0, fresh = 1 } } }) do
+    disk[path] = disk[path] .. json.encode({ o = 'move', m = 'm9' .. i .. '.test', to = token, from = 'somebodyelse12345', id = 't' .. i, x = x }) .. '\n'
+  end
+  start() join() go() live(3)
+  local n = 0
+  for _, it in pairs(core._items.all()) do if it.data.tid then n = n + 1 end end
+  h.eq(n, 2, 'both at your feet')
+  live(6)
+  local _, held = shared._book()
+  h.eq(next(held.came), nil) h.eq(next(held.book.moves), nil, 'crossed out')
+  was = shape()
+  h.eq(was.lying, 2, 'the lantern and the wood')
+  cut() join() go() live(3)
+  same(was, shape(), 'with what came')
+  n = 0
+  for _, it in pairs(core._items.all()) do if it.data.tid then n = n + 1 end end
+  h.eq(n, 2, 'and not twice')
+
+  -- a friend is somewhere else on this server. Whoever comes back stands where they left, and is told where the friend is
+  local function friend(t) fire('rtRoad', 50, json.encode(t)) end
+  local FAR = { n = 'The old mill', x = 900, y = 700, z = 0 }
+  local function toFriend(q) return math.sqrt((q.x - FAR.x) ^ 2 + (q.y - FAR.y) ^ 2) end
+  friend({ o = 'look', token = ('f'):rep(20), map = 'test_level', at = FAR })
+  cut() join() live(shared.WAIT_S + 5)
+  h.eq(first.view().page, 'with') h.eq(first.view().road.was, true)
+  h.eq(first.view().people[1].name, 'P50') assert(first.view().people[1].text:find('^The old mill · [%d%.]+ k?m$'), first.view().people[1].text)
+  first.choose('continue') live(mode.DARK_S + 6)
+  same(was, shape(), 'a friend elsewhere moves nobody')
+  assert(toFriend(shape().at) > 200, 'not by them')
+  -- the line goes and is there again: the same
+  cut() join() go() same(was, shape(), 'nor does a cut line')
+  -- by the friend, because you said so: your car comes along
+  cut() join() live(shared.WAIT_S + 5) first.choose('friend', '50') live(mode.DARK_S + 8)
+  h.eq(mode.active(), true)
+  local d = toFriend(shape().at)
+  assert(d < 400 and d > 13, 'by the friend, not on them: ' .. d)
+  h.eq(shape().money, was.money) h.eq(shape().car, was.car, 'the same car')
+  -- (and that was for once)
+  local by = shape()
+  cut() join() go() same(by, shape(), 'where they left, again')
+
+  -- somebody new, the friend's road: they're asked where. Put away, nothing begins; the first and big choice is the road's own start, not the friend
+  cut()
+  disk = {} start()
+  friend({ o = 'open', token = ('f'):rep(20), map = 'test_level', h = 1 }) friend({ o = 'begin', how = { hard = 'fair' }, n = 1 })
+  friend({ o = 'look', token = ('f'):rep(20), map = 'test_level', at = FAR })
+  join() live(shared.WAIT_S + 5)
+  h.eq(first.view().page, 'with') h.eq(first.view().road.was, false)
+  first.choose('continue') live(2)
+  h.eq(first.view().page, 'where') h.eq(first.view().first, 'start') h.eq(first.view().friends[1].name, 'P50') h.eq(mode.active(), false, 'asked first')
+  first.where('back') live(2)
+  h.eq(first.view().page, 'with') h.eq(mode.active(), false)
+  first.later() live(10)
+  h.eq(mode.active(), false, 'Esc: nothing begins, nobody is moved')
+  first.ask() live(1) first.choose('continue') live(1) first.where('start') live(mode.DARK_S + 8)
+  h.eq(mode.active(), true) assert(toFriend(shape().at) > 200, 'at the start, not by the friend: ' .. toFriend(shape().at))
+  cut()
+  disk = {} start()
+  friend({ o = 'open', token = ('f'):rep(20), map = 'test_level', h = 1 }) friend({ o = 'begin', how = { hard = 'fair' }, n = 1 })
+  friend({ o = 'look', token = ('f'):rep(20), map = 'test_level', at = FAR })
+  join() live(shared.WAIT_S + 5) first.choose('continue') live(1) first.where('friend', '50') live(mode.DARK_S + 8)
+  h.eq(mode.active(), true)
+  d = toFriend(shape().at)
+  assert(d < 420 and d > 13, 'by the friend, as they chose: ' .. d)
+
+  -- a file that can't be written: no road begins
+  cut()
+  jsonWriteFile = function() return false end
+  join() go()
+  h.eq(shared.state, 'broken') h.eq(mode.active(), false)
+  jsonWriteFile = write
+  cut()
+
+  -- your own road again, as it was
+  MPCoreNetwork, AddEventHandler, RemoveEventHandler, TriggerServerEvent, MP, Util = nil, nil, nil, nil, nil, nil
+  jsonEncode, jsonDecode, jsonReadFile, jsonWriteFile = encode, decode, read0, write0
+  run(mode.AGAIN_S + mode.DARK_S + 6)
+  h.eq(mode.active(), true) h.eq(P().money, 33, 'your own road waited')
+  core.setOption('road', false) run(mode.DARK_S + 1)
+  core.uiTrip('resume') run(mode.DARK_S + 3)
+  h.eq(#errors, 0, errors[1])
+end
+
 -- A save of 0.4.0-alpha.1 with a car at the bottom of the world, or caught on its way down; one in a tunnel, one on a bridge, one where the ground isn't known.
 function T.eb_oneThatFell()
   local function rec(z) return { name = 'Covet', shape = 'x.json', at = { x = 1, y = 2, z = z, h = z, qx = 0.4, qy = 0.2, qz = 0.6, qw = 0.6, shaped = true } } end

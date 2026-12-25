@@ -66,7 +66,9 @@ for id, r in pairs(cs.mine) do
     c.stands = { u.x, u.y, u.z, d.x, d.y, d.z }
     local data = core_vehicle_manager.getVehicleData(r.vid)
     local names = {}
-    for name in pairs(data and data.vdata and data.vdata.activeParts or data and data.chosenParts or {}) do names[#names + 1] = tostring(name) end
+    -- (what's truly on it: a part taken off a moment ago is only out of sight, and the car was built with it)
+    local cars = require('beamngFishing/trip/cars')
+    for path, part in pairs(data and data.config and data.config.partsTree and cars.flat((cars.truly(r.vid, data.config))) or {}) do if part ~= '' then names[#names + 1] = path .. part end end
     table.sort(names)
     c.parts = names
     -- (every point of it: how far from two others, so that it doesn't matter how the car stands)
