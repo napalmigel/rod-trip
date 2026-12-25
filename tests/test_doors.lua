@@ -75,4 +75,25 @@ function T.aMenusPage()
   doors.opened('pause.vehicleSelector') h.eq(#stubs.routes, 1, 'open again: none of our business')
 end
 
+-- (from playing on the planet, 25 December 2026: on foot by the pump the game's own card stood beside ours; and from the car it filled the tank for nothing)
+function T.the_games_own_pump()
+  local free, paid, shown = 0, {}, {}
+  local own, card = function() free = free + 1 end, function(l) shown[#shown + 1] = #l end
+  freeroam_gasStations, ui_missionInfo = { refuelCar = own }, { openActivityAcceptDialogue = card }
+  local you = getPlayerVehicle
+  doors.close({ say = function() end, ours = function(id) return id == 7 and 'car' or id == 1 and 'you' or nil end, refuel = function(id) paid[#paid + 1] = id return true end })
+  freeroam_gasStations.refuelCar({}, {}, thing(7)) h.eq(paid[1], 7) h.eq(free, 0, 'paid, not for nothing')
+  freeroam_gasStations.refuelCar({}, {}, thing(1)) h.eq(#paid, 1) h.eq(free, 0, 'nobody fills you')
+  freeroam_gasStations.refuelCar({}, {}, thing(9)) h.eq(free, 1, 'somebody else\'s')
+  local list = function() return { { sorting = { type = 'gasStation' } }, { sorting = { type = 'mission' } } } end
+  getPlayerVehicle = function() return thing(1) end
+  ui_missionInfo.openActivityAcceptDialogue(list()) h.eq(shown[1], 1)
+  ui_missionInfo.openActivityAcceptDialogue({ { sorting = { type = 'gasStation' } } }) h.eq(#shown, 1, 'on foot there is our pump')
+  getPlayerVehicle = function() return thing(7) end
+  ui_missionInfo.openActivityAcceptDialogue(list()) h.eq(shown[2], 2, 'in the car the game\'s own card')
+  doors.open()
+  h.eq(freeroam_gasStations.refuelCar, own) h.eq(ui_missionInfo.openActivityAcceptDialogue, card)
+  getPlayerVehicle, freeroam_gasStations, ui_missionInfo = you, nil, nil
+end
+
 return T

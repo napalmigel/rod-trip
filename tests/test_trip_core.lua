@@ -143,6 +143,15 @@ function T.a_begins()
   h.goalsMet(p)
   p.money, p.camp = 500, { chair = 1 }
   run(0.2)
+  -- (25 December 2026: only our own plugin was asked whether this is a server. On all the others, and before it had answered, the road began by itself and made its cars for everybody)
+  for _, k in ipairs({ 'isMPSession', 'isGoingMPSession' }) do
+    MPCoreNetwork = { isMPSession = function() return k == 'isMPSession' end, isGoingMPSession = function() return k == 'isGoingMPSession' end }
+    h.eq(core.company.connected(), false, 'nobody of ours has answered') h.eq(career.can(), false, k) h.eq(core.uiTrip('start', 'fair'), false)
+    core.setOption('road', true) run(mode.WAIT_S + mode.DARK_S + 3)
+    h.eq(mode.active(), false, 'nor by itself') h.eq(core._hud().asleep, nil)
+    core.setOption('road', false)
+  end
+  MPCoreNetwork = nil
   h.eq(career.can(), true)
   h.eq(core.uiTrip('start', 'fair'), true)
   -- (it gets dark first: nobody sees one car turn into another)
@@ -186,6 +195,8 @@ function T.b_parkedAndGoneOnWith()
   h.eq(P().money, 47) h.eq(mycar.awake, 0)
   rec, o = mine()
   h.eq(rec.id, id) h.near((o.pos - at):length(), 0, 1e-6)
+  -- (25 December 2026: in the middle of its place your body broke a LeGran's windshield from inside, each time, as the car was made)
+  h.eq(seat, walker) h.eq((walker.pos - at):length() > 1.2, true, 'at its door till you sit in it')
   h.eq(#P().dropped, 1) h.eq((P().camp or {}).chair or 0, 0, 'not in the bag as well') h.eq(count('bfish_item'), 1)
   run(2.5)
   h.eq(seat, o, 'in it again')
@@ -235,25 +246,25 @@ function T.c_needHelp()
   -- far from the car, somebody still drives by; the car left behind is told of
   local areas, called = mode.area, 0
   local comes, been = true, nil
-  local world = { stranded = { offer = function() return { name = 'Weed', m = 14000, hours = 2 } end, lift = function(to) called, been = called + 1, to return comes, 'A moment' end } }
+  local world = { stranded = { offer = function() return { name = 'Weed', m = 14000, hours = 2 } end, lift = function(to) called, been = called + 1, to return comes, 'Please wait' end } }
   rec.left = { day = state().log.days, hour = 18.67 }
   ctx.area = function(n) return n == 'world' and world or nil end
   seat, walker.pos = walker, o.pos + vec3(900, 0, 0)
   run(0.2)
   v = career.view()
-  h.eq(v.help.why, 'No car of yours is here') h.eq(v.help.lift.to, 'Weed') h.eq(v.help.lift.d, '14.0 km') h.eq(v.car, nil)
-  h.eq(v.left[1].name, 'Your ' .. rec.name:gsub('^%S+ ', '')) h.eq(v.left[1].d, '900 m W') assert(v.left[1].text:find('^left 18:40 · %d+ things in it$'), v.left[1].text)
+  h.eq(v.help.why, 'No car nearby') h.eq(v.help.lift.to, 'Weed') h.eq(v.help.lift.d, '14.0 km') h.eq(v.car, nil)
+  h.eq(v.left[1].name, (rec.name:gsub('^%S+ ', ''))) h.eq(v.left[1].d, '900 m W') assert(v.left[1].text:find('^left 18:40 · %d+ items$'), v.left[1].text)
   local money = P().money
-  h.eq(v.help.lift.text, 'He takes $10')
+  h.eq(v.help.lift.text, 'Price: $10')
   h.eq(core.uiTrip('lift'), true) h.eq(called, 1) h.eq(been.name, 'Weed') h.eq(P().money, money - 10)
   -- it doesn't come to it: the money is yours again; and with none, a beer, then a promise
   comes = false
   h.eq(core.uiTrip('lift'), false) h.eq(P().money, money - 10)
   P().money, comes, P().camp.beer = 0, true, 1
-  h.eq(career.view().help.lift.text, 'He takes your bottle of beer') core.uiTrip('lift') h.eq(P().camp.beer, 0) h.eq(state().owes, nil)
+  h.eq(career.view().help.lift.text, 'Price: 1 bottle of beer') core.uiTrip('lift') h.eq(P().camp.beer, 0) h.eq(state().owes, nil)
   core.uiTrip('lift') h.eq(state().owes, 10) h.eq(P().money, 0)
   P().money = money
-  h.eq(career.view().help.lift.text, 'He takes $20') core.uiTrip('lift') h.eq(state().owes, nil) h.eq(P().money, money - 20)
+  h.eq(career.view().help.lift.text, 'Price: $20') core.uiTrip('lift') h.eq(state().owes, nil) h.eq(P().money, money - 20)
   P().money = money
   local to
   core_groundMarkers = { setPath = function(at) to = at end }
@@ -269,8 +280,97 @@ function T.c_needHelp()
   walker.pos = o.pos + vec3(2, 0, 0)
   local up = o.getDirectionVectorUp
   o.getDirectionVectorUp = function() return vec3(0, 0, -0.9) end
-  h.eq(career.view().help.why, 'It lies on its roof')
+  h.eq(career.view().help.why, 'On its roof')
   o.getDirectionVectorUp = up
+  h.eq(#errors, 0, errors[1])
+end
+
+-- Stuck, and not by your driving (trip/wayout.lua): set free for nothing where it last stood well; and with the proof that the world did it, as it was before.
+function T.c_theWayOut()
+  local rec, o = mine()
+  local wayout = career.dev.wayout
+  local still, cast, back, wall = o.getVelocity, castRayStatic, cars.back, nil
+  local vel = vec3(0, 0, 0)
+  o.getVelocity = function() return vec3(vel) end
+  o.getDirectionVector = function() return vec3(1, 0, 0) end
+  castRayStatic = function(from, d, most) if wall and d.x > 0.5 and from.x < wall and wall - from.x < most then return wall - from.x end return most end
+  local function drive(v, secs)
+    vel = vec3(v, 0, 0)
+    for _ = 1, secs * 10 do o.pos = o.pos + vec3(v / 10, 0, 0) run(0.1) end
+  end
+  seat = o
+  o.pos = vec3(3000, 700, 0.5)
+  run(0.6) drive(8, 6)
+  assert(#wayout.dev.crumbs().car >= 4, 'it was all right there')
+  h.eq(career.view().help.free.car, 'the ' .. career.short(rec.name)) h.eq(career.view().help.free.why, nil)
+  -- the wheels turn and that's all
+  local at, purse = vec3(o.pos), P().money
+  vel = vec3(0, 0, 0)
+  core.tripSays('career', o.id, { way = { wheel = 6, sunk = 0 } })
+  run(6) h.eq(core._hud().way, nil, 'not at once') run(3)
+  local way = core._hud().way
+  assert(way and way.text == 'Stuck') h.eq(way.key, 'reset_physics') h.eq(career.view().help.free.why, way.text)
+  career.dev.shut('reset_physics')
+  run(mode.DARK_S + mode.LIGHT_S + 0.5)
+  local d = at.x - o.pos.x
+  assert(d >= wayout.BACK_M[1] and d < 40, 'some way back: ' .. d) h.near(o.pos.y, 700, 0.1) h.eq(P().money, purse, 'for nothing') h.eq(seat, o, 'you in it')
+  h.eq(core._hud().way, nil)
+  core.tripSays('career', o.id, { way = { wheel = 0, sunk = 0 } })
+  -- not stuck: the key says what it always said
+  h.eq(wayout.key(), false)
+  -- a wall that stood there: your driving. No offer
+  wayout.force = true
+  local asked
+  cars.back = function(id, fluids, fn) asked = id h.eq(seat, walker, 'nobody sits in it') fn(true) return true end
+  run(1) drive(14, 3)
+  wall = o.pos.x + 25 drive(14, 1) wall = o.pos.x + 60 drive(14, 4) vel = vec3(0, 0, 0) run(0.3)
+  h.eq(wayout.dev.offer(), nil) assert(wayout.last and not wayout.last.c.proof) h.eq(wayout.last.c.what, 'wall')
+  -- one that came as you drove
+  wall = nil o.pos = vec3(3000, 900, 0.5) wayout.calm() run(1) drive(14, 4)
+  wall = o.pos.x + 9 drive(14, 0.5) vel = vec3(0, 0, 0) run(0.2)
+  assert(wayout.last.c.proof, 'free a moment ago') h.eq(wayout.dev.offer(), nil, 'not before the car says that it remembers')
+  core.tripSays('career', o.id, { kept = true }) assert(wayout.dev.offer())
+  assert(table.concat(o.cmds, ' '):find('bfishShop.keep(', 1, true), 'its shape put by at once')
+  way = core._hud().way h.eq(way.world, true) h.eq(career.view().help.free.before, true)
+  at = vec3(o.pos)
+  career.dev.shut('recover_vehicle')
+  h.eq(career.dev.shut('recover_vehicle'), nil)
+  run(mode.DARK_S + mode.LIGHT_S + 1)
+  h.eq(asked, o.id) assert(at.x - o.pos.x >= wayout.BACK_M[1], 'on the road before it') h.eq(seat, o) h.eq(wayout.dev.offer(), nil, 'once for each blow') h.eq(P().money, purse)
+  h.eq(core.uiTrip('free', 'before'), false)
+  -- made anew it stands: the last word of the old one, that its wheels turned, is forgotten
+  core.tripSays('career', o.id, { way = { wheel = 4, sunk = 0 } }) ctx.emit('carRebuilt', o.id, rec, {}) run(12)
+  h.eq(core._hud().way, nil) h.eq(wayout.dev.feet().wheel, nil)
+  -- a wheel in the ground after a dead stop, and nothing there: the ground caught it
+  wall = nil drive(9, 4) vel = vec3(0, 0, 0) run(0.2)
+  h.eq(wayout.dev.offer(), nil) core.tripSays('career', o.id, { kept = true }) h.eq(wayout.dev.offer(), nil)
+  core.tripSays('career', o.id, { way = { wheel = 0, sunk = 0.28 } }) run(0.3)
+  assert(wayout.dev.offer()) run(wayout.OFFER_S + 1) h.eq(wayout.dev.offer(), nil, 'not for ever')
+  -- it has no memory of it (you just got in): nothing is offered that wouldn't work
+  o.pos = vec3(3000, 1100, 0.5) wayout.calm() run(4) drive(14, 4) wall = o.pos.x + 9 drive(14, 0.5) vel = vec3(0, 0, 0) run(0.2)
+  assert(wayout.last.c.proof) core.tripSays('career', o.id, { kept = false }) run(0.2) h.eq(wayout.dev.offer(), nil) wall = nil
+  -- on foot: your car near by, or you
+  seat = walker
+  walker.pos = o.pos + vec3(0, 2, 0) run(3)
+  local v = career.view().help.free
+  h.eq(v.you, true) assert(v.car)
+  h.eq(core.uiTrip('free', 'car'), true) run(mode.DARK_S + mode.LIGHT_S + 0.5) h.eq(seat, walker) assert((o.pos - walker.pos):length() < 4, 'beside it')
+  walker.pos = walker.pos + vec3(0, 30, 0) run(2) h.eq(core.uiTrip('free', 'you'), true) run(mode.DARK_S + mode.LIGHT_S + 0.5) h.eq(seat, walker)
+  -- a wall through the car you left standing: free a second ago, solid now, and it hasn't moved
+  seat = o o.pos = vec3(3000, 1300, 0.5) wayout.calm() run(1) drive(9, 6) vel = vec3(0, 0, 0) run(1)
+  seat = walker walker.pos = o.pos + vec3(0, 12, 0) run(3) h.eq(wayout.dev.offer(), nil)
+  wall = o.pos.x + 0.4 run(1.5)
+  core.tripSays('career', o.id, { kept = true })
+  assert(wayout.dev.offer()) way = core._hud().way h.eq(way.world, true) h.eq(way.key, 'beamngFishing_phone', 'on foot it is the phone') h.eq(career.view().help.free.before, true)
+  at = vec3(o.pos) h.eq(core.uiTrip('free', 'before'), true) run(mode.DARK_S + mode.LIGHT_S + 1)
+  assert(at.x - o.pos.x >= wayout.WALL_M[1], 'away from it') h.eq(seat, walker) assert((o.pos - walker.pos):length() < 4, 'you beside it')
+  -- parked at a wall that stood there, or pushed into one: no
+  wayout.dev.forget() o.pos = vec3(3000, 1500, 0.5) wall = 3000.4 walker.pos = o.pos + vec3(0, 12, 0) run(4) h.eq(wayout.dev.offer(), nil)
+  wall = 3020 run(2) o.pos = vec3(3019.7, 1500, 0.5) run(3) h.eq(wayout.dev.offer(), nil) wall = nil
+  -- BeamNG.Earth's origin elsewhere: nothing points into the old one
+  wayout.rebased(true) h.eq(#wayout.dev.crumbs().car, 0)
+  wayout.force, o.getVelocity, o.getDirectionVector, castRayStatic, cars.back = false, still, nil, cast, back
+  o.getDirectionVector = function(me) return vec3(me.dir) end
   h.eq(#errors, 0, errors[1])
 end
 
@@ -294,7 +394,7 @@ function T.c_theBook()
   h.eq(core._items.carried(), id)
   run(0.3)
   local keys = core.itemKeys(id, true)
-  h.eq(keys[1].key, 'E') h.eq(keys[1].text, 'Read it')
+  h.eq(keys[1].key, 'E') h.eq(keys[1].text, 'Read')
   core.take()
   h.eq(gone[#gone], core.BOOK_ROUTE)
   core.bookOpened(true)
@@ -361,7 +461,7 @@ function T.ca_oneWhoStopped()
   walker.pos = vec3(u.case.x, u.case.y - 1.6, 0)
   core_camera.getForward = function() return (vec3(u.case.x, u.case.y, 0.12) - core_camera.getPosition()):normalized() end
   run(0.5)
-  h.eq(core.hands.looking().name, 'A tool case')
+  h.eq(core.hands.looking().name, 'Tool case')
   local n, money = count('bfish_item'), P().money
   core.take()
   run(0.3)
@@ -434,6 +534,19 @@ function T.ea_onThePlanet()
   for i = 1, 6 do towns[i] = { name = 'Town ' .. i, lat = 41 + i * 0.05, lon = -122, class = 'town', population = 900 } end
   run(career.ASK_S + 2)
   assert(state().road and #state().road.stops == 4, 'a road from here') h.eq(career.view().looking, nil)
+  -- (24 December 2026, by Lake Tahoe: the car they had left was made anew as they drove up to it at 80 km/h, a second's freeze) You go off without the car: it sleeps where it stands, and wakes when you come back
+  local seated, stood, read, was_ = seat, vec3(walker.pos), 0, cars.read
+  cars.read = function(_, fn) read = read + 1 if fn then fn({}) end return true end
+  seat, walker.pos = walker, o.pos + vec3(career.CAR_READ_M + 20, 0, 0)
+  run(2.2) h.eq(read, 1, 'its dents are written down first') h.eq(o.awake, 1)
+  -- (25 December 2026, seen in Wallerstein: awake till 900 m, it fell 450 m to the bottom of the world. BeamNG.Earth promises 250 m of ground, and we look once a second)
+  h.eq(career.CAR_FAR_M + 40 <= 250, true, 'asleep while there is ground, at 140 km/h too')
+  walker.pos = o.pos + vec3(career.CAR_FAR_M + 5, 0, 0)
+  run(1.2) h.eq(vehicles[o.id], o, 'still there') h.eq(o.awake, 0, 'asleep') h.eq(read, 1)
+  walker.pos = o.pos + vec3(career.CAR_NEAR_M - 50, 0, 0)
+  run(2.2) h.eq(select(2, mine()), o, 'the same car, none is made') h.eq(o.awake, 1)
+  cars.read, seat, walker.pos = was_, seated, stood
+  run(1.2)
   -- the map's Go, far away: the world has another origin, and the game's teleport sets you down
   run(1.2)
   old, origin = origin, { 47, 8 }
@@ -465,8 +578,8 @@ function T.ea_onThePlanet()
   local has = beamngEarth_api.has
   beamngEarth_api.has = function(n) return n == 'teleport' or has(n) end
   P().money = 200
-  h.eq(career.view().help.why, 'It has no petrol left') h.eq(career.view().help.tow.to, 'Zug') h.eq(career.view().help.tow.price, 150, 'no more than that')
-  h.eq(core.uiTrip('tow'), true) h.eq(P().money, 50) h.eq(went[3], 'Zug') h.eq(seat, o, 'you sit in it')
+  h.eq(career.view().help.why, 'Out of fuel') h.eq(career.view().help.tow.to, 'Zug') h.eq(career.view().help.tow.price, 150, 'no more than that')
+  h.eq(core.uiTrip('tow'), true) h.eq(P().money, 50) h.eq(went[3], 'Zug') h.eq(seat, o, 'you are inside')
   old, origin = origin, { 47.3, 8.4 }
   core.onBeamNGEarthRebased({ purpose = 'teleport' })
   assert(vehicles[o.id], 'it comes with you') o.pos = vec3(3, 4, 0)
@@ -507,6 +620,18 @@ function T.ea_onThePlanet()
   mycar.pos = vec3(50, 50, 0)
   getCurrentLevelIdentifier, beamngEarth_api, spheres = level, nil, names
   h.eq(#errors, 0, errors[1])
+end
+
+-- A save of 0.4.0-alpha.1 with a car at the bottom of the world, or caught on its way down; one in a tunnel, one on a bridge, one where the ground isn't known.
+function T.eb_oneThatFell()
+  local function rec(z) return { name = 'Covet', shape = 'x.json', at = { x = 1, y = 2, z = z, h = z, qx = 0.4, qy = 0.2, qz = 0.6, qw = 0.6, shaped = true } } end
+  local r = rec(0.26)
+  h.eq(career.risen(r, 456, 0), true) h.near(r.at.z, 456.4, 1e-9) h.eq(r.shape, nil) h.near(r.at.qz ^ 2 + r.at.qw ^ 2, 1, 1e-9) h.eq(r.at.qx, 0) h.eq(r.at.shaped, nil)
+  h.eq(career.risen(rec(157), 456, 0), true, 'on its way down')
+  for _, c in ipairs({ { 400, 456, 399.6 }, { 455.7, 455.2, 455.2 }, { 470, 456, 469.5 }, { 2, 2.2, 1.8 }, { 300, nil, nil } }) do
+    r = rec(c[1])
+    h.eq(career.risen(r, c[2], c[3]), false, c[1]) h.eq(r.at.z, c[1]) h.eq(r.shape, 'x.json')
+  end
 end
 
 function T.f_unloadedInTheMiddleAndEnded()

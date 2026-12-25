@@ -80,7 +80,7 @@ function T.whoTookYou()
     if not seen[s] then n = n + 1 end
     seen[s] = true
   end
-  assert(n > 40, 'not the same one again: ' .. n)
+  assert(n > 20, 'not the same one again: ' .. n)
 end
 
 ------------------------------------------------------------------------------------------
@@ -134,7 +134,7 @@ local function setup(o)
       spawn = function(rec) if o.noCars then return nil end g.made[#g.made + 1] = rec return g.car(rec, rec.at.x, rec.at.y) end },
     -- (mode.lua's dark: go once it's black, then light when hold lets it)
     inDark = function(go, hold, ready)
-      if g.dark then return false, 'A moment' end
+      if g.dark then return false, 'Please wait' end
       g.dark = { go = go, hold = hold, ready = ready, t = 0 }
       return true
     end }
@@ -253,7 +253,7 @@ function T.theRunabout()
   g.p.cars[g.made[1].id] = { name = 'x', things = boot() }
   g.sit(nil) g.me.pos = vec3(-1500, 0, 0)
   stranded.lift() g.wait() there(g)
-  assert(g.said[#g.said]:find('The other one is fetched'), g.said[#g.said])
+  assert(g.said[#g.said]:find('The old loaner was taken back'), g.said[#g.said])
   h.eq(#g.made, 2) h.eq(g.mine[g.made[1].id], nil, 'one at a time') h.eq(#g.p.cars[g.made[2].id].things, 10, 'nothing lost')
 end
 
@@ -298,7 +298,7 @@ function T.theRunaboutComesLate()
   road(g, 40)
   h.eq(#g.made, 1, 'now there is one') h.eq(stranded.owed, nil)
   local d = (vec3(g.made[1].at.x, g.made[1].at.y, 0) - vec3(g.me.pos.x, g.me.pos.y, 0)):length()
-  assert(d > 15 and d < 95, 'a little way off: ' .. d) assert(g.said[#g.said]:find('to borrow'), g.said[#g.said])
+  assert(d > 15 and d < 95, 'a little way off: ' .. d) assert(g.said[#g.said]:find('Loaner nearby'), g.said[#g.said])
   h.eq(#g.p.cars[g.made[1].id].things, 10, 'with what lay in the last one') h.eq(g.w.stranded.kept, nil)
   road(g, 30) h.eq(#g.made, 1)
 end

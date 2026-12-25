@@ -80,7 +80,7 @@ function T.c_near()
   h.eq(lights(), 0, 'not through a wall')
   cover = nil play(1) h.eq(lights(), 1)
   st.lookItem = 7
-  h.eq(card({ target = { name = 'Exhaust' } }).target.wanted, 'Wanted for your Ibishu Pessima')
+  h.eq(card({ target = { name = 'Exhaust' } }).target.wanted, 'Wanted for Ibishu Pessima')
   st.lookItem = 8
   h.eq(card({ target = { name = 'Mug' } }).target.wanted, nil)
   st.lookItem = nil
@@ -122,11 +122,11 @@ function T.ca_inACar()
   play(1)
   assert(seen.wantHalo > 0 and seen.want > 0, 'open: all of it') h.eq(seen.wantGap, nil)
   core_camera.getForward = function() return (vec3(0, 2.6, 0.5) - core_camera.getPosition()):normalized() end
-  h.eq(card({}).target.name, want.name, 'your eyes on it') h.eq(card({}).target.wanted, 'Wanted for your Ibishu Pessima')
-  h.eq(card({ target = { name = 'Bonnet' } }).target.wanted, 'Wanted: SS Exhaust, for your Ibishu Pessima', 'in there')
-  h.eq(card({ target = { name = 'Engine' } }).target.wanted, 'Wanted for your Ibishu Pessima')
+  h.eq(card({}).target.name, want.name, 'your eyes on it') h.eq(card({}).target.wanted, 'Wanted for Ibishu Pessima')
+  h.eq(card({ target = { name = 'Hood' } }).target.wanted, 'Wanted: SS Exhaust for Ibishu Pessima', 'in there')
+  h.eq(card({ target = { name = 'Engine' } }).target.wanted, 'Wanted for Ibishu Pessima')
   core_camera.getForward = function() return vec3(0, 1, 0) end
-  h.eq(card({ target = { name = 'Bonnet' } }).target.wanted, nil, 'you look past it')
+  h.eq(card({ target = { name = 'Hood' } }).target.wanted, nil, 'you look past it')
   unit, cover, seen, spots, lid = 'exhaust', 'pessima_body', {}, {}, 'shut'
   play(1)
   assert(seen.wantGap > 0) for k, p in pairs(spots) do assert(p.z < 0.2 and math.abs(p.x) < 0.8, 'under its sills') end
@@ -150,8 +150,8 @@ function T.ca_inACar()
   local on
   areas.workshop.dev.bolted = function() return on end
   carrying = 5
-  on = { id = 9, unit = { id = 'ecu' } } h.eq(card({ target = { name = 'ECU' } }).target.wanted, 'Wanted for your Ibishu Pessima')
-  on = { id = 9, unit = { id = 'engine' } } h.eq(card({ target = { name = 'Engine' } }).target.wanted, 'Wanted: Race ECU, for your Ibishu Pessima', 'it hangs on that one')
+  on = { id = 9, unit = { id = 'ecu' } } h.eq(card({ target = { name = 'ECU' } }).target.wanted, 'Wanted for Ibishu Pessima')
+  on = { id = 9, unit = { id = 'engine' } } h.eq(card({ target = { name = 'Engine' } }).target.wanted, 'Wanted: Race ECU for Ibishu Pessima', 'it hangs on that one')
   on = { id = 9, unit = { id = 'door_FL' } } h.eq(card({ target = { name = 'Door' } }).target.wanted, nil)
   carrying = nil
   areas.world.partsNear, smalls.get, smalls.spots = ask, get, at_

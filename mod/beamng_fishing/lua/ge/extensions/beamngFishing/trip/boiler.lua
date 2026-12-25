@@ -9,6 +9,7 @@ local shape = require('beamngFishing/trip/robotshapes')
 local items = require('beamngFishing/items')
 local visuals = require('beamngFishing/visuals')
 local sfx = require('beamngFishing/sfx')
+local grip = require('beamngFishing/grip')
 local M = {}
 
 M.KIND = 'reactor'
@@ -133,7 +134,7 @@ local function best(r, list)
   return i and list[i] or nil
 end
 
-local GULPS = { 'Down it goes', 'It did not chew', 'It hums', 'Gone' }
+local GULPS = { 'Fish in' }
 
 -- A catch c in through the hatch: true, or false (and it's said why).
 local function feed(id, c)
@@ -143,10 +144,10 @@ local function feed(id, c)
   if not ok then say(what, 'fail') return false end
   anim(id).bite = M.OPEN_S
   if what == 'chokes' then
-    say('It gags on the ' .. (c.name or 'thing'):lower(), 'reactorGag', 0.9)
+    say('Reactor blocked: ' .. (c.name or 'thing'):lower(), 'reactorGag', 0.9)
   else
     local charge = r.stomach[#r.stomach].charge
-    say(string.format('%s: about %d %% of you', GULPS[math.random(#GULPS)], math.floor(100 * charge + 0.5)), 'reactorHatch', 0.9)
+    say(string.format('%s · about +%d %% charge', GULPS[math.random(#GULPS)], math.floor(100 * charge + 0.5)), 'reactorHatch', 0.9)
   end
   cx.save()
   return true
@@ -157,7 +158,7 @@ local function fromLarder(id)
   local e = best(rules.normalize(it.data), larder(id))
   if not e then
     local ok, why = rules.takes(it.data, { kg = 0.3 })
-    say(ok and 'No fish near it' or why, 'fail')
+    say(ok and 'No fish nearby' or why, 'fail')
     return
   end
   if not feed(id, e.c) then return end
@@ -184,30 +185,30 @@ local function act(id, part)
   local r = rules.normalize(it.data)
   if part == 'hatch' then
     if r.choke then
-      return 'Pull the ' .. (r.choke.name or 'thing'):lower() .. ' out', function()
+      return 'Pull out ' .. (r.choke.name or 'item'):lower(), function()
         anim(id).bite = M.OPEN_S
         spit(id, rules.unchoke(r))
         cx.save()
-        say('It coughs', 'reactorGag', 0.8, 1.15)
+        say('Reactor unblocked', 'reactorGag', 0.8, 1.15)
       end
     end
     if r.bones >= 1 or (r.bones >= 0.5 and not rules.cooking(r)) then
-      return 'Shake the bones out', function()
+      return 'Empty bones', function()
         anim(id).bite = M.OPEN_S * 1.6
         rules.shake(r)
         cx.save()
         local f = frame(id)
         if f then visuals.motes.burst('bones', f.at('mouth') + f.y * 0.05, 0.25, f.y) end
-        say('Bones, mostly', 'reactorBones', 0.9)
+        say('Bones removed', 'reactorBones', 0.9)
       end
     end
     local list = larder(id)
     local e = #r.stomach < rules.STOMACH and (r.hot or 0) <= 0 and best(r, list) or nil
-    if e then return string.format('Feed it the %s', (e.c.name or 'fish'):lower()), function() fromLarder(id) end end
+    if e then return string.format('Put in %s', (e.c.name or 'fish'):lower()), function() fromLarder(id) end end
     return nil
   elseif part == 'valve' then
     if not rules.cooking(r) then return nil end
-    return r.shut and 'Open the valve' or 'Shut the valve', function()
+    return r.shut and 'Open valve' or 'Close valve', function()
       local shut = rules.valve(r)
       local f = frame(id)
       if not shut and r.bar > 0.4 and f then
@@ -215,22 +216,22 @@ local function act(id, part)
         visuals.motes.burst('jet', f.at('spout'), 0.5 + r.bar, f.way(shape.spoutWay))
       end
       cx.save()
-      say(shut and 'Shut: faster, and more of it. Mind the needle' or 'Open: it breathes out', 'reactorLever', 0.8, shut and 0.9 or 1.1)
+      say(shut and 'Valve closed: faster, more charge · watch the pressure' or 'Valve open: slow and safe', 'reactorLever', 0.8, shut and 0.9 or 1.1)
     end
   elseif part == 'tap' then
     local s = robot.state()
     if r.jar < 0.005 or not s or s.oil > 0.97 then return nil end
-    return 'Oil yourself', function()
+    return 'Oil joints', function()
       r.jar = math.max(0, r.jar - robot.oilMe(r.jar))
       cx.save()
-      say(string.format('Joints %d %%. You smell of supper', math.floor(100 * robot.state().oil + 0.5)), 'oilPump', 0.8)
+      say(string.format('Joints %d %%', math.floor(100 * robot.state().oil + 0.5)), 'oilPump', 0.8)
     end
   end
   -- the socket, and anywhere on its belly
   local s, plug = robot.state(), robot.plugged()
   if plug and plug.kind == 'reactor' and plug.id == id then return 'Unplug', function() robot.plugInto('reactor', id) end end
   if part == 'socket' or (r.cell > 0.01 and s and s.charge < 0.98) then
-    return 'Plug yourself in', function() robot.plugInto('reactor', id) end
+    return 'Plug in', function() robot.plugInto('reactor', id) end
   end
 end
 
@@ -249,7 +250,7 @@ function M.use(id, held)
       return true
     end
     if h and h.kind == 'fish' then
-      if feed(id, h.data) then items.remove(held) cx.st().unhookHeld = false end
+      if feed(id, h.data) then items.remove(held) end
       return true
     end
     if h and h.kind == 'oiler' and partAt(id) == 'tap' then return robot.joints.fill(held, rules.normalize(it.data)) end
@@ -259,7 +260,7 @@ function M.use(id, held)
   local _, fn = act(id, part)
   if fn then fn() return true end
   if part ~= 'body' then sfx.play('fail') return true end
-  if busy(rules.normalize(it.data)) then say('It is busy', 'fail') return true end
+  if busy(rules.normalize(it.data)) then say('Reactor busy', 'fail') return true end
   return false
 end
 
@@ -268,7 +269,7 @@ function M.grab(id)
   local it = items.get(id)
   if not (it and it.kind == M.KIND) then return false end
   local r = rules.normalize(it.data)
-  if rules.cooking(r) or r.bar > 0.2 then say('Too hot to carry while it cooks', 'fail') return true end
+  if rules.cooking(r) or r.bar > 0.2 then say('Too hot to carry while cooking', 'fail') return true end
   local plug = robot.plugged()
   if plug and plug.id == id then robot.unplug('Unplugged') end
   return false
@@ -279,7 +280,6 @@ function M.letGo(id, under)
   if not (it and on and on.kind == M.KIND and it.kind == 'fish') or not robot.state() then return false end
   if not feed(under, it.data) then return false end
   items.remove(id)
-  cx.st().unhookHeld = false
   return true
 end
 
@@ -289,30 +289,30 @@ function M.card(id)
   local it = items.get(id)
   if it and it.kind == 'powerbank' and robot.state() then
     local c = tonumber(it.data.charge) or 0
-    return { name = 'Power bank', detail = c > 0.01 and string.format('%d %% · a snack: %d %% of you', pct(c), pct(c * robot.BANK)) or 'Empty: the reactor fills it' }
+    return { name = 'Power bank', detail = c > 0.01 and string.format('%d %% · gives you %d %%', pct(c), pct(c * robot.BANK)) or 'Empty · charge it at the reactor' }
   end
   if not (it and it.kind == M.KIND) or id == items.carried() or not robot.state() then return nil end
   local r = rules.normalize(it.data)
   local part = partAt(id)
   local name, detail = 'Bioreactor', nil
   if part == 'valve' then
-    name = 'Its valve'
-    detail = rules.cooking(r) and string.format('%s · %.1f bar%s', r.shut and 'Shut' or 'Open: slow and safe', 10 * r.bar, r.bar > rules.DANGER and ' · open it!' or '') or 'Nothing on the boil'
+    name = 'Valve'
+    detail = rules.cooking(r) and string.format('%s · %.1f bar%s', r.shut and 'Closed' or 'Open', 10 * r.bar, r.bar > rules.DANGER and ' · open the valve!' or '') or 'Not cooking'
   elseif part == 'socket' then
-    name, detail = 'Its socket', r.cell > 0.005 and string.format('%d %% of a charge in its cell', pct(r.cell)) or 'Its cell is empty'
+    name, detail = 'Socket', r.cell > 0.005 and string.format('%d %% charge stored', pct(r.cell)) or 'No charge stored'
   elseif part == 'tap' then
-    name, detail = 'Fish oil', r.jar >= 0.005 and string.format('%.2f l in the jar', r.jar) or 'The jar is empty'
+    name, detail = 'Fish oil', r.jar >= 0.005 and string.format('%.2f l in the jar', r.jar) or 'Jar empty'
   else
-    if part == 'hatch' then name = 'Its hatch' end
-    if r.choke then detail = 'E04 · the ' .. (r.choke.name or 'thing'):lower() .. ' is stuck in it'
-    elseif (r.hot or 0) > 0 then detail = 'Too hot: it needs a minute'
+    if part == 'hatch' then name = 'Hatch' end
+    if r.choke then detail = 'E04 · blocked: ' .. (r.choke.name or 'item'):lower()
+    elseif (r.hot or 0) > 0 then detail = 'Too hot · wait a minute'
     elseif r.bones >= 1 then detail = 'E07 · full of bones'
     elseif #r.stomach > 0 then
       local f = r.stomach[1]
       detail = string.format('%s · %d %%%s%s', f.name or 'Fish', pct(rules.progress(r)), #r.stomach > 1 and string.format(' · %d more', #r.stomach - 1) or '',
-        r.cell >= rules.CELL and ' · its cell is full: plug in' or '')
-    elseif r.cell > 0.005 then detail = string.format('%d %% of a charge in it', pct(r.cell))
-    else detail = r.bones >= 0.5 and 'Empty · bones in it' or 'Empty · it likes fish, the older the better' end
+        r.cell >= rules.CELL and ' · full: plug in' or '')
+    elseif r.cell > 0.005 then detail = string.format('%d %% charge stored', pct(r.cell))
+    else detail = r.bones >= 0.5 and 'Empty · bones inside' or 'Empty · needs fish, old fish gives more' end
   end
   return { name = name, detail = detail }
 end
@@ -324,16 +324,16 @@ function M.keys(id, carrying, over)
     local on = over and items.get(over)
     if it and it.kind == 'fish' and on and on.kind == M.KIND then
       local ok, why = rules.takes(rules.normalize(on.data), it.data)
-      return { ok and { key = 'LMB', text = 'Let go: into its hatch' } or { key = '', text = why } }
+      return { ok and { key = 'LMB', text = grip.put('in the hatch') } or { key = '', text = why } }
     end
     if it and it.kind == 'powerbank' and on and on.kind == M.KIND then
       local why = robot.bankWhy(it.data, rules.normalize(on.data))
-      return { why and { key = '', text = why } or { key = 'E', text = 'Fill it' } }
+      return { why and { key = '', text = why } or { key = 'E', text = 'Charge power bank' } }
     end
     return nil
   end
   if it and it.kind == 'powerbank' and (tonumber(it.data.charge) or 0) > 0.01 then
-    return { { key = 'E', text = 'Drink it' }, { key = 'LMB', text = 'Hold: carry' } }
+    return { { key = 'E', text = 'Use charge' }, { key = 'LMB', text = grip.TAKE } }
   end
   if not (it and it.kind == M.KIND) then return nil end
   local r = rules.normalize(it.data)
@@ -341,8 +341,8 @@ function M.keys(id, carrying, over)
   local text = act(id, part)
   local out = {}
   if text then out[1] = { key = 'E', text = text }
-  elseif part == 'body' and not busy(r) then out[1] = { key = 'E', text = 'Take' } end
-  if not rules.cooking(r) and r.bar <= 0.2 then out[#out + 1] = { key = 'LMB', text = 'Hold: carry', extra = part ~= 'body' } end
+  elseif part == 'body' and not busy(r) then out[1] = { key = 'E', text = grip.PACK } end
+  if not rules.cooking(r) and r.bar <= 0.2 then out[#out + 1] = { key = 'LMB', text = grip.TAKE, extra = part ~= 'body' } end
   return out
 end
 
@@ -353,12 +353,12 @@ local NEWS = {
   done = function(f, a)
     if f then sfx.call('reactor_burp', f.at('mouth'), 0.8, 0.85 + 0.3 * math.random(), 3, 40, 1.4) end
     a.shakeFor = 0.35
-    return 'Done. It says so'
+    return 'Reactor: fish cooked'
   end,
-  bones = function() return 'It is full of bones: shake them out of its hatch' end,
-  full = function() return 'Its cell is full: plug in, or it waits' end,
-  whistle = function() return 'It whistles' end,
-  danger = function() return 'The needle is in the red: open its valve!' end,
+  bones = function() return 'Reactor full of bones: empty them at the hatch' end,
+  full = function() return 'Reactor full: plug in' end,
+  whistle = function() return 'Reactor: pressure rising' end,
+  danger = function() return 'Reactor pressure too high: open the valve!' end,
   blew = function(f, a)
     a.bite, a.door = 9, 1
     sfx.play('bang', 0.9)
@@ -367,7 +367,7 @@ local NEWS = {
       visuals.motes.burst('jet', f.at('mouth') + f.y * 0.05, 1.4, f.y)
       visuals.motes.burst('bones', f.at('mouth') + f.y * 0.05, 0.3, f.y)
     end
-    return 'It blew its hatch. Supper is in the bushes'
+    return 'Reactor hatch blew off · fish lost'
   end,
 }
 

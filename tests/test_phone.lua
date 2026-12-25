@@ -13,7 +13,7 @@ function T.bitesInWords()
   local fire, c = phone.biteWord(2.2)
   h.eq(slow, 'Slow')
   h.eq(good, 'Good')
-  h.eq(fire, 'On fire')
+  h.eq(fire, 'Excellent')
   assert(a < b and b < c and a >= 0 and c <= 1, 'the meter follows')
   h.eq(phone.nextTurn(nil), nil, 'no clock, no word')
   for hour = 0, 23.5, 0.5 do assert(#phone.nextTurn(hour) > 0, 'a word for ' .. hour) end

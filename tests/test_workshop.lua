@@ -39,7 +39,7 @@ function T.what_is_bolted_to_the_axle_comes_out_first()
   h.eq(parts.joints(d, { path = '/car_body/car_suspension_F/' }, { path = E }), 2, 'a stop is no joint')
   h.eq(parts.joints(d, { path = '/car_body/car_suspension_F/' }, { path = '/car_body/car_door_L/' }), 0)
   local list = { susp_F = { id = 'susp_F', part = 'a', name = 'Front axle' }, engine = { id = 'engine', part = 'b', name = 'Engine' } }
-  assert(units.stuck(list, 'susp_F', true, function() return true end):find('engine sits on it'))
+  assert(units.stuck(list, 'susp_F', true, function() return true end):find('Take out the engine'))
   assert(units.stuck(list, 'susp_F', true, function() return false end) == nil)
   list.engine.part = ''
   assert(units.stuck(list, 'susp_F', true, function() return true end) == nil)
@@ -89,6 +89,57 @@ function T.welding_takes_its_time()
   assert(stitch.takes(30) > stitch.MIN_S and stitch.takes(30) < stitch.MAX_S)
 end
 
+-- (24 December 2026, from playing: the one jack could not be taken away from a car without wheels)
+function T.a_car_without_wheels_comes_down_onto_blocks()
+  local jack, cars = require('beamngFishing/trip/jack'), require('beamngFishing/trip/cars')
+  local to, on = jack.downTo({ z = 0.28 }, false) h.eq(to, 0) h.eq(on, false)
+  to, on = jack.downTo({ z = 0.28 }, true) h.near(to, jack.ON, 1e-9) h.eq(on, true)
+  to, on = jack.downTo({ z = 0.1, base = 0.2 }, true) h.eq(to, 0) h.eq(on, false, 'not yet as high as it would stand: back on its belly')
+  to, on = jack.downTo({ z = 0.4, base = 0.2 }, true) h.near(to, 0.2 + jack.ON, 1e-9) h.eq(on, true)
+  h.near(jack.downTo({ z = 0.4, base = 0.2 }, false), 0.2, 1e-9, 'its wheels are on by now')
+  h.near(jack.most({ base = 0.2 }), jack.UP + 0.2, 1e-9)
+  -- all of it: down, the jack taken, the car stays, the jack under it again, up, wheels on, down
+  local told, list, rec, said, busy = {}, { wheel_FL = { id = 'wheel_FL', name = 'Front left wheel', part = '' }, susp_F = { part = 'x' }, susp_R = { part = 'x' } }, { id = 'mine1' }, {}, false
+  local of, tell, isBusy, byID, height = cars.of, cars.tell, cars.busy, be.getObjectByID, be.getSurfaceHeightBelow
+  local frame = { o = vec3(0, 0, 0), x = vec3(1, 0, 0), y = vec3(0, 1, 0), z = vec3(0, 0, 1) }
+  cars.of, cars.tell, cars.busy = function() return rec end, function(_, c) told[#told + 1] = c end, function() return busy end
+  local box = { getCenter = function() return vec3(0, 0, 0.7) end, getHalfExtents = function() return vec3(0.9, 2, 0.7) end }
+  local o = { getVelocity = function() return vec3(0, 0, 0) end, getDirectionVectorUp = function() return vec3(0, 0, 1) end, getSpawnWorldOOBB = function() return box end }
+  be.getObjectByID = function() return o end
+  be.getSurfaceHeightBelow = function() return 0 end
+  local cam = core_camera
+  core_camera = { getPosition = function() return vec3(2, 0, 1.6) end, getForward = function() return vec3(-1, 0, 0) end }
+  jack.start()
+  jack.setup({ send = function() end, touch = function() end }, { frame = function() return frame end, listOf = function() return list end, say = function(t) said[#said + 1] = t end, spend = function() return true end, dev = { setin = { on = function() return {} end } } })
+  local function run(s) for _ = 1, math.ceil(s / 0.05) do jack.update(0.05) end end
+  h.eq(jack.set(7, { key = 'j' }), true) jack.pumpBy(7, 0.28) run(4) h.eq(jack.lifted(7), true)
+  busy = true jack.letDown(7) run(1) h.eq(jack.lifted(7), true, 'it is being read just then') busy = false run(5)
+  h.eq(jack.lifted(7), false) h.eq(#said, 0) h.near(jack.height(7), jack.ON, 1e-6) h.eq(told[#told], string.format('bfishShop.jack(%.3f,%.3f)', jack.ON, jack.DOWN_V), 'held, not let go of')
+  h.eq(rec.jack.blocks, true) h.eq(rec.jack.bare, nil)
+  local n = #told
+  h.eq(jack.at(7).rec.key, 'j') h.eq(jack.take(7).key, 'j') h.eq(rec.jack.bare, true) h.eq(#told, n, 'the car is told nothing') h.eq(jack.take(7), nil)
+  h.eq(jack.set(7, { key = 'k' }), true) h.eq(select(2, jack.set(7, { key = 'l' })), 'Already on a jack')
+  jack.pumpBy(7, 0.28) run(4) h.eq(jack.lifted(7), true) h.eq(rec.jack.blocks, nil)
+  list.wheel_FL.part = 'steel' jack.letDown(7) run(6) h.eq(told[#told], 'bfishShop.jack()', 'on its wheels: free') h.eq(jack.take(7).key, 'k') h.eq(jack.at(7), nil) h.eq(rec.jack, nil)
+  jack.stop()
+  cars.of, cars.tell, cars.busy, be.getObjectByID, be.getSurfaceHeightBelow, core_camera = of, tell, isBusy, byID, height, cam
+end
+
+-- What it's stood on is under its frame or its sills, not beside its mirrors.
+function T.where_a_car_is_stood_on()
+  local jack = require('beamngFishing/trip/jack')
+  local nodes, c, h = {}, { 0, 0 }, { 1.15, 2.6 }
+  for y = -2.4, 2.4, 0.4 do for _, x in ipairs({ -0.42, 0.42 }) do nodes[#nodes + 1] = { x, y, 0.45 } end end      -- (a pickup's rails)
+  nodes[#nodes + 1] = { 0.42, -1.5, 0.38 } nodes[#nodes + 1] = { 0.1, 0.9, 0.1 }                     -- (one hangs lower; something low in the middle)
+  local k = jack.corners(nodes, c, h)
+  h_ = require('helpers')
+  h_.near(k[1][1], 0.42, 1e-9) h_.near(k[1][2], -1.5, 1e-9) h_.near(k[1][3], 0.38, 1e-9) h_.near(k[2][1], -0.42, 1e-9) h_.near(k[4][3], 0.45, 1e-9) h_.eq(k[4][2] > 0, true)
+  local x, z = jack.sill(nodes, c, h, -1, 0.1) h_.near(x, -0.38, 1e-9) h_.near(z, 0.45, 1e-9)
+  h_.near(jack.corners({}, c, h)[1][3], jack.SILL, 1e-9, 'nothing known: as wide as it is')
+  local n, m = jack.stack(0.45) h_.eq(n, 2) h_.near(m, 0.225, 1e-9) n, m = jack.stack(0.19) h_.eq(n, 1) h_.near(m, 0.19, 1e-9)
+  h_ = nil
+end
+
 function T.a_car_drives_off_its_jack()
   local jack = require('beamngFishing/trip/jack')
   local j, gone, was = { x = 0.8, y = -0.4, cx = 0, cy = 0, hx = 0.9, hy = 2 }, 0, jack.gone
@@ -109,7 +160,7 @@ function T.a_lent_car_stays_whole()
   core_vehicle_manager = core_vehicle_manager or { getVehicleData = function() return nil end }
   local ok, why = pcall(shop.stuck, 1, 'bonnet')
   cars.of = of
-  assert(ok and why and why:find('lent'), tostring(why))
+  assert(ok and why and why:find('Loaner'), tostring(why))
 end
 
 function T.an_engine_says_what_it_is_and_gives()
@@ -200,10 +251,33 @@ function T.an_engine_is_not_torn_by_its_exhaust()
   shop.changed(77)
   shop.dev.ctx({ send = function() end, st = function() return {} end })
   shop.says(77, { wear = { ['/e/v6'] = { 100, 0, 0 }, ['/e/x/pipes'] = { 40, 30, 0 } } })
-  local cond, words = shop.how(77, cars.units().engine)
-  assert(cond > 0.8 and not words:find('torn'), words)
-  cond, words = shop.how(77, cars.units().exhaust)
-  assert(cond < 0.8 and words:find('torn'), words)
+  local cond, words, hurts = shop.how(77, cars.units().engine)
+  assert(cond > 0.8 and not words:find('torn'), words) h.eq(hurts, nil, 'nothing but its bar on the card')
+  cond, words, hurts = shop.how(77, cars.units().exhaust)
+  assert(cond < 0.8 and words:find('torn'), words) h.eq(hurts, 'torn')
+  h.eq(units.scrap(0.5), nil) h.eq(units.scrap(0.05), 'scrap')
+  -- (its card, the unbolter on it: how worn is the bar's to say)
+  local function at(e)
+    for i = 1, 60 do local n = debug.getupvalue(shop.gun.info, i) if n == 'bolted' then debug.setupvalue(shop.gun.info, i, e) return end end
+    error('nothing is aimed at')
+  end
+  at({ id = 77, name = 'Covet', far = 9, unit = { id = 'exhaust', name = 'Exhaust', path = '/e/x/', part = 'pipes' } })
+  local c = shop.gun.info()
+  h.eq(c.name, 'Exhaust') h.eq(c.detail, 'torn · step closer') h.eq(c.level, cond)
+  at({ id = 77, name = 'Covet', far = 0.5, unit = { id = 'exhaust', name = 'Exhaust', path = '/e/x2/', part = 'pipes2' } })
+  c = shop.gun.info()
+  h.eq(c.detail, nil, 'nothing to say but the bar') assert(c.level > 0.8)
+  at(nil)
+  -- (... and a part that lies there)
+  shop.dev.ctx({ send = function() end, st = function() return {} end, weightText = function(kg) return string.format('%.2f kg', kg) end })
+  local items = require('beamngFishing/items')
+  local get, box = items.get, { kind = 'part', data = { name = 'Transmission', kg = 42, cond = 0.08, from = 'Ibishu Covet' } }
+  items.get = function() return box end
+  c = shop.hold.card(1)
+  h.eq(c.detail, '42 kg · scrap · from an Ibishu Covet') h.eq(c.level, 0.08)
+  box.data.cond = 0.4
+  h.eq(shop.hold.card(1).detail, '42 kg · from an Ibishu Covet')
+  items.get = get
   cars.units = was
   shop.changed(77)
 end

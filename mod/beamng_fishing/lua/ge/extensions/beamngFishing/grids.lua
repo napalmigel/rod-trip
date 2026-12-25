@@ -69,7 +69,7 @@ local function onPage(car)
 end
 function M.carPage(car)
   local _, last = onPage(car)
-  return { id = M.CAR, name = 'Small things', cols = M.CAR_COLS, rows = math.max(M.CAR_ROWS, last) }
+  return { id = M.CAR, name = 'Small items', cols = M.CAR_COLS, rows = math.max(M.CAR_ROWS, last) }
 end
 
 -- Squares on it for a small thing: want ({ x, y }) if they're free, else the first free ones.

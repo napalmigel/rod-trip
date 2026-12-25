@@ -73,7 +73,7 @@ local M_stalls = nil
 local function buyer(camPos, camFwd)
   M_stalls = M_stalls or require('beamngFishing/stalls')
   local site = M_stalls.lookAt and M_stalls.lookAt(camPos, camFwd)
-  if type(site) == 'table' then return site.name or 'The market' end
+  if type(site) == 'table' then return site.name or 'Market' end
   for _, p in ipairs(pumps()) do
     local d = vec3(p.x, p.y, p.z + 0.9) - camPos
     local a = d:dot(camFwd)
@@ -94,7 +94,7 @@ local function sell(id, name)
   local it = cx.items.get(id)
   if not it then return end
   local v = M.worth(it.data, prices())
-  local label = type(it.data) == 'table' and it.data.name or (tripgear.byId[it.kind] or {}).name or 'It'
+  local label = type(it.data) == 'table' and it.data.name or (tripgear.byId[it.kind] or {}).name or 'Item'
   cx.items.remove(id)
   M.sold(it.data, v, name)
   cx.sfx.play('sell')
@@ -110,7 +110,7 @@ local looker = { order = 45, look = function(camPos, camFwd, carrying)
   local own = M.group(it.data) == 'gear'
   local now = os.clock()
   if sure and (sure.id ~= carrying or now - sure.t > M.SURE_S) then sure = nil end
-  return { name = who, detail = 'gives you $' .. v .. ' for it', keys = { { key = 'E', text = sure and 'Sure? Sell it' or 'Sell it' } }, use = function()
+  return { name = who, detail = 'pays $' .. v, keys = { { key = 'E', text = sure and 'Sure? Press again' or 'Sell' } }, use = function()
     if own and not sure then sure = { id = carrying, t = now } return end
     sure = nil
     sell(carrying, who)

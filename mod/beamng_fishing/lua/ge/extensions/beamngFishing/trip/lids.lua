@@ -48,8 +48,8 @@ end
 -- What holds a lid up, in a line. who: what the lid touched, { 'you' | 'engine', 'Bruckell Moonhawk' ... } (none: a wall, or nobody knows).
 function M.heldLine(lid, who)
   local what = lid:lower()
-  for _, w in ipairs(who) do if w == 'you' then return 'You are in the way of the ' .. what end end
-  return who[1] and string.format('The %s is in the way of the %s', who[1], what) or 'Something is in the way of the ' .. what
+  for _, w in ipairs(who) do if w == 'you' then return 'Step back: you block the ' .. what end end
+  return who[1] and string.format('The %s blocks the %s', who[1], what) or 'Something blocks the ' .. what
 end
 
 -- By their vehicles' ids; the one nearest to the lid first.
@@ -192,15 +192,16 @@ function M.looker.look(camPos, camFwd, carrying)
   local h = M.hit(camPos, camFwd, M.REACH)
   if not h then return nil end
   local l, bare = h.lid, not carrying
+  if l.kind == 'door' and l.state == 'shut' and require('beamngFishing/outing').shutTo(h.car) then return nil end      -- (for sale: beside it there's hardly anything but doors, and its price is what's wanted there)
   local what = l.name:lower()
   if l.state == 'shut' then
-    local s = { name = bare and l.name or nil, detail = nameOf(h.car) .. (l.ajar and ' · ajar' or ''), keys = { { key = 'E', text = 'Open the ' .. what } }, lid = l,
+    local s = { name = bare and l.name or nil, detail = nameOf(h.car) .. (l.ajar and ' · ajar' or ''), keys = { { key = 'E', text = 'Open ' .. what } }, lid = l,
       use = function() M.use(h.car, l.id, true) end }
     local a = bare and M.push and M.push.at(camPos, camFwd, h.car)       -- (its end, to be leaned on)
     return a and M.push.add(s, a) or s
   end
   local function shut() M.use(h.car, l.id, false) end
-  return { name = bare and l.name or nil, detail = nameOf(h.car), lid = l, keys = { { key = 'E', text = 'Shut the ' .. what } }, use = shut,
+  return { name = bare and l.name or nil, detail = nameOf(h.car), lid = l, keys = { { key = 'E', text = 'Close ' .. what } }, use = shut,
     grab = bare and function(down) if down then shut() end end or nil }
 end
 

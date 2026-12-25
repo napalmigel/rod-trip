@@ -23,7 +23,7 @@ function M.arms(kg) return math.max(M.ARMS_MIN, 1 - M.ARMS_K * math.max(0, (tonu
 
 -- Do kg more go on your back, with all kg there? nil, or why not (a kilo always does).
 function M.full(all, kg)
-  if all + kg > M.MOST_KG + 1e-6 and kg > 1 then return string.format('Your back takes no more: %d of %d kg', math.floor(all + 0.5), M.MOST_KG) end
+  if all + kg > M.MOST_KG + 1e-6 and kg > 1 then return string.format('Backpack too heavy: %d of %d kg', math.floor(all + 0.5), M.MOST_KG) end
 end
 
 local function profile() return require('beamngFishing/profile') end
@@ -52,9 +52,9 @@ end
 -- A thing into the backpack, on slot n of the hotbar (nil: the first empty one, if there is one): its id, and the slot
 -- it's on or nil; or false and why. other: kg of the tackle you have on you.
 function M.put(p, n, thing, other)
-  if thing.kind ~= 'fish' and not containers.isBox(thing.kind) and not keeps(thing) then return false, 'It does not go in there' end
-  if keeps(thing) and thing.rec.big then return false, 'Too big for your backpack' end
-  if containers.isBox(thing.kind) and M.get(p, thing.kind) then return false, 'It is in your backpack already' end
+  if thing.kind ~= 'fish' and not containers.isBox(thing.kind) and not keeps(thing) then return false, "Can't go in the backpack" end
+  if keeps(thing) and thing.rec.big then return false, 'Too big for the backpack' end
+  if containers.isBox(thing.kind) and M.get(p, thing.kind) then return false, 'Already in the backpack' end
   local kg = M.load(p) + (tonumber(other) or 0)
   local no = M.full(kg, M.mass(p, thing))
   if no then return false, no end

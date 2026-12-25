@@ -36,7 +36,7 @@ end
 
 -- A thing (kg heavy) into the tray, at want ({ c, x, y }) or anywhere: true, or false and why.
 function M.put(p, t, kg, want)
-  if not M.takes(t) then return false, 'only small tackle goes in the tray' end
+  if not M.takes(t) then return false, 'only small tackle fits the tray' end
   p.tray = type(p.tray) == 'table' and p.tray or { things = {} }
   for _, o in ipairs(t.rec.kind == 'bait' and p.tray.things or {}) do
     if o.rec.kind == 'bait' and o.rec.id == t.rec.id then
@@ -46,7 +46,7 @@ function M.put(p, t, kg, want)
     end
   end
   local slot = grids.find(p.tray, M.comps(p), t, want and want.x and { c = 'tray', x = want.x, y = want.y } or nil)
-  if not slot then return false, 'the tackle tray is full' end
+  if not slot then return false, 'no room in the tackle tray' end
   stow.unlist(p, t.rec)
   t.slot, t.kg, t.rec.lit = slot, kg, nil
   p.tray.things[#p.tray.things + 1] = t
@@ -68,7 +68,7 @@ end
 function M.shift(p, i, want)
   local t = M.things(p)[tonumber(i) or 0]
   local slot = t and grids.find(p.tray, M.comps(p), t, { c = 'tray', x = want.x, y = want.y })
-  if not slot then return false, 'It is not there any more' end
+  if not slot then return false, 'Not there any more' end
   t.slot = slot
   return true
 end

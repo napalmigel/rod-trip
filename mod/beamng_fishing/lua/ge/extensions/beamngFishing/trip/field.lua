@@ -191,7 +191,7 @@ function M.update(dt, pl, state)
       noisy = nil
     end
     local career = cx.area('career')
-    if l > 0.12 and career and career.once then career.once('field', 'Static. A battery pack burst here: bad for you, and for a car. Its dust lies where the rain left it, in hollows, in ditches, under eaves. Roads are washed clean') end
+    if l > 0.12 and career and career.once then career.once('field', 'Battery dust here: it drains your charge and stalls cars. It lies in hollows, in ditches and under eaves. Roads are clean.') end
   end
   if now.loud > 0.01 then
     cx.sfx.loop('tripField', 'fieldnoise', { near = true, volume = 0.26 * now.loud + 0.5 * now.k, pitch = 0.9 + 0.25 * now.k })

@@ -104,7 +104,9 @@ end
 M.LAST_K = 0.12             -- so far into the last one
 function M.last(l) return l.n == l.of - 1 and (l.t or 0) >= M.LAST_K end
 
-function M.words(l) return string.format('loose, %d of %d bolts', l.n, l.of) .. (l.at and l.at.out and ', the old one comes out' or '') end
+-- Its card: a word, and a dot a bolt (app.vue), the tight ones lit.
+function M.words(l) return 'loose' .. (l.at and l.at.out and ' · replaces the old one' or '') end
+function M.dots(l) return { n = l.n, of = l.of } end
 
 -- Has the car gone from under it? home, at: { x, y } then and now; speed: m/s, level.
 function M.gone(home, at, speed)
@@ -114,13 +116,13 @@ end
 -- Why it can't be set in now though it has its place there (grey), or nil. d: the unit (units.lua); lifted: the car hangs on the jack; shut: what's to be said
 -- of a lid that's shut over it, or nil (workshop.lua's shut).
 function M.wait(d, lifted, shut)
-  if d.jack and not lifted then return 'Jack it up first' end
+  if d.jack and not lifted then return 'Jack up the car first' end
   return shut
 end
 -- ... and what's to be said instead of units.place's word while something is only set in. loose: { [unit] = anything } set in there and not bolted.
 function M.instead(d, loose)
-  if loose[d.id] then return 'One is set in there already' end
-  for _, x in ipairs(units.byId.engine.drops) do if x == d.id and loose.engine then return 'Bolt the engine on first' end end
+  if loose[d.id] then return 'Another one is already in place' end
+  for _, x in ipairs(units.byId.engine.drops) do if x == d.id and loose.engine then return 'Bolt on the engine first' end end
 end
 
 -- The lid over a place, or nil. c: { x, y, z } or a vec3 (the car's own frame); lids: lids.lua's list; box(lid): { x0, x1, y0, y1 } it covers.
@@ -337,7 +339,7 @@ function M.finish(l)
   local at, why = placeOf(l.vid, l.rec, l.at.id)
   if not at then
     l.fitting, l.n = nil, 0
-    shop.say(why or 'It does not go there', 'fail')
+    shop.say(why or "Doesn't go there", 'fail')
     return
   end
   local name = at.bench and shop.lower(items.get(l.vid).data.name) or trunk.car(obj(l.vid)).name
@@ -346,7 +348,7 @@ function M.finish(l)
     if not ok then shop.say(tostring(a), 'fail') return end
     sfx.play('clunk', 1, 0.85)
     -- (what it changed, by the car's own numbers; and what came out for it)
-    shop.say(string.format('%s bolted on the %s%s%s', l.rec.name, name, does and ' · ' .. does or '', off and off[1] and ' · out: ' .. shop.lower(off[1].name) or ''), 'tick')
+    shop.say(string.format('%s bolted to the %s%s%s', l.rec.name, name, does and ' · ' .. does or '', off and off[1] and ' · removed: ' .. shop.lower(off[1].name) or ''), 'tick')
   end
   local ok
   if at.piece then ok = shop.fitSmall(l.vid, l.rec, at, l.item, on) else ok = shop.fit(l.vid, l.rec, at, l.item, on) end
@@ -369,8 +371,8 @@ end
 -- looked at with empty hands: by hand, or out again
 
 local function byHand(l)
-  return { name = l.rec.name, detail = l.fitting and 'in it goes ...' or M.words(l),
-    keys = { { key = 'LMB', text = 'hold: bolt it on by hand' }, { key = 'E', text = 'Take it out' } },
+  return { name = l.rec.name, detail = l.fitting and 'Fitting...' or M.words(l), dots = not l.fitting and M.dots(l) or nil,
+    keys = { { key = 'LMB', text = 'Hold: bolt on by hand' }, { key = 'E', text = 'Take out' } },
     grab = function(on) hand = on and l or nil rattle = 0 end,
     use = function() M.out(l) end }
 end
@@ -443,9 +445,9 @@ function M.update(dt)
       l.home = l.home or { p.x, p.y }                    -- (BeamNG.Earth's origin moved: it stands where it stood)
       l.last = vec3(M.where(l.vid, l.at, l.rec) or p)
       local low = shop.lower(l.rec.name)
-      if M.gone(l.home, { p.x, p.y }, math.sqrt(v.x * v.x + v.y * v.y)) then M.fall(l, 'The ' .. low .. ' fell out: it was only set in, not bolted')
-      elseif lifted(l.at) and not shop.jack.lifted(l.vid) then M.fall(l, 'The ' .. low .. ' fell off as the car came down')
-      elseif not there(l.vid, l.at) then M.fall(l, 'The ' .. low .. ' has nothing to sit on any more')
+      if M.gone(l.home, { p.x, p.y }, math.sqrt(v.x * v.x + v.y * v.y)) then M.fall(l, 'The ' .. low .. ' fell out: not bolted on')
+      elseif lifted(l.at) and not shop.jack.lifted(l.vid) then M.fall(l, 'The ' .. low .. ' fell off: not bolted on when the car was lowered')
+      elseif not there(l.vid, l.at) then M.fall(l, 'The ' .. low .. ' fell off: its mount is gone')
       elseif not owned(l.vid) and (p - me):length() > M.FAR_M then M.fall(l) end
     end
   end
@@ -500,7 +502,7 @@ end
 
 -- What a driver is told who sits down in a car with something only set in, or nil.
 function M.warn(vid)
-  for _, l in pairs(loose) do if l.vid == vid then return 'The ' .. shop.lower(l.rec.name) .. ' is only set in, not bolted: it falls out when you drive' end end
+  for _, l in pairs(loose) do if l.vid == vid then return 'The ' .. shop.lower(l.rec.name) .. ' is not bolted on: it falls out when you drive' end end
 end
 
 -- Records that say they sit in a car that is nowhere any more: beside you.

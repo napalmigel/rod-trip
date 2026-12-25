@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - multiplayer
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install lupa (LuaJIT)
+        run: python -m pip install --only-binary=:all: lupa==2.9
+
+      - name: Run Lua tests
+        run: python tests/run.py
+
+      - name: Run Python tests
+        run: python tools/ci_release.py test-py --skip test_launcher
+
+      - name: Check launcher version
+        run: python tools/ci_release.py check-launcher
+
+      - name: Build release zips
+        run: python tools/build.py
+
+      - name: Verify built zips
+        run: |
+          python tools/verify.py dist/beamng_fishing.zip
+          python tools/verify.py dist/RodTrip-server.zip
+
+  launcher:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Build and test launcher
+        shell: pwsh
+        run: |
+          if (-not (Test-Path launcher\build.cmd)) {
+            Write-Host "No launcher/ in this checkout; skipping."
+            exit 0
+          }
+          cmd /c launcher\build.cmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path dist\RodTripLauncher.exe)) {
+            Write-Error "launcher/build.cmd did not produce dist/RodTripLauncher.exe"
+            exit 1
+          }
+          $tmp = Join-Path $env:RUNNER_TEMP "launcher-selftest"
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          & dist\RodTripLauncher.exe --selftest $tmp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path tests\test_launcher.py) {
+            python -m unittest tests/test_launcher.py -v
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

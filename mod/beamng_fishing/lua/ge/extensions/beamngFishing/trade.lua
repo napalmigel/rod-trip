@@ -11,7 +11,7 @@ local M = {}
 -- What a pump's shop has of the goods: what goes in a car, and ice.
 M.PUMP_SELLS = { camp = true, ice = true }
 -- The goods by shelf, in this order: { name, kinds (uiBuy's) }
-M.SHELVES = { { 'Bait and ice', { bait = true, ice = true } }, { 'Rods and reels', { rod = true, reel = true } }, { 'Gear', { camp = true } }, { 'For the catch', { cooler = true, box = true } } }
+M.SHELVES = { { 'Bait and ice', { bait = true, ice = true } }, { 'Rods and reels', { rod = true, reel = true } }, { 'Camp and tools', { camp = true } }, { 'Fish containers', { cooler = true, box = true } } }
 
 -- What a thing (stow.lua's: { kind = 'fish', c }, { kind = 'gear', rec } or a container) brings: $ (0: nobody wants it), and in two words why it can't go now (nil: it can). q: the market's
 -- quote for a fish (nil: what it's worth by itself); prices: the road's (nil: 1); c: { last = your last rod, full = something is in the container }.
@@ -23,7 +23,7 @@ function M.price(t, q, prices, c)
     return b and math.max(1, math.floor(b.price * till.USED / (prices or 1) + 0.5)) or 0, c and c.full and 'not empty' or nil
   end
   if t.kind ~= 'gear' then return 0 end
-  return till.worth(t.rec, prices), c and c.last and t.rec.kind == 'rod' and 'your last' or nil
+  return till.worth(t.rec, prices), c and c.last and t.rec.kind == 'rod' and 'last one' or nil
 end
 
 -- 'fish', 'more' (parts and finds) or 'gear' (your own: asked twice about).
@@ -78,15 +78,15 @@ end
 -- Where you are with it, in words: { text, more (a second line, or nil), open, way = true (a market to be shown the way to) }. c: { name, where (the market you're at or the nearest), pump = {
 -- name, where } (on the road: the one you're at or the nearest), searching }.
 function M.line(how, c)
-  local pump = c.pump and c.pump.where and string.format('All but fish goes at a petrol pump too: %s, %s', c.pump.name, c.pump.where) or nil
-  if how == 'market' then return { text = 'You are at ' .. (c.name or 'the market'), open = true } end
+  local pump = c.pump and c.pump.where and string.format('Everything but fish also sells at %s, %s', c.pump.name, c.pump.where) or nil
+  if how == 'market' then return { text = 'At ' .. (c.name or 'the market'), open = true } end
   if how == 'pump' then
-    return { text = 'You are at ' .. (c.pump and c.pump.name or 'a petrol pump'), more = 'It buys anything but fish, and sells gear and ice.', open = true }
+    return { text = 'At ' .. (c.pump and c.pump.name or 'a gas station'), more = 'Buys everything but fish. Sells gear and ice.', open = true }
   end
-  if how == 'remote' then return { text = 'Anywhere (your setting)', open = true } end
-  if how == 'none' then return { text = 'Anywhere: this map has no market', open = true } end
-  if c.name then return { text = c.name .. ' buys' .. (c.where and ', ' .. c.where or ''), more = pump, open = false, way = true } end
-  return { text = c.searching and 'Looking for a market near you' or 'No market known yet: fish somewhere and one turns up', more = pump, open = false }
+  if how == 'remote' then return { text = 'Anywhere (Settings)', open = true } end
+  if how == 'none' then return { text = 'Anywhere (no market on this map)', open = true } end
+  if c.name then return { text = 'Nearest market: ' .. c.name .. (c.where and ', ' .. c.where or ''), more = pump, open = false, way = true } end
+  return { text = c.searching and 'Searching for a market nearby' or 'No market known yet: fish somewhere to find one', more = pump, open = false }
 end
 
 return M

@@ -10,11 +10,11 @@ M.REACH_M = 2.7            -- m: read from this near
 M.DRAW_M = 45
 M.SHOW_S = 16              -- s it stays on screen
 
-M.UNIT = { engine = 'engine', gearbox = 'gearbox', radiator = 'radiator', exhaust = 'exhaust', fueltank = 'tank', susp_F = 'front axle', susp_R = 'rear axle', wheel_FL = 'front wheel', wheel_FR = 'front wheel',
-  wheel_RL = 'rear wheel', wheel_RR = 'rear wheel', battery = 'battery', bonnet = 'bonnet', boot = 'boot lid', bumper_F = 'front bumper', bumper_R = 'rear bumper', seat_FL = 'seat', seat_FR = 'seat',
-  wing_L = 'wing', wing_R = 'wing' }
-M.AT = { roadside = { 'by the road', 'on the verge', 'half in the ditch' }, ['end'] = { 'where the track gives up', 'at the end of a track' }, lot = { 'on the car park', 'in a parking bay, very properly' },
-  station = { 'at the petrol station', 'round the back of the filling station' }, yard = { 'at the workshop', 'behind the garage' }, barn = { 'by the sheds', 'at the big shed' }, camp = { 'by the camp site' },
+M.UNIT = { engine = 'engine', gearbox = 'transmission', radiator = 'radiator', exhaust = 'exhaust', fueltank = 'tank', susp_F = 'front axle', susp_R = 'rear axle', wheel_FL = 'front wheel', wheel_FR = 'front wheel',
+  wheel_RL = 'rear wheel', wheel_RR = 'rear wheel', battery = 'battery', bonnet = 'hood', boot = 'trunk lid', bumper_F = 'front bumper', bumper_R = 'rear bumper', seat_FL = 'seat', seat_FR = 'seat',
+  wing_L = 'fender', wing_R = 'fender' }
+M.AT = { roadside = { 'by the road', 'on the shoulder', 'half in the ditch' }, ['end'] = { 'where the track gives up', 'at the end of a track' }, lot = { 'in the parking lot', 'in a parking bay, very properly' },
+  station = { 'at the gas station', 'around the back of the gas station' }, yard = { 'at the workshop', 'behind the garage' }, barn = { 'by the sheds', 'at the big shed' }, camp = { 'by the campsite' },
   water = { 'in the water, sorry', 'in the river up to its doors' } }
 
 -- (#car# this one, #km# its thousands, #other# the other one, #unit# what it has, #far# "1.2 km NE", #where# M.AT's; #wants# what this one lacks)
@@ -24,23 +24,23 @@ M.GRAMMAR = {
   stripped = { '#open# #took# #hint# #close#', '#took# #hint#' },
   abandoned = { '#open# #left# #hint# #close#', '#left# #did# #hint#', '#open# #left# #hint#' },
   laidup = { '#open# #kept# #hint# #close#', '#kept# #hint#' },
-  open = { 'To whoever has a spanner:', 'Not stolen. Not for sale either.', 'Please do not tow.', 'If you can read this, you are parked too close.', 'Hello.', 'The key is in it. Good luck.', 'This is not parking, this is giving up.',
+  open = { 'To whoever has a wrench:', 'Not stolen. Not for sale either.', 'Please do not tow.', 'If you can read this, you are parked too close.', 'Hello.', 'The key is in it. Good luck.', 'This is not parking, this is giving up.',
     'Dear next owner,', 'No need to call the number on the sticker.' },
   broke = { 'It ran for #km# thousand km and stopped on this one.', 'First the light, then the smell, then the silence.', 'The #wants# is gone. It said so for a week.', 'It is the #wants#. It is always the #wants#.',
     'It knocked. I turned the radio up. That was not the fix.', 'It overheated here, and I with it.' },
   hit = { 'There was a deer. The deer is fine.', 'It pulls to the left now. It did not before the rock.', 'The brakes were on the list.', 'I looked at the phone. There was no signal anyway.', 'It still starts. It just does not go straight.' },
   took = { 'Somebody was here before me and had better tools.', 'I took what I needed. Leave some for the next one.', 'It was whole on Monday.', 'What is left is honest metal.', 'The #wants# went first. They always know.' },
-  left = { 'Out of fuel, out of ideas.', 'It runs. I could not carry it and the bags as well.', 'I meant to come back on Friday. I did not write down which.', 'We all went in the bus.', 'The queue was longer than the tank.',
+  left = { 'Out of fuel, out of ideas.', 'It runs. I could not carry it and the bags as well.', 'I meant to come back on Friday. I did not write down which.', 'We all went in the bus.', 'The line was longer than the tank.',
     'It has #km# thousand on it and I have sixty of them in my back.' },
   kept = { 'It was going to be a project.', 'It only wants a #wants#. It has only wanted that for eleven years.', 'Covered it. The cover left.', 'It was my father\'s. He said the same.', 'Everything works that I have tried. I have not tried much.' },
-  did = { 'I walked.', 'Got a lift.', 'Slept in it one night. The back seat is better than it looks.', 'Waited an hour. Nobody.', 'Left the water, took the crisps.', 'Tried the phone. Zero bars, very stable.' },
+  did = { 'I walked.', 'Got a lift.', 'Slept in it one night. The back seat is better than it looks.', 'Waited an hour. Nobody.', 'Left the water, took the chips.', 'Tried the phone. Zero bars, very stable.' },
   hint = { '#Aother# #where#, #far# from here, still has a good #unit#.', 'If you need a #unit#: #other#, #where#, #far#.', 'There is #aother# #where#, #far#. Its #unit# is fine, I looked.', 'The #unit# in #aother# #where# is good. #far.cap#.',
     'Go #far#. #Aother#, #where#. The #unit# comes off easily.' },
   -- (a part with a name of its own: off a rare one, or one you look for)
   hint_named = { '#Aother# #where#, #far# from here, still has the #named# in it.', 'If you are after a #named#: #other#, #where#, #far#.', '#Aother# #where#, #far#. It has a #named# nobody has found yet.',
     'The #named# in #other# #where# is good, I looked. #far.cap#.', 'Go #far#. #Aother#, #where#. Take the #named#, leave the rest.' },
   hint_loose = { 'A #named# lies #where#, #far#. Nobody wants it.', 'There is a #named# #where#, #far#. I could not carry it.', 'Somebody left a #named# #where#. #far.cap#.' },
-  close = { 'Mind the wasps.', 'Take care of it.', 'The boot sticks, lift and pull.', 'Second gear is a suggestion.', 'Take the beer too.', 'Be nice to it.', 'The horn works. Nothing else, but the horn works.', '' },
+  close = { 'Mind the wasps.', 'Take care of it.', 'The trunk sticks, lift and pull.', 'Second gear is a suggestion.', 'Take the beer too.', 'Be nice to it.', 'The horn works. Nothing else, but the horn works.', '' },
 }
 
 -- Has this wreck a note? roll: 0..1.
@@ -191,7 +191,7 @@ function M.look(camPos, camFwd)
     local d = at - camPos
     local a = d:dot(camFwd)
     if a > 0.15 and a < M.REACH_M and (d - camFwd * a):length() < 0.13 + 0.04 * a then
-      got = { name = window and 'A note on the window' or 'A note under the wiper', detail = rec.full or rec.name, keys = { { key = 'E', text = 'Read it' } }, use = function() read(rec, window) end }
+      got = { name = window and 'Note on the window' or 'Note under the wiper', detail = rec.full or rec.name, keys = { { key = 'E', text = 'Read' } }, use = function() read(rec, window) end }
       return true
     end
   end)

@@ -10,15 +10,15 @@ local fight = require('beamngFishing/fight')
 -- art/shapes/beamngFishing/rod_<id>_*.dae.
 M.RODS = {
   { id = 'starter', name = 'Willow Starter', price = 0, cast = 24, strength = 1.0, give = 0.7, comes = 'penny',
-    desc = 'A bamboo rod in four pieces: soft, so it forgives a slip. Fine for roach and perch; a big carp will test it.' },
+    desc = 'A soft bamboo rod that forgives mistakes. For small fish such as roach and perch.' },
   { id = 'carbon', name = 'Carbon Pro', price = 260, cast = 34, strength = 1.45, give = 0.5, comes = 'swift',
-    desc = 'Telescopic: folds to 68 cm. Light, stiff and long-casting: pike and salmon stop being a gamble.' },
+    desc = 'Light and stiff, casts far. Strong enough for pike and salmon. Folds to 68 cm.' },
   { id = 'cat', name = 'Cat Stick', price = 480, cast = 28, strength = 1.75, give = 0.8, comes = 'ox',
-    desc = 'Thick fibreglass in three pieces. It bends to the grip before it lets a big carp or a catfish go.' },
+    desc = 'Thick, flexible fiberglass. For big carp and catfish.' },
   { id = 'deepsea', name = 'Deep Sea Master', price = 950, cast = 42, strength = 2.1, give = 0.5, comes = 'brass',
     desc = 'A heavy one-piece boat rod. Made for catfish, conger and cod.' },
   { id = 'titan', name = 'Titan Stand-Up', price = 2400, cast = 26, strength = 2.6, give = 0.5, comes = 'titan',
-    desc = 'Short, as thick as a thumb, with a gimbal butt. For the one fish everybody talks about.' },
+    desc = 'Short and very strong, with a gimbal butt. For the biggest fish.' },
 }
 
 -- kind: 'spin' (a spinning reel: hangs under the rod) or 'drum' (a drum reel: sits on top of it, the rod turned over);
@@ -28,15 +28,15 @@ M.RODS = {
 -- (tools/assets/reels.py).
 M.REELS = {
   { id = 'penny', kind = 'spin', name = 'Penny 2000', price = 0, strength = 1.0, speed = 2.2, line = 50, stick = 1.3, cast = 1.0,
-    turn = 0.70, tone = 1.0, desc = 'Tin and red paint. Little line, and a drag that sticks before it gives.' },
+    turn = 0.70, tone = 1.0, desc = 'A cheap tin reel with little line and a jerky drag.' },
   { id = 'swift', kind = 'spin', name = 'Swift 3000', price = 120, strength = 1.45, speed = 3.2, line = 90, stick = 1.12, cast = 1.1,
-    turn = 0.92, tone = 1.25, desc = 'High-geared and light: the fastest there is, for lures and for fish that turn back at you.' },
+    turn = 0.92, tone = 1.25, desc = 'Light, and the fastest reel. Best for lures and quick fish.' },
   { id = 'ox', kind = 'spin', name = 'Ox 8000', price = 240, strength = 1.75, speed = 2.2, line = 220, stick = 1.15, cast = 1.05,
-    turn = 0.95, tone = 0.8, desc = 'A big spinning reel with a power knob and 220 m of line. Slow, and it does not mind.' },
+    turn = 0.95, tone = 0.8, desc = 'A big, slow spinning reel with 220 m of line.' },
   { id = 'brass', kind = 'drum', name = "Captain's Brass", price = 420, strength = 2.1, speed = 2.5, line = 300, stick = 1.08, cast = 1.0,
-    turn = 0.75, tone = 0.7, desc = 'A brass drum reel with a star drag, older than you. Sits on top of the rod.' },
+    turn = 0.75, tone = 0.7, desc = 'A brass drum reel with a smooth star drag. Sits on top of the rod.' },
   { id = 'titan', kind = 'drum', name = 'Titan Two-Speed', price = 1300, strength = 2.6, speed = 2.8, line = 500, stick = 1.03, cast = 0.85,
-    turn = 0.85, tone = 0.6, desc = 'Half a kilometre of line and a lever drag as smooth as oil. Two kilos of it.' },
+    turn = 0.85, tone = 0.6, desc = '500 m of line and a very smooth lever drag. Weighs 2 kg.' },
 }
 
 -- pack: how many come in one purchase; rate: how keen the fish are on it (the bite wait is divided by it);
@@ -46,7 +46,7 @@ M.REELS = {
 -- most in deep water.
 M.BAITS = {
   { id = 'none', name = 'Bare hook', price = 0, pack = 0, rate = 0.5, likes = {}, others = 1,
-    desc = 'Nothing on the hook. Something might still bite.' },
+    desc = 'No bait. Few fish bite.' },
   { id = 'worm', name = 'Earthworms', price = 6, pack = 10, rate = 1.0, others = 0.8,
     likes = { roach = 1.6, perch = 1.6, bream = 1.5, tench = 1.7, chub = 1.4, btrout = 1.4, rtrout = 1.3,
       grayling = 1.8, flounder = 1.8, cod = 1.3, wels = 1.2 },
@@ -61,12 +61,12 @@ M.BAITS = {
   { id = 'shrimp', name = 'Shrimp', price = 10, pack = 8, rate = 1.1, others = 0.7,
     likes = { bass = 1.8, bream_s = 2.2, cod = 2.0, conger = 2.4, flounder = 1.6, pollock = 1.5, mullet = 1.2,
       wels = 1.6 },
-    desc = 'Sea bait: bream, cod, bass and conger come for it.' },
+    desc = 'Sea bait for bream, cod, bass and conger.' },
   { id = 'sinker', name = 'Bottom rig', price = 14, pack = 6, rate = 0.9, others = 0.45, bottom = true,
     likes = { cod = 2.8, wels = 2.6, conger = 2.8, pollock = 2.2, flounder = 1.8, bream = 1.3, tench = 1.3, carp = 1.2,
       mackerel = 0.15, garfish = 0.1, mullet = 0.3 },
     deep = { cod = true, wels = true, conger = true, pollock = true },
-    desc = 'A lead and a strip of fish on the bottom, no float. Cod, wels, conger, pollock: the deeper, the better.' },
+    desc = 'A weight and a strip of fish on the bottom, no float. For cod, wels, conger and pollock in deep water.' },
   -- (not sold: caught in a minnow trap, camp.lua / forage.lua)
   { id = 'minnow', name = 'Live minnows', price = 0, pack = 0, rate = 1.2, others = 0.3,
     likes = { pike = 3.4, zander = 3.0, perch = 2.6, bass = 2.8, wels = 2.0, salmon = 1.6, btrout = 1.8, rtrout = 1.5,
@@ -89,17 +89,17 @@ M.COOLERS = {
 -- (true) or only while it's in the water ('wet').
 M.BOXES = {
   { id = 'keepnet', name = 'Keepnet', cap = 30, maxFish = 10, mass = 1.5, price = 45, alive = 'wet',
-    desc = 'A long net you set in the water at the bank: fish in it stay alive while you fish on. Take them out by '
-      .. 'hand.' },
+    desc = 'Put it in the water at the bank: fish in it stay alive. Take them out '
+      .. 'by hand.' },
   { id = 'livewell', name = 'Livewell', cap = 15, maxFish = 6, mass = 18, price = 380, alive = true,
-    desc = 'An aerated tank of water for a pickup bed: fish stay alive in it while you drive to the market.' },
+    desc = 'A water tank for a pickup bed. Keeps fish alive on the way to the market.' },
   { id = 'freezer', name = 'Chest freezer', cap = 150, maxFish = 40, mass = 45, price = 950, temp = -18,
-    desc = 'Heavy: put it in a pickup bed or leave it somewhere. Nothing in it ever spoils.' },
+    desc = 'Fish inside never spoil. Heavy: goes on a pickup bed.' },
 }
 
 -- A bag of ice: put in a cool box or a big cooler, it holds it at its temperature until it melts (containers.lua).
 M.ICE = { name = 'Bag of ice', price = 5, kg = 2.5,
-  desc = 'Put it in the cool box or the big cooler to keep the catch cold. Melts faster the hotter it is.' }
+  desc = 'Put it in the cool box or the big cooler to keep fish cold. Melts faster in hot weather.' }
 
 M.START_MONEY = 40
 M.START_BAITS = { worm = 10 }

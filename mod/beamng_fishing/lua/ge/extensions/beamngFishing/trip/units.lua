@@ -26,33 +26,33 @@ local M = {}
 M.UNITS = {
   { id = 'engine', name = 'Engine', slot = { '^engine$', '^engine_mid$', '^engine_midengine$', '^engine_ohv$', '^engine_alt$', '^autobuggy_engine$' }, bolts = 9, heavy = true, inner = true,
     drops = { 'gearbox', 'exhaust', 'radiator', 'n2o' } },
-  { id = 'gearbox', name = 'Gearbox', slot = { '^transmission', '^%w+_transmission', '^transaxle', '^%w+_transaxle' }, bolts = 6, half = { 0.16, 0.28, 0.17 }, heavy = true, inner = true },
+  { id = 'gearbox', name = 'Transmission', slot = { '^transmission', '^%w+_transmission', '^transaxle', '^%w+_transaxle' }, bolts = 6, half = { 0.16, 0.28, 0.17 }, heavy = true, inner = true },
   { id = 'radiator', name = 'Radiator', slot = { '^radiator', '^%w+_radiator', '^burnside_radsupport', '^oilcooler' }, called = { ['^oilcooler'] = 'Oil cooler' }, bolts = 3, half = { 0.27, 0.05, 0.19 }, inner = true },
   { id = 'exhaust', name = 'Exhaust', slot = { '^exhaust', '^%w+_exhaust', '^flathead_v8_exhaust', '^downpipe', '^sbr_muffler' }, but = { '^grille_exhaust' }, bolts = 4, half = { 0.12, 0.3, 0.06 }, inner = true },
-  { id = 'silencer', name = 'Silencer', slot = { '^muffler', '^desert_muffler' }, bolts = 2, inner = true },
+  { id = 'silencer', name = 'Muffler', slot = { '^muffler', '^desert_muffler' }, bolts = 2, inner = true },
   { id = 'n2o', name = 'Nitrous kit', slot = { '^n2o_system$' }, bolts = 1.5, half = { 0.12, 0.30, 0.12 }, inner = true },
   { id = 'fueltank', name = 'Fuel tank', slot = { '^fueltank$', '^fueltank_L$' }, bolts = 4, half = { 0.30, 0.20, 0.10 }, inner = true },
   { id = 'susp_F', name = 'Front axle', slot = { '^suspension_F$' }, bolts = 8, jack = true, moves = true, bare = { 'wheel_FL', 'wheel_FR' }, under = { 'engine' } },
   { id = 'susp_R', name = 'Rear axle', slot = { '^suspension_R$' }, bolts = 8, jack = true, moves = true, bare = { 'wheel_RL', 'wheel_RR' }, under = { 'engine' } },
-  { id = 'bonnet', name = 'Bonnet', slot = { '^hood$', '^hood_early$', '^hood_popup$', '^hood_support$' }, bolts = 2, sheet = true, quick = true, lid = true },
-  { id = 'boot', name = 'Boot lid', slot = { '^trunk$', '^tailgate$', '^decklid$', '^tailgate_h', '^tailgate_wagon$' }, bolts = 2, sheet = true, quick = true, lid = true },
+  { id = 'bonnet', name = 'Hood', slot = { '^hood$', '^hood_early$', '^hood_popup$', '^hood_support$' }, bolts = 2, sheet = true, quick = true, lid = true },
+  { id = 'boot', name = 'Trunk lid', slot = { '^trunk$', '^tailgate$', '^decklid$', '^tailgate_h', '^tailgate_wagon$' }, called = { ['^tailgate'] = 'Tailgate', ['^decklid'] = 'Decklid' }, bolts = 2, sheet = true, quick = true, lid = true },
   { id = 'door_FL', name = 'Left door', slot = { '^door_F?L$', '^door_F?L_%d?[dh]' }, bolts = 3, sheet = true, quick = true, lid = true },
   { id = 'door_FR', name = 'Right door', slot = { '^door_F?R$', '^door_F?R_%d?[dh]' }, bolts = 3, sheet = true, quick = true, lid = true },
   { id = 'door_RL', name = 'Rear left door', slot = { '^door_RL', '^reardoor_L$' }, bolts = 3, sheet = true, quick = true, lid = true },
   { id = 'door_RR', name = 'Rear right door', slot = { '^door_RR', '^reardoor_R$' }, bolts = 3, sheet = true, quick = true, lid = true },
   { id = 'bumper_F', name = 'Front bumper', slot = { '^bumper_F$', '^bumper_F_early$', '^bumper_F_popup$' }, bolts = 2, sheet = true, quick = true },
   { id = 'bumper_R', name = 'Rear bumper', slot = { '^bumper_R$', '^bumper_R_early$' }, bolts = 2, sheet = true, quick = true },
-  { id = 'wing_L', name = 'Left wing', slot = { '^fender_F?L$', '^fender_L_' }, bolts = 2.5, sheet = true, quick = true },
-  { id = 'wing_R', name = 'Right wing', slot = { '^fender_F?R$', '^fender_R_' }, bolts = 2.5, sheet = true, quick = true },
+  { id = 'wing_L', name = 'Left fender', slot = { '^fender_F?L$', '^fender_L_' }, bolts = 2.5, sheet = true, quick = true },
+  { id = 'wing_R', name = 'Right fender', slot = { '^fender_F?R$', '^fender_R_' }, bolts = 2.5, sheet = true, quick = true },
   { id = 'seat_FL', name = 'Left seat', slot = { '^seat_FL$' }, bolts = 2, quick = true },
   { id = 'seat_FR', name = 'Right seat', slot = { '^seat_FR$' }, bolts = 2, quick = true },
   { id = 'seat_F', name = 'Front bench', slot = { '^seats_F$', '^seat_F$' }, bolts = 2, quick = true },
   { id = 'seat_R', name = 'Rear seat', slot = { '^seats?_R$' }, bolts = 2, quick = true },
   { id = 'headlight_L', name = 'Left headlight', slot = { '^headlight_L$', '^headlight_L_[aep]' }, bolts = 1.2 },
   { id = 'headlight_R', name = 'Right headlight', slot = { '^headlight_R$', '^headlight_R_[aep]' }, bolts = 1.2 },
-  { id = 'taillight_L', name = 'Left rear light', slot = { '^taillight_L$', '^taillight_L_[aehw]' }, bolts = 1.2 },
-  { id = 'taillight_R', name = 'Right rear light', slot = { '^taillight_R$', '^taillight_R_[aehw]' }, bolts = 1.2 },
-  { id = 'windscreen', name = 'Windscreen', slot = { '^windshield$', '^glass_F$' }, bolts = 3, quick = true },
+  { id = 'taillight_L', name = 'Left taillight', slot = { '^taillight_L$', '^taillight_L_[aehw]' }, bolts = 1.2 },
+  { id = 'taillight_R', name = 'Right taillight', slot = { '^taillight_R$', '^taillight_R_[aehw]' }, bolts = 1.2 },
+  { id = 'windscreen', name = 'Windshield', slot = { '^windshield$', '^glass_F$' }, bolts = 3, quick = true },
 }
 M.WHEELS = { FL = 'Front left wheel', FR = 'Front right wheel', RL = 'Rear left wheel', RR = 'Rear right wheel' }
 M.WHEEL_BOLTS = 2.4
@@ -161,11 +161,11 @@ end
 -- Why a unit can't come off now, or nil. lifted: the car is on the jack; sits(other): is that one bolted to it?
 function M.stuck(list, id, lifted, sits)
   local u, d = list[id], M.byId[id]
-  if not (u and d) or u.part == '' then return 'It is off already' end
-  if d.jack and not lifted then return 'The car stands on it: jack it up first' end
-  for _, b in ipairs(d.bare or {}) do if list[b] and list[b].part ~= '' then return 'The wheels come off first' end end
+  if not (u and d) or u.part == '' then return 'Already off' end
+  if d.jack and not lifted then return 'Jack up the car first' end
+  for _, b in ipairs(d.bare or {}) do if list[b] and list[b].part ~= '' then return 'Take off the wheels first' end end
   for _, b in ipairs(sits and d.under or {}) do
-    if list[b] and list[b].part ~= '' and sits(b) then return 'The ' .. list[b].name:lower() .. ' sits on it: that comes out first' end
+    if list[b] and list[b].part ~= '' and sits(b) then return 'Take out the ' .. list[b].name:lower() .. ' first' end
   end
 end
 
@@ -187,10 +187,10 @@ end
 -- What a driver should know who sits down in it: one line, or nil.
 function M.lacks(list)
   local function out(id) return list[id] and list[id].part == '' end
-  if out('engine') then return 'There is no engine in it' end
-  if out('gearbox') and list.engine then return "No gearbox in it: the engine runs, the car won't move" end
+  if out('engine') then return 'No engine' end
+  if out('gearbox') and list.engine then return "No transmission: the car won't move" end
   -- (an air-cooled one has a place for an oil cooler, an electric one a radiator's that's empty from the works)
-  if out('radiator') and list.radiator.name == 'Radiator' and list.engine and not list.engine.part:find('motor') then return 'No radiator in it: it will run hot' end
+  if out('radiator') and list.radiator.name == 'Radiator' and list.engine and not list.engine.part:find('motor') then return 'No radiator: the engine will overheat' end
 end
 
 ------------------------------------------------------------------------------------------
@@ -235,22 +235,22 @@ end
 -- p: { unit, part, tree } (a thing's record); id: the unit's place you look at (nil: its own, or the first free one).
 function M.place(list, p, id)
   local d = M.byId[p.unit]
-  if not d then return nil, 'It goes nowhere on this car' end
+  if not d then return nil, "Doesn't fit this car" end
   if d.wheel then
     local free, why = {}, nil
     for _, w in ipairs({ d.wheel, 'FL', 'FR', 'RL', 'RR' }) do
       local u = list['wheel_' .. w]
       if u and u.part == '' and (not id or id == u.id) and not has(free, u) then free[#free + 1] = u end
     end
-    if #free == 0 then return nil, id and 'There is a wheel on there' or 'It has all its wheels' end
+    if #free == 0 then return nil, id and 'Wheel already on' or 'All wheels already on' end
     for _, u in ipairs(free) do
       local axle, was = u.wheel:sub(1, 1), d.wheel:sub(1, 1)
       local tree = axle == was and p.tree or M.turn(p.tree, was, axle)
       local other = list['wheel_' .. axle .. (u.wheel:sub(2, 2) == 'L' and 'R' or 'L')]
-      if not has(u.slot.suitablePartNames, tree.chosenPartName) then why = why or 'Other wheel nuts: it does not fit this car'
-      elseif other and other.part ~= '' and other.part ~= tree.chosenPartName then why = 'Not the same as the wheel across from it'
+      if not has(u.slot.suitablePartNames, tree.chosenPartName) then why = why or "Wheel nuts don't match this car"
+      elseif other and other.part ~= '' and other.part ~= tree.chosenPartName then why = 'Must match the wheel on the other side'
       -- (the two of an axle have one place in the car's parts: with the new tyre on this one only, one of the two would turn into the other)
-      elseif other and other.part ~= '' and tyreOf(tree) and tyreOf(u.slot) and tyreOf(tree) ~= tyreOf(u.slot) then why = 'Not the same tyre as on the wheel across from it'
+      elseif other and other.part ~= '' and tyreOf(tree) and tyreOf(u.slot) and tyreOf(tree) ~= tyreOf(u.slot) then why = 'Tire must match the wheel on the other side'
       else return { id = u.id, wheel = u.wheel, path = u.path, tree = not (other and other.part ~= '') and tree or nil } end
     end
     return nil, why
@@ -259,22 +259,24 @@ function M.place(list, p, id)
   local u, e = list[p.unit], list.engine
   -- (what hangs on an engine has no place while that is out)
   local hangs = has(M.byId.engine.drops, p.unit)
-  if not u and hangs and e and e.part == '' then return nil, 'The engine goes in first' end
-  if not u or (id and id ~= u.id) then return nil, u and 'It does not go there' or 'It goes nowhere on this car' end
+  if not u and hangs and e and e.part == '' then return nil, 'Put in the engine first' end
+  if not u or (id and id ~= u.id) then return nil, u and "Doesn't go there" or "Doesn't fit this car" end
   local to
   for _, s in ipairs(u.all or { u }) do if not to and has(s.slot.suitablePartNames, p.part) then to = s end end
-  if not to then return nil, hangs and e and e.part ~= '' and u.path:sub(1, #e.path) == e.path and 'It is not for this engine' or 'It is not for this car' end
-  if u.part ~= '' then return nil, 'It fits: take the old one off first' end
+  if not to then return nil, hangs and e and e.part ~= '' and u.path:sub(1, #e.path) == e.path and "Doesn't fit this engine" or "Doesn't fit this car" end
+  if u.part ~= '' then return nil, 'Take off the old one first' end
   return { id = u.id, path = to.path, tree = p.tree }
 end
 
 ------------------------------------------------------------------------------------------
 -- its state in words
 
-M.STATES = { { 0.85, 'good as new' }, { 0.6, 'worn' }, { 0.35, 'tired' }, { 0.12, 'nearly gone' }, { -1, 'scrap' } }
+M.STATES = { { 0.85, 'like new' }, { 0.6, 'slightly worn' }, { 0.35, 'worn' }, { 0.12, 'very worn' }, { -1, 'scrap' } }
 function M.word(cond)
   for _, s in ipairs(M.STATES) do if cond >= s[1] then return s[2] end end
 end
+-- What a card says of it beside its bar: only that nothing is left of it.
+function M.scrap(cond) return cond < M.STATES[#M.STATES - 1][1] and 'scrap' or nil end
 function M.percent(cond) return string.format('%d %%', math.floor(math.max(0, math.min(1, cond)) * 100 + 0.5)) end
 
 return M

@@ -94,7 +94,7 @@ end
 -- Pin a spot: rec { name, what, place, lat, lon, level, x, y }, now (os.time). Returns the pin, or nil and why (and
 -- the pin already there when it's the same spot).
 function M.pin(p, rec, now)
-  if not located(rec) then return nil, 'No location for that spot' end
+  if not located(rec) then return nil, 'No location saved for this spot' end
   local list = M.pins(p)
   for _, s in ipairs(list) do
     local d = M.locate(s, rec)

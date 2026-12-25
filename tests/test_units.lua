@@ -1,5 +1,6 @@
 -- What a car is made of (trip/units.lua), on the game's own cars.
 local units = require('beamngFishing/trip/units')
+local versions = require('beamngFishing/trip/versions')
 local cars = require('cartrees')
 local T = {}
 
@@ -70,13 +71,13 @@ end
 
 function T.what_the_car_stands_on_needs_the_jack_and_bare_hubs()
   local l = listOf('covet')
-  assert(units.stuck(l, 'wheel_RL', false):find('jack'))
+  assert(units.stuck(l, 'wheel_RL', false):find('Jack'))
   assert(units.stuck(l, 'wheel_RL', true) == nil)
   assert(units.stuck(l, 'bonnet', false) == nil)
   assert(units.stuck(l, 'susp_F', true):find('wheels'))
   l = listOf('covet', { FL = true, FR = true })
   assert(units.stuck(l, 'susp_F', true) == nil)
-  assert(units.stuck(l, 'wheel_FL', true):find('off already'))
+  assert(units.stuck(l, 'wheel_FL', true):find('Already off'))
 end
 
 function T.a_wheel_goes_where_one_is_missing_front_or_rear()
@@ -94,9 +95,9 @@ function T.a_wheel_goes_where_one_is_missing_front_or_rear()
   assert(at.tree.chosenPartName == l.wheel_FL.slot.chosenPartName, at.tree.chosenPartName)
   assert(next(at.tree.children):find('_F_'), 'its tyre is a front one too')
   local ok, why = units.place(listOf('covet'), p)
-  assert(not ok and why == 'It has all its wheels')
+  assert(not ok and why == 'All wheels already on')
   ok, why = units.place(listOf('pickup', { FL = true }), p)
-  assert(not ok and why:find('wheel nuts'), why)
+  assert(not ok and why:find('Wheel nuts'), why)
 end
 
 function T.a_part_fits_its_own_kind_of_car_only()
@@ -109,7 +110,7 @@ function T.a_part_fits_its_own_kind_of_car_only()
   local other = listOf('pickup')
   other.radiator.part = ''
   ok, why = units.place(other, rad)
-  assert(not ok and why:find('not for this car'))
+  assert(not ok and why:find("Doesn't fit this car"))
 end
 
 function T.a_branch_is_plain_data()
@@ -165,18 +166,25 @@ function T.a_filled_slot_goes_before_an_empty_one_and_a_part_finds_the_one_it_fi
   local at = units.place(l, { unit = 'exhaust', part = 'pipes_t', tree = {} })
   assert(at and at.path == '/m_engine/m_exhaust_turbo/', 'its own slot, not the first empty one')
   local _, why = units.place(l, { unit = 'exhaust', part = 'other', tree = {} })
-  assert(why == 'It is not for this engine', why)
+  assert(why == "Doesn't fit this engine", why)
   -- with the engine out there's no place for what hangs on it, and it says so
   t.children.m_engine.chosenPartName, t.children.m_engine.children = '', nil
   l = units.list(t, 'm')
   _, why = units.place(l, { unit = 'gearbox', part = '5M', tree = {} })
-  assert(why == 'The engine goes in first', why)
-  assert(units.lacks(l) == 'There is no engine in it')
+  assert(why == 'Put in the engine first', why)
+  assert(units.lacks(l) == 'No engine')
+end
+
+-- What closes a car at its back has the game's own name: a sedan's trunk, a pickup's or a hatchback's tailgate.
+function T.the_back_by_its_own_name()
+  local function name(slot) return units.list({ children = hand({ [slot] = { slot .. '_a' } }) }, 'm').boot.name end
+  assert(name('m_trunk') == 'Trunk lid') assert(name('m_tailgate') == 'Tailgate') assert(name('m_decklid') == 'Decklid')
+  assert(versions.word('Rally Tailgate', 'rally', 'boot') == 'rally tailgate') assert(versions.word('Carbon Trunk', 'race', 'boot') == 'carbon trunk lid')
 end
 
 function T.a_car_says_what_it_lacks()
   local t = { children = hand({ m_engine = { 'v8', { m_transmission = { '' } } }, m_radiator = { '' } }) }
-  assert(units.lacks(units.list(t, 'm')):find('gearbox'))
+  assert(units.lacks(units.list(t, 'm')):find('transmission'))
   t.children.m_engine.children.m_transmission.chosenPartName = '5M'
   assert(units.lacks(units.list(t, 'm')):find('radiator'))
   t.children.m_engine.chosenPartName = 'm_motor_electric'

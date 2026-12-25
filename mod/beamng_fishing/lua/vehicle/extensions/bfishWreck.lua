@@ -5,6 +5,7 @@
 --                       up +) } ... }, flat = { 'FL', ... }, open = { 'bonnet', 'boot', 'door_FL', ... } }
 --                       Answers the game side: beamngFishing_core.tripSays('world', id, { dressed = { moved =, broken =, glass =, open = } })
 --   open(what), at()    a latch let go; how high the bonnet stands (m over shut)
+local couple = require('bfishCouple')
 local M = {}
 
 M.CREASE = 0.35            -- the share of a push that differs from node to node
@@ -40,7 +41,7 @@ local function fasten()
     local d = v.data[c.name or '']
     if type(d) == 'table' and type(d.couplerNodes) == 'table' and c.getGroupState and c.getGroupState() == 'attached' then
       for _, p in ipairs(tableFromHeaderTable(d.couplerNodes)) do
-        local a, b = beamstate.nodeNameMap[p.cid1], beamstate.nodeNameMap[type(p.cid2) == 'table' and p.cid2[1] or p.cid2]
+        local a, b = couple.nearest(p)
         if a and b then obj:attachLocalCoupler(a, b, tonumber(p.autoCouplingStrength) or 40000, M.LATCH_M, tonumber(p.autoCouplingLockRadius) or 0.005, tonumber(p.autoCouplingSpeed) or 0.2, true) end
       end
     end
@@ -77,6 +78,16 @@ local function crumple(hits, seed)
     end
   end
   if moved == 0 then return 0, 0, 0 end
+  -- (the two halves of a coupler are one piece of metal: moved alike, by the smaller of the two pushes, a subframe's rather than its body's)
+  local shut = {}
+  for _, e in ipairs(couple.pairs(nodes())) do
+    if obj:nodeLength(e[1], e[2]) <= e.start then
+      local p, q = move[e[1]] or { 0, 0, 0 }, move[e[2]] or { 0, 0, 0 }
+      local less = p[1] ^ 2 + p[2] ^ 2 + p[3] ^ 2 < q[1] ^ 2 + q[2] ^ 2 + q[3] ^ 2 and p or q
+      move[e[1]], move[e[2]] = less, less
+      shut[#shut + 1] = e
+    end
+  end
   local up, back = obj:getDirectionVectorUp(), -obj:getDirectionVector()
   local left = back:cross(up)
   for cid, d in pairs(move) do
@@ -105,7 +116,7 @@ local function crumple(hits, seed)
     end
   end
   if obj.commitLoad then
-    obj:commitLoad()
+    couple.commit(shut)
     fasten()
   end
   local glass = 0

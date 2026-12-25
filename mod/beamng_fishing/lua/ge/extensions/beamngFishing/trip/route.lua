@@ -14,7 +14,7 @@ M.MOST = 14                 -- places with those made up
 M.APART_M = 650             -- m between them (on a small map: a seventh of it)
 M.OFF_M = 60                -- m from a road at most, one that's made up
 -- What a place is called that has no name: by its kind and where on the map it lies (%s: the northern, ...). In this order they are taken.
-M.NAMES = { { 'station', 'The %s petrol station' }, { 'yard', 'The %s yard' }, { 'camp', 'The %s camp site' }, { 'barn', 'The %s barn' }, { 'lot', 'The %s car park' }, { 'water', 'The %s shore' },
+M.NAMES = { { 'station', 'The %s gas station' }, { 'yard', 'The %s yard' }, { 'camp', 'The %s campsite' }, { 'barn', 'The %s barn' }, { 'lot', 'The %s parking lot' }, { 'water', 'The %s shore' },
   { 'end', 'The end of the %s track' }, { 'cross', 'The %s crossroads' } }
 M.SIDES = { 'eastern', 'north-eastern', 'northern', 'north-western', 'western', 'south-western', 'southern', 'south-eastern' }
 

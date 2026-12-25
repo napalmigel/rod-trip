@@ -4662,6 +4662,82 @@
    }
   ]
  },
+ "bfishv_pump_dial": {
+  "name": "bfishv_pump_dial",
+  "mapTo": "bfishv_pump_dial",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "bda1d4c0-a3e7-5f05-891a-f2924194fa1d",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8632,
+     0.8388,
+     0.7605,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  ]
+ },
+ "bfishv_pump_needle": {
+  "name": "bfishv_pump_needle",
+  "mapTo": "bfishv_pump_needle",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "27bde62f-1382-5e4e-a4a9-454426597808",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.6867,
+     0.0648,
+     0.0116,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  ]
+ },
+ "bfishv_pump_red": {
+  "name": "bfishv_pump_red",
+  "mapTo": "bfishv_pump_red",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "66c77195-4c5f-596e-b369-fef314b79438",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3916,
+     0.0168,
+     0.0116,
+     1.0
+    ],
+    "metallicFactor": 0.35,
+    "roughnessFactor": 0.42
+   }
+  ]
+ },
+ "bfishv_pump_rod": {
+  "name": "bfishv_pump_rod",
+  "mapTo": "bfishv_pump_rod",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "1602007c-a4da-5739-b928-34625ce83403",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.5457,
+     0.5711,
+     0.5906,
+     1.0
+    ],
+    "metallicFactor": 0.95,
+    "roughnessFactor": 0.2
+   }
+  ]
+ },
  "bfishv_reactor_black": {
   "name": "bfishv_reactor_black",
   "mapTo": "bfishv_reactor_black",

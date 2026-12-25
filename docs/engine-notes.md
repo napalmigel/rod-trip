@@ -303,6 +303,14 @@ methods were found.
 - **A house is drawn before it has walls, and may never get them:** `roads.lua` makes a tile's houses solid only when nobody's car (or you on foot) is within 3 m of any of their boxes; the boxes lie along the
   map's axes, so a slanting house's reaches out into the street. Till then every ray goes through, and `api.collisionReady(nil, nil, 20)` stays false: a first car was put into a living room. Don't wait for it
   without an end; ask `api.loadedBuildings(x, y, r, 1)` (what's drawn) besides the rays (`trip/planet.lua`, `house`). Its trees too are drawn before they're solid, and a ray goes past a thin trunk (`tree`).
+- **What it makes solid while you're there** (read in 1.14's `roads.lua` and `trees.lua`, 24 December 2026): a wall or a deck is kept back while the player (only the one vehicle that's theirs, the walker on foot) is
+  within 3 m of its box, a kerb only while the car's middle is over it, a tree, a post or a rock not at all as far as we could find. So a parked car may get a wall through it, a rolling one a kerb under a wheel.
+  Each time it's `be:reloadCollision()` for everything: 328 times in three hours of a player's evening, some 4 s apart, 41 of them at least while they were rolling. Its own note there: wheels that roll on the
+  terrain block in that moment may be caught in it, 28 cm deep, the car stopped dead (`ROLL_MIN_MS`, `ROLL_DEFER_S`: it waits up to 30 s while you roll, but not when something is urgent).
+  On Utah `be:reloadCollision()` alone did nothing to a Moonhawk rolling at 5 and at 14 m/s (25 December 2026): it's the planet's ground block, or luck.
+- **What it costs to keep a car's shape in memory** (`bfishShop.lua`, `mind`; a Moonhawk of 5,300 joints): 0.04 ms a frame, 1.8 ms at worst. All of it at once is 13 to 27 ms, and `partCondition.getConditions()` alone 4 to 8.
+- **`onBeamNGEarthContentChanged(info)`** (`info.kinds.collision`, a box `x0, y0, x1, y1`) comes at most every 3 s, up to 3 s late, and not for trees: it's a hint, no proof. A ray that was free and isn't now is one
+  (`trip/wayout.lua`). It slows a car itself before a bridge that isn't there yet (`deckguard.lua`) and before the edge of the loaded ground (`edgeguard.lua`).
 - **It writes down its own freezes:** `perf hitch 588 ms ... | engine: Lua 561.9, RenderShadows 1.2 ... | doing: ...` in `beamng.log`: whose fault one is. The ground block's own move costs 100 to 280 ms every few hundred
   metres ("ground block swap"): that's not ours.
 - **There is ground to stand on some 400 to 700 m round you.** A car made farther off falls: 46 m in 3 s. Ask `getSurfaceHeightBelow` first.
@@ -320,6 +328,12 @@ methods were found.
 - **What works:** Vue UI apps (`app.json` + `app.vue`) and Vue routes (`ui/ui-vue/mods/.../index.js`). Absolute
   `/ui/...` image paths work. `ui_appLayouts.addApp` adds the HUD to the player's layout. The event bus unsubscribes
   on unmount.
+- **Esc closes a route by the game's own hand:** the router goes to the route's `backTarget`, whatever is on the screen, and the page's own `keydown` may never hear the key (seen with keys posted to an
+  unseen window). So what Esc means is told by the screen's going (`onUnmounted`), not by the key: `first.lua`'s `opened(false)`. `ui_router.getCurrent()` has the name in `resolved.name`; after a change
+  of route the old screen says it's gone a frame or two later.
+- **A picture without the interface** (`trip/lastlook.lua`): a render view of its own (`RenderViewManagerInstance:getOrCreateView`, as in `render/renderViews.lua`, but without hiding the interface: it isn't in it),
+  written with `view:saveToDisk(path)` after three frames; `.jpg` writes a JPEG (960 x 540: 60 kB, 8 to 9 ms). `takeScreenshot(...)` always writes a PNG, whatever its name says, and hides the interface meanwhile.
+  The interface shows it from the user folder: `/settings/...jpg?<time>`.
 - **App layout:**
   - `ui_appLayouts.addApp` writes the file and leaves the layout on the screen as it was (another table, read before): `setCurrentLayout(filename)` after it. A game state has a layout of its own (`beammp`, BeamNG.Earth's `beamngEarth`).
   - It ignores `calc()`. `left: 50%` centres by ratio.
@@ -429,6 +443,8 @@ methods were found.
   --user-path F --no-launch`, in a folder of its own) and the setting `launcherPort`: both games connect to theirs.
 - **One game, two anglers:** `beamngFishing_core.company.echo(2, 2)` plays you back to yourself, 2 m east and 2 m north, through the
   whole of the wire's format; `echo()` ends it.
+- **BeamNG.Earth's ground is solid for 250 m round the player only** (a block of 1024 m that moves with them). Farther off `getSurfaceHeightBelow` still finds ground, but a car falls through it: whatever
+  stands awake out there is lost. `setActive(0)` before that (career.lua: 210 m, world.lua: 245 m), and make a car only within it.
 - **Two games on BeamNG.Earth's planet** need a world server each (one serves one user folder): `BeamNG.Earth-....exe --no-game --no-beammp
   --keep-mod --user-dir F/b/current --cache-dir F/cache_b -- --port 47614`, and the game `-bngeport 47614` (`two_games.py` gives it).
   About 25 GB of memory for all of it: with less than 2 GB left the world servers' workers die, and the water is gone.
@@ -460,6 +476,34 @@ methods were found.
 - **Textures must be powers of two** on each side (1024 x 256, not 1024 x 300), or the model wears the words *COOK FAILED*.
 - **The game is silent while its window isn't the front one** (its title ends in *background*): record and judge sound with it in front.
 
+## The fast clock, and the physics without the game (0.41, measured 25 December 2026 on a Ryzen 5 7600X, another game running beside)
+
+- **`be:setSimulationTimeScale(x)` over 1 is a fast motion:** more physics steps for each frame drawn, never coarser ones (always 2000 a second of the game's). `simTimeAuthority.set` stops at 1: call `be`.
+  **A frame never gets more than 50 ms of it,** whatever is asked: so many times real time are at most the frames a second x 0.05. The game's own limit of 30 frames (`CppSettings.fpsLimitEnabled`) has to go first.
+- **What it gives is bounded by the cars,** not by the pictures: each car's physics and Lua fill one core. Simulated seconds a second of the wall, on Utah, all cars awake:
+
+  | Clock | 1 car | 3 cars | 10 cars | a frame's step |
+  |---|---|---|---|---|
+  | as a test window always ran (30 frames a second) | 0.9 | 1.0 | 1.0 | 33 ms |
+  | time scale 2 | 2.1 | 2.0 | 2.0 | 11 / 11 / 34 ms |
+  | 3 | 3.1 | 3.0 | 2.0 | 13 / 16 / 50 ms |
+  | 5 | 5.0 | 4.0 | 1.9 | 24 / 50 / 50 ms |
+  | 10 | 6.0 | 3.9 | 1.8 | 50 ms |
+  | speed factor 5 (below) | 6.3 | not measured | 1.8 | 5 x 50 ms |
+  With no car, only you and things in your hands, on the bare grid: 6 to 15.
+- **`be:setPhysicsSpeedFactor(n)`** draws one picture for every n steps of 50 ms: a car's Lua (`updateGFX`) still hears of each 50 ms, the game's side gets `dtSim` = n x 0.05 at once. A whole number; 0 is off. `setPhysicsDeterministic(true)` sets it to 1.
+  It gains next to nothing: the pictures weren't what took the time.
+- **The same end.** A Covet driven 14 s by one list of inputs, and one driven into a parked pickup, three times on each clock: 89.3 to 89.7 m ahead in real time, 88.5 to 90.9 on the others; 74, 75, 74 joints torn in the crash in real time, 70 to 85
+  on the others. Real time doesn't agree with itself any better. With every frame at the full 50 ms (time scale 10) three runs were the same to the last digit: that's the clock for finding a fault that comes and goes.
+- **What runs on which time:** the cars, `dtSim` and what counts by it: fast. `dtReal`, `os.clockhp()`, `core_jobsystem`'s `job.sleep`, the screens: the wall's. In the mod these are on the wall's clock: the dark before the world changes and the wait before the road
+  begins (`mode.lua`), the backpack's double click, a fish's stun, a thing's way into its place (`items.lua`), who rests (`rest.lua`), banners. `tools/dev/bench/clock.lua` gives both the simulated time while it runs, so they keep step.
+- **The bare grid** (`smallgrid`) loads in 1.4 s, Utah in 8; a road works on it too (`career.can` says no: it has no road to go, `trip.start` doesn't mind), with no wrecks and no places.
+- **The game's physics without the game:** `Bin64/console.x64.exe -userpath FOLDER file SCRIPT.lua`. `initBeamEngine(2000)`, `require('jbeam/loader').loadVehicleStage1(id, 'vehicles/covet/', config)`, `E:spawnObject2(id, dir, lpack.encode(bundle), Vector3(x, y, z))`,
+  `E:update(dt, dt)`: a stock car with all its Lua, and whatever lies in FOLDER/current/lua beside it, on a flat floor at 0. 90 to 140 MB, no window, up in 0.3 s, 3 to 5 times real time. What it can: `queueLuaCommand` in,
+  `obj:queueGameEngineLua` out, `deleteAllObjects`, `instabilityDetected`; what it can't: move or delete one car, say where it is (the car has to). What it prints comes out only at its end: write a file.
+  It is the same physics: the cars torn by 0.4.0-alpha.1's faults tear here with the same numbers as in the game (a D-Series 65 and 12 joints, a Covet in gear 16). Not the same: a Lansdale's sliding doors and a Scintilla's right one,
+  which open and shut in the game and don't here. `tools/dev/bench/cars.py`: 254 runs, 2370 s of cars, in 166 s with six programs side by side.
+
 ## Trip mode (0.41, measured 24 December 2026)
 
 - **Everything that repairs, turns upright or flies a car ends in `spawn.safeTeleport`:** the pause menu's *Repair vehicle*, the radial menu, the map's fast travel, the game's own catch of a car whose
@@ -476,6 +520,8 @@ methods were found.
   costs nothing but the memory, and `setActive(1)` takes 0.03 ms, dents and all: make cars early, show them late. `o:setMeshAlpha(0, '')` hides one while it settles.
   **Moved as it is:** `o:setClusterPosRelRot(-1, x, y, z, qx, qy, qz, qw)` (all its pieces; the turn is relative: `quatFromDir(its forward, its up):inversed() * quatFromDir(forward, up)`), then
   `o:applyClusterVelocityScaleAdd(-1, 0, 0, 0, 0)`: 0.004 ms, its nodes within 1 to 3 cm of where they were in its own frame (measured on a dented van). One that sleeps isn't moved, now or later: wake it first (unseen), move it a frame later.
+  **A bumper that still hangs on after a crash is a cluster of its own,** its last joints don't count: moved by the car's reference node alone it stayed at the wall, 25 joints torn (a Covet, 25 December 2026). `-1` takes every piece along, a
+  wheel 60 m back too; `o:getNodeClusterId(i)` tells which node is whose, and `setClusterPosRelRot(node, ...)` puts that node there and turns its piece about it (`career.lua`, `hangsOn`).
 - **A dent without a crash:** `obj:setNodePosition` for the nodes in a ball, `obj:setBeamLength(cid, rest * new / old)` for their beams, `obj:breakBeam` for the worst, `obj:commitLoad()`; then `beamstate.triggerDeformGroup(beam.deformGroup)` breaks the
   glass there. It looks as after a crash and holds still at once (`bfishWreck.lua`).
 - **A bonnet up:** the latches are controllers of the same names on every car (`hoodLatchCoupler`, `hoodCatchCoupler`; `trunkCoupler`, `tailgateCoupler`; `door_FL_coupler` or `door_L_coupler`): `controller.getController(n).detachGroup()`, then a push at its
@@ -566,6 +612,14 @@ methods were found.
   vehicleId, player)` tells of each use, and `vdata.inputActions[lnk.inputAction].onDown` names the latch's controller. In a window in the background they aim with the cursor: for a test let
   `core_camera.getLastCameraMovementType` answer `'absolute'`, then `core_vehicleTriggers.onActionEvent(0, 1, 0)` is the left mouse. Put it back after.
 - **A latch holds for one more step.** `obj:detachCoupler(node, 0)` and moving its lid in the same frame costs glass and hinges (33 torn joints on a Miramar with a door open); with a frame between, none.
+- **A joint the game moves (the steering's `hydros`, a spoiler's, a tipper's) isn't bent when its length differs:** `getBeamRestLength` has the turn of the wheel in it. Put back with `setBeamLength` it becomes straight ahead,
+  for good: the hydro multiplies the beam's own length by its `state` (`setBeamLengthRefDeformedRatio`) and does nothing while `state` is what's asked for. Write `state` down apart, the length without it
+  (`bfishShop.lua`, `turn`). Measure it as toe: the front axles (`wheels.wheels[i].node1`, `node2`) against `obj:getDirectionVector()`.
+- **`commitLoad()` opens a car's own couplers too, not only its latches** (nodes with `couplerTag` and `couplerStartRadius`; the other half has that `tag`): a Bolide's and a Scintilla's subframes, a Sunburst's struts, a semi's tail
+  lamps, a limousine's halves. `beamstate.attachedCouplers` goes on listing them. In the console's physics that alone, with nothing moved, tears a Bolide apart, and closed again in the same call nothing tears: `bfishCouple.lua`. In the
+  game itself a Bolide and a Scintilla without dents mostly come out well (12 of 14 at the first go), so the console is harsher; a dented Bolide's "Instability detected" (Magpie, 24 December 2026) hasn't been looked at in the game since.
+- **A latch may have several places to be in** (`cid2` a list: the seven notches of a semi's fifth wheel, 24 cm apart, 13 MN): take the nearest, not the first within reach.
+- **A car made anew under its driver leaves them in no vehicle at all** (`setConfigOfVehicle`, `autoEnterVehicle` false): nobody in a seat while `cars.busy(id)`.
 - **`obj:commitLoad()` opens every latch and tells no controller:** `getGroupState()` goes on saying `attached`. Ask how far its two nodes are apart. Such a latch never catches again by itself: `obj:detachCoupler` for both nodes and the
   controller's own `onCouplerDetached(node, objId, node2, 0)`, then `attachLocalCoupler`. Before letting go of a latch, `detachCoupler` too: one still being drawn together (`autoCoupling`) holds as well.
 - **A sliding door has one latch controller with two pairs** (front and back), on two pieces of metal of the same part. Its rails take a push along the car, backwards, at 6 m/s2; pushed outwards, or relieved of its weight, a bent one leaves them and
@@ -576,6 +630,10 @@ methods were found.
 - **`obj:applyClusterLinearAngularAccel` lasts one step of the physics,** not the frame: to push a car from `updateGFX`, `applyForceVectorTime(node, a * mass, dt)` on every node.
 - **What a car's node ids belong to is one making of it.** The workshop makes a car anew under the same vehicle id, and the numbers mean other nodes: keep `getVehicleData(id).vdata` beside them and compare.
 - **LuaJIT writes a number near nothing as nonsense:** `string.format('%.0f', 1e-307)` is `404813718669845023`, in the game and outside. `electrics.values.rpm` of a standing engine ends there: use `%g`, or round first.
+- **Arms and struts with `beamPrecompressionTime` are drawn to their length by the game** in a car's first half second: `beamstate.update` calls `obj:setPrecompressionRatio(cid, 1 + (beamPrecompression - 1) * t)`, by the
+  model's length and over any `setBeamLength` of yours. A bent arm put back as it was is pulled straight: a Covet's, 17.6 mm short, tore at 40 kN each time. Set the beam's own `beamPrecompression` in `v.data.beams` to
+  your length by its reference length, its time to nearly nothing, and give both back after the longest of those times (a reset goes by them).
+- **A car spawned where a walker stands** is broken by it in its first frame, from inside: a LeGran's windshield, 16 joints. Put the player beside it first.
 - **A lid moved to its place in one step** (`setNodePosition` on an open door, its triangles gone or not) tears what's round it: 70 joints on a Covet, a tail light's among them. Swung there in 0.9 s: none.
 - **A beam said to be bent is a blow to what it belongs to:** `beamstate.onBeamDeformed` counts for its `deformGroup`, and `powertrain.lua` hands what's more than last time to each device's `applyDeformGroupDamage`
   (friction of an engine, a leak in a radiator). Without that function on the device the count is taken as heard and nothing happens: taken away while a car's shape is put back, given back after.
@@ -646,6 +704,9 @@ methods were found.
 - **BeamNG.Earth's map Go** (read in 1.11's code): in one frame the origin changes (`onBeamNGEarthRebased`, `info.purpose == 'teleport'`) and the player's vehicle is held over the new place; every other vehicle keeps its
   numbers, so it would stand in the new place's ground or air: put it away in that event. Some frames later `spawn.safeTeleport(veh, pos, ..., true)` sets the player down, repaired; then `onBeamNGEarthTeleported`.
   Whoever wraps `safeTeleport` must let that through (its caller is under `beamngEarth/`: `debug.traceback()`), or the player falls.
+- **BeamNG.Earth's own map as a place to pick on** (`trip/whereto.lua`): `beamngEarth_settings.navigate(beamngEarth_settings.MAP_ROUTE)` puts the flat one up (its key may bring the round one, by the player's setting);
+  `isMapOpen()` and `beamngEarth_map3d.isActive()` say whether one is up; both close by themselves after a Go, and between the two there's a moment with neither. `api.ready()` is false from the Go till you're set down.
+  The towns round a new place are on this PC some seconds after you came there (`complete`), not before. No question of the API tells of a lake that has no beach or pier.
 - **The challenges' signs in the world** go away with `gameplay_markerInteraction.setMarkersVisibleTemporary(false)`, no setting touched; the game turns it on again after each thumbnail it renders. A challenge that's on:
   `gameplay_missions_missionManager.getForegroundMissionId()`.
 - **Paint ages lighter:** `partCondition.initConditions(nil, m, 1, looks)` with `looks` 0.35 turns a pure dark red into salmon. A red that should look old wants some green and blue in it (about 0.30, 0.10, 0.07, linear).
@@ -661,3 +722,7 @@ methods were found.
 - **A PointLight with `castShadows` 1** under a shut bonnet comes out through the real gaps and the grille; without it, it lights the cabin and the ground through the metal. Put it over the engine, not into it: its own mesh holds the
   light in. By day a small light can't be seen at any strength; additive particles can.
 - **Never delete a `ParticleData` or `ParticleEmitterData` that a node still uses:** the game goes down a moment later. A changed size of ours is seen after a restart (`motes.lua` takes the ones from before a reload).
+- **A tyre's air** (25 December 2026): `v.data.wheels[i].pressurePSI` is what its part was made with; `obj:getGroupPressure(group)` is absolute (less 101325) and not what was set: a tyre grows as it fills, so 1.0 set from flat
+  reads 0.88, one as made 0.96. Read it, don't add it up. `o:setPositionRotation` resets a car's Lua (`onReset`) and its tyres to full: what a tow moves has to get its flat ones back.
+- **Any ground, anywhere, for a measurement:** `be:setGroundModel(name, core_environment.groundModels.SNOW.cdata)` for every name in `core_environment.groundModels` makes the whole map snow at once; each one's own `cdata` puts it back.
+- **`partCondition.initConditions` on a car that has conditions** writes an error for each part; `setResetSnapshotKey(nil)` and `reset()` first, and it's quiet (bfishShop.lua's `M.condition`).

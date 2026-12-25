@@ -93,7 +93,7 @@ M.WORDS = {
   nr = { '4', '9', '12', '17', '23', '31', '44', '58' },
   khz = { '162', '183', '198', '225', '243' },
   over = { 'It is over. #after#', 'Quiet again. #after#', 'The needles are back. #after#' },
-  after = { 'Everything smells of ozone.', 'Somewhere a car alarm gives up.', 'The birds start first.', 'Your clock is eleven seconds off.', 'Nothing seems to have burnt.', 'The sky looks as if it had been nothing.' },
+  after = { 'Everything smells of ozone.', 'Somewhere a car alarm gives up.', 'The birds start first.', 'Your clock is eleven seconds off.', 'Nothing seems to have burned.', 'The sky looks as if it had been nothing.' },
 }
 
 function M.say(what, w, seed)

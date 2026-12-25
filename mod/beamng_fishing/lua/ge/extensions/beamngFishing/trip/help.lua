@@ -12,14 +12,14 @@ M.TOW_MOST = 150            -- $ for a tow on the planet, however far
 -- Why help is needed now, the worst first: a few words and an id, or nil: it isn't. c: { charge = yours 0..1, car = m to the nearest of your cars (nil: there is none here), up, dead (its engine is done for), drowned (there is water in it),
 -- fuel, battery = 0..1 (false: there's none in it; nil: not known), stands (you aren't driving) }.
 function M.why(c)
-  if c.charge and c.charge < M.CHARGE then return string.format('You have %d %% left', math.floor(100 * math.max(0, c.charge) + 0.5)), 'charge' end
-  if not c.car or c.car > M.CAR_M then return 'No car of yours is here', 'car' end
-  if c.up and c.up < M.ROOF_Z then return c.up < -0.5 and 'It lies on its roof' or 'It lies on its side', 'up' end
-  if c.dead then return c.fuel and c.fuel <= M.FUEL and 'No petrol, and its engine is done for' or 'Its engine is done for', 'engine' end
-  if c.drowned then return 'There is water in its engine', 'engine' end
-  if c.fuel and c.fuel <= M.FUEL then return 'It has no petrol left', 'fuel' end
-  if c.battery == false then return 'It has no battery', 'battery' end
-  if c.battery and c.battery <= M.BATTERY and c.stands then return 'Its battery is flat', 'battery' end
+  if c.charge and c.charge < M.CHARGE then return string.format('Your charge: %d %%', math.floor(100 * math.max(0, c.charge) + 0.5)), 'charge' end
+  if not c.car or c.car > M.CAR_M then return 'No car nearby', 'car' end
+  if c.up and c.up < M.ROOF_Z then return c.up < -0.5 and 'On its roof' or 'On its side', 'up' end
+  if c.dead then return c.fuel and c.fuel <= M.FUEL and 'Out of fuel, engine seized' or 'Engine seized', 'engine' end
+  if c.drowned then return 'Water in the engine', 'engine' end
+  if c.fuel and c.fuel <= M.FUEL then return 'Out of fuel', 'fuel' end
+  if c.battery == false then return 'No battery', 'battery' end
+  if c.battery and c.battery <= M.BATTERY and c.stands then return 'Battery flat', 'battery' end
 end
 -- Would it help to be set on the road again near by (it's stuck), or must it go where help is?
 function M.far(id) return id == 'engine' or id == 'fuel' or id == 'battery' end
@@ -39,8 +39,8 @@ function M.lift(money, prices, owed, things)
   end
   local give = {}
   if out.pay > 0 then give[#give + 1] = '$' .. out.pay end
-  if out.thing then give[#give + 1] = 'your ' .. out.thing.name:lower() end
-  out.text = #give > 0 and 'He takes ' .. table.concat(give, ' and ') .. (out.owe > 0 and ', and remembers the rest' or '') or 'You have nothing: he remembers it'
+  if out.thing then give[#give + 1] = '1 ' .. out.thing.name:lower() end
+  out.text = #give > 0 and 'Price: ' .. table.concat(give, ' and ') .. (out.owe > 0 and ', the rest next time' or '') or 'Free now, pay next time'
   return out
 end
 
@@ -52,6 +52,6 @@ function M.left(left, day)
   return 'left ' .. at .. (n == 1 and ' yesterday' or n > 1 and ', ' .. n .. ' days ago' or '')
 end
 
-function M.things(n) return n == 0 and 'nothing in it' or n == 1 and '1 thing in it' or n .. ' things in it' end
+function M.things(n) return n == 0 and 'empty' or n == 1 and '1 item' or n .. ' items' end
 
 return M

@@ -41,17 +41,39 @@ function T.aToolHasNoBodyInYourHands()
   items.AIR.somewrench = nil
 end
 
+-- (one that's held as any thing: its click puts it down, unless its own press had something better to do; and what's let go of at its place goes there)
+function T.heldAsAnyThing()
+  local under, at, put = false, nil, 0
+  local jack = { kinds = { wrench = true }, carry = true, press = function() if not under then return false end end }
+  hands.register(jack)
+  inHand = 1
+  h.eq(hands.works(), false, 'the right mouse throws it')
+  h.eq(hands.press(), false, 'put down') h.eq(hands.release(), true)
+  under = true h.eq(hands.press(), true, 'set under the car') hands.release()
+  jack.carry = function() return at == nil end
+  h.eq(hands.works(), false) at = 'place' h.eq(hands.works(), true, 'at its place the right mouse puts it down')
+  hands.unregister(jack)
+  local book = { kinds = { wrench = true }, carry = true }
+  hands.register(book) h.eq(hands.press(), false, 'a book: no work at all') hands.unregister(book)
+  local shelf = { order = 1, look = function() return { keys = {}, place = at ~= nil, use = function() put = put + 1 end } end }
+  hands.looker(shelf)
+  hands.look(nil, nil, true) h.eq(hands.place(), true) h.eq(put, 1, 'in its place')
+  at = nil hands.look(nil, nil, true) h.eq(hands.place(), false) h.eq(put, 1)
+  at = 1 hands.look(nil, nil, true) inHand = nil h.eq(hands.place(), false, 'empty hands')
+  hands.unregister(shelf)
+end
+
 function T.whatIsLookedAt()
   local used, held = 0, nil
   local far = { order = 90, look = function() return { name = 'far', keys = {} } end }
-  local near = { order = 10, look = function(_, _, carrying) return not carrying and { name = 'Filler', detail = '40 %', keys = { { key = 'E', text = 'Open it' } },
+  local near = { order = 10, look = function(_, _, carrying) return not carrying and { name = 'Filler', detail = '40 %', keys = { { key = 'E', text = 'Open' } },
     use = function() used = used + 1 end, grab = function(down) held = down end } or nil end }
   hands.looker(far) hands.looker(near)
   h.eq(hands.look(nil, nil, true), true) h.eq(hands.looking().name, 'Filler', 'the nearer one first')
   h.eq(hands.look(nil, nil, true), false, 'the same still')
   local s = {}
   hands.hud(s)
-  h.eq(s.target.detail, '40 %') h.eq(s.itemKeys[1].text, 'Open it')
+  h.eq(s.target.detail, '40 %') h.eq(s.itemKeys[1].text, 'Open')
   h.eq(hands.use(), true) h.eq(used, 1)
   h.eq(hands.grab(true), true) h.eq(held, true)
   hands.look(nil, nil, false)
@@ -65,6 +87,20 @@ function T.whatIsLookedAt()
   inHand = nil
   hands.unregister(far) hands.unregister(near)
   h.eq(hands.look(nil, nil, true), false)
+end
+
+-- What stands on a card beside its words (a part's bolts) goes to the HUD too, and one more of them tight is news.
+function T.aCardsBolts()
+  local n = 3
+  local l = { order = 10, look = function() return { name = 'Engine', detail = 'loose', dots = { n = n, of = 9 }, level = 0.63, keys = {} } end }
+  hands.looker(l)
+  h.eq(hands.look(nil, nil, true), true) h.eq(hands.look(nil, nil, true), false, 'the same still')
+  n = 4
+  h.eq(hands.look(nil, nil, true), true, 'a bolt more')
+  local s = {}
+  hands.hud(s)
+  h.eq(s.target.dots.n, 4) h.eq(s.target.dots.of, 9) h.eq(s.target.level, 0.63, 'and how worn it is')
+  hands.unregister(l) hands.look(nil, nil, true)
 end
 
 function T.aTripPutRight()

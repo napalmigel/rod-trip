@@ -8,27 +8,27 @@ local M = {}
 -- mass: the item's (kg; tools/assets/build_props.py builds the same parts, bfish_<id>)
 M.GEAR = {
   { id = 'rest', name = 'Bank stick', price = 25, mass = 0.35,
-    desc = 'Push it into the bank and set your rod in it: hands free, and the bell on the tip rings at a bite.' },
+    desc = 'Holds your rod at the bank. A bell rings when a fish bites.' },
   { id = 'lantern', name = 'Storm lantern', price = 40, mass = 1.1,
-    desc = 'A paraffin lantern. Light it at dusk and set it down by the water.' },
+    desc = 'Light for the camp. By the water it attracts night fish.' },
   { id = 'trap', name = 'Minnow trap', price = 20, mass = 0.9,
-    desc = 'Throw it in on its cord and small fish swim in. Pull it out and take them for live bait.' },
+    desc = 'Throw it in the water, wait, pull it out: small fish for live bait.' },
   { id = 'boat', name = 'Inflatable boat', price = 420, mass = 28,
-    desc = 'A 3.2 m dinghy and its outboard in a bag. Carry it to the water, inflate it, and the whole lake is yours.' },
+    desc = 'A 3.2 m dinghy with an outboard motor. Carry the bag to the water and inflate it there.' },
   { id = 'chair', name = 'Folding chair', price = 35, mass = 2.6,
-    desc = 'Set it down by the water and sit. Someone sitting still scares fewer fish: they bite sooner.' },
+    desc = 'Sit by the water: fish bite sooner.' },
   { id = 'fire', name = 'Fire bowl', price = 60, mass = 7.0,
-    desc = 'A steel bowl with a grate. Put firewood in, light it, and lay a fish on. Warm fingers feel a bite sooner.' },
+    desc = 'Burns firewood. Cook fish on the grate. Warm hands feel a bite sooner.' },
   { id = 'wood', name = 'Firewood', price = 6, mass = 3.0,
-    desc = 'A bundle of split logs: seven minutes of fire. It burns faster in the rain.' },
+    desc = 'Seven minutes of fire. Burns faster in the rain.' },
   { id = 'tent', name = 'Ridge tent', price = 140, mass = 4.5,
-    desc = 'Canvas, two poles and a sleeping bag. Pitch it, sleep till dawn or dusk. Rested, you tire a fish out sooner.' },
+    desc = 'Sleep until dawn or dusk. Rested, you tire fish out sooner.' },
   { id = 'debender', name = 'Debender', price = 90, mass = 2.4,
-    desc = 'An air hammer for a bent car: it pulls the metal back, a few creases aside. Runs on beer, likes a cigar, laughs at its work.' },
+    desc = 'An air hammer that straightens bent bodywork. Runs on beer. With a cigar it hits harder.' },
   { id = 'beer', name = 'Bottle of beer', price = 4, mass = 0.6,
-    desc = 'Not for you: for the debender. A bottle is half a minute of hammering.' },
+    desc = 'Fuel for the debender: half a minute a bottle.' },
   { id = 'cigar', name = 'Cigar', price = 6, mass = 0.05,
-    desc = 'Light it in the debender and it hits half as hard again, for three bottles or so.' },
+    desc = 'For the debender: hits 50 % harder for about three bottles of beer.' },
 }
 local tripgear = require('beamngFishing/tripgear')      -- (trip mode's own things: a line each there)
 for _, g in ipairs(tripgear.LIST) do M.GEAR[#M.GEAR + 1] = g end
@@ -104,9 +104,9 @@ end
 
 -- One out of the bag to be set down in the world: its record, or nil and why.
 function M.setDown(p, id)
-  if not byId[id] then return nil, 'No such thing' end
+  if not byId[id] then return nil, 'No such item' end
   M.normalize(p)
-  if p.camp[id] <= 0 then return nil, 'None in your bag' end
+  if p.camp[id] <= 0 then return nil, 'None in the backpack' end
   p.camp[id] = p.camp[id] - 1
   return record(p, id)
 end

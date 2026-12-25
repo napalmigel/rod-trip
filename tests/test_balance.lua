@@ -92,8 +92,8 @@ function T.distancesInWords()
   h.eq(locate.distText(15400), '15 km', 'far')
   h.eq(locate.distText(100, true), '330 ft', 'imperial: feet')
   h.eq(locate.distText(1000, true), '0.6 mi', 'imperial: miles')
-  h.eq(locate.where('Your cooler', 162.6, 162.6), 'Your cooler is 230 m away, to the north-east', 'the sentence')
-  h.eq(locate.where('Your cooler', 1, -2), 'Your cooler is right here', 'at your feet')
+  h.eq(locate.where('Your cooler', 162.6, 162.6), 'Your cooler: 230 m north-east', 'the sentence')
+  h.eq(locate.where('Your cooler', 1, -2), 'Your cooler: right here', 'at your feet')
 end
 
 function T.recoveryOnlyWhenFar()

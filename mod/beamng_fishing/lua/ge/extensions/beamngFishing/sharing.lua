@@ -20,6 +20,7 @@ local campsite = require('beamngFishing/campsite')
 local outing = require('beamngFishing/outing')
 local visuals = require('beamngFishing/visuals')
 local sfx = require('beamngFishing/sfx')
+local grip = require('beamngFishing/grip')
 local M = {}
 
 M.GIVE_M = 3.2               -- m: as far as you reach a thing out to somebody
@@ -71,7 +72,7 @@ function M.title(kind, d)
   if kind == 'pack' or kind == 'bait' then return (gear.bait(d.id) or {}).name or 'Bait' end
   if kind == 'ice' then return gear.ICE.name end
   if containers.isBox(kind) then return containers.spec(kind, d.level).name end
-  return (camp.gear(kind) or {}).name or 'Something'
+  return (camp.gear(kind) or {}).name or 'Item'
 end
 local function kindOf(look) return look.kind == 'gear' and look.rec.kind or look.kind end
 local function titleOf(t) return M.title(kindOf(t.look), t.look.c or t.look.rec or t.more) end
@@ -227,7 +228,7 @@ function acts.give(from, t)
   local want = t.r ~= nil and wants[t.r]
   local function no(why)
     company.tell(from, { a = 'no', n = t.n, why = why })
-    if want then banner(why == 'has' and 'You have one like it' or why == 'far' and 'Too far away' or 'There is no room for it here', 'fail') end
+    if want then banner(why == 'has' and 'Already owned' or why == 'far' and 'Too far away' or 'No room here', 'fail') end
   end
   if t.r ~= nil then
     wants[t.r] = nil
@@ -274,7 +275,7 @@ function acts.give(from, t)
   cx.save()
   local name = lower(M.title(rec and (d.kind == 'camp' and d.id or d.kind) or 'fish', d))
   if want then banner(nil, 'flap', 0.5)
-  else banner(string.format(free and '%s gives you: %s' or '%s put at your feet: %s', company.nameOf(from), name), 'catch', 0.5) end
+  else banner(string.format(free and '%s gave you: %s' or '%s put down for you: %s', company.nameOf(from), name), 'catch', 0.5) end
 end
 
 ------------------------------------------------------------------------------------------
@@ -362,7 +363,7 @@ function acts.use(from, t)
     local g = be:getSurfaceHeightBelow(vec3(f.centre.x, f.centre.y, f.centre.z + 0.3))
     lent[t.k] = { rec = d, pos = vec3(f.centre.x, f.centre.y, g and g > -1e5 and g or f.centre.z - 0.45), fwd = fwd, to = from }
     items.remove(t.k)
-    banner(name .. ' sits down in your chair', 'creak', 0.6)
+    banner(name .. ' sat down in your chair', 'creak', 0.6)
   else return cant('gone') end
   cx.save()
   company.tell(from, done)
@@ -525,19 +526,19 @@ local function useOf(t, who, key)
     local wood = camp.count(cx.P(), 'wood')
     local f = m.fish
     if f then
-      if f.u >= 0.95 then return 'Eat it', function() M.use(who, key, 'eat') end end
+      if f.u >= 0.95 then return 'Eat', function() M.use(who, key, 'eat') end end
       if m.hot then
         if f.turned then return nil end
-        return 'Turn it', function() M.use(who, key, 'turn') end
+        return 'Turn over', function() M.use(who, key, 'turn') end
       end
     end
-    if not m.fuel and wood > 0 then return string.format('Put wood in (%d)', wood), function() giveWood(who, key) end end
-    if m.fuel and not t.lit then return 'Light it', function() M.use(who, key, 'light') end end
-    if m.fuel and wood > 0 then return string.format('Put wood on (%d)', wood), function() giveWood(who, key) end end
+    if not m.fuel and wood > 0 then return string.format('Add wood (%d)', wood), function() giveWood(who, key) end end
+    if m.fuel and not t.lit then return 'Light', function() M.use(who, key, 'light') end end
+    if m.fuel and wood > 0 then return string.format('Add wood (%d)', wood), function() giveWood(who, key) end end
   elseif k == 'chair' then
     if t.now.up.z > 0.8 then return 'Sit down', function() M.use(who, key, 'sit') end end
-  elseif k == 'lantern' then return t.lit and 'Put it out' or 'Light it', function() M.use(who, key, 'lamp') end
-  elseif k == 'tentup' then return 'Lie down a while', campsite.sleep end
+  elseif k == 'lantern' then return t.lit and 'Put out' or 'Light', function() M.use(who, key, 'lamp') end
+  elseif k == 'tentup' then return 'Rest', campsite.sleep end
 end
 
 -- E: true if it was for them.
@@ -561,7 +562,7 @@ function M.grab()
   if not t or items.carried() then return false end
   local pl = cx.player()
   if t.held or t.used or not t.open then sorry(t.held and 'held' or t.used and 'used' or 'private', who)
-  elseif pl and pl.boat then banner('Not from in here: on foot', 'fail')
+  elseif pl and pl.boat then banner('On foot only', 'fail')
   else M.ask(who, key) end
   return true
 end
@@ -577,13 +578,13 @@ end
 local function detail(t, who)
   local m, k = t.more, t.look.kind
   if t.held then return 'in ' .. company.nameOf(who) .. "'s hands" end
-  if t.used then return 'Somebody sits in it' end
+  if t.used then return 'Seat taken' end
   if k == 'fire' then
     if m.fish then
       return (species.byId[m.fish.id].name) .. (m.fish.u >= 0.95 and ' · done' or string.format(' · %d %%', math.floor(100 * m.fish.u + 0.5))
         .. (not m.fish.turned and m.fish.u >= hearth.TURN_AT[1] and ' · turn it!' or ''))
     end
-    return t.lit and (m.hot and 'Burning' or 'Embers') or m.fuel and 'Wood in it, not lit' or 'Empty'
+    return t.lit and (m.hot and 'Burning' or 'Embers') or m.fuel and 'Not lit' or 'Empty'
   end
   if k == 'fish' and m.g and not t.look.c.junk then return cx.weightText(m.g / 1000) end
   if k == 'lantern' then return t.lit and 'Lit' or 'Out' end
@@ -595,12 +596,12 @@ function M.hud(s)
   if id then
     local t, who = theirs()
     if t then                                            -- (the left mouse's own word)
-      local text = string.format('Let go: %s %s', t.look.kind == 'fire' and 'onto' or 'into', owners(who, titleOf(t)))
+      local text = grip.put((t.look.kind == 'fire' and 'on ' or 'in ') .. owners(who, titleOf(t)))
       for _, k in ipairs(s.itemKeys or {}) do if k.key == 'LMB' then k.text = text end end
     elseif st.lookMate then
       local keys = {}
       for _, k in ipairs(s.itemKeys or {}) do if k.key ~= 'E' then keys[#keys + 1] = k end end
-      table.insert(keys, 1, { key = 'E', text = 'Give it to ' .. company.nameOf(st.lookMate) })
+      table.insert(keys, 1, { key = 'E', text = 'Give to ' .. company.nameOf(st.lookMate) })
       s.itemKeys = keys
     end
     return
@@ -612,7 +613,7 @@ function M.hud(s)
   local keys = {}
   local text = useOf(t, who, key)
   if text then keys[1] = { key = 'E', text = text } end
-  if t.open and not (t.held or t.used) then keys[#keys + 1] = { key = 'LMB', text = 'Hold: carry' }
+  if t.open and not (t.held or t.used) then keys[#keys + 1] = { key = 'LMB', text = grip.TAKE }
   elseif not text and not t.held and gift.handable(kindOf(t.look), {}) then
     keys[1] = { key = '', text = company.nameOf(who) .. ' can hand it to you' }
   end

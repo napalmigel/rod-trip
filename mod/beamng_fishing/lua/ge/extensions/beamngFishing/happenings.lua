@@ -215,7 +215,7 @@ local function over(e, res)
   end
   cx.save()
   sfx.play(res.place <= 3 and res.prize > 0 and 'gold' or 'goal')
-  cx.toast(string.format('%s of %d', events.ordinal(res.place), events.RIVALS + 1), res.prize, events.titleOf(e) .. ' is over')
+  cx.toast(string.format('%s of %d', events.ordinal(res.place), events.RIVALS + 1), res.prize, events.titleOf(e) .. ' finished')
   if res.prize > 0 then cx.note('podium') end
 end
 
@@ -245,7 +245,7 @@ function M.update(dtReal, dt)
   local pl = cx.player()
   if e and not e.seen and pl and pl.walking then       -- (a word on getting there, once)
     e.seen = true
-    cx.banner(events.titleOf(e) .. (events.isContest(e) and ': check in on your phone' or ' here'))
+    cx.banner(events.titleOf(e) .. (events.isContest(e) and ' · check in on the phone' or ' here'))
   end
   -- a trip booked: off once you sit in your car
   local trip = M.trip
@@ -278,7 +278,7 @@ function M.caught(c, at)
   if e.heat then
     local place = events.score(e, c)
     if place then
-      cx.banner(string.format('%s for the %s: you are %s', cx.weight(c.kg), events.titleOf(e):lower(), events.ordinal(place)))
+      cx.banner(string.format('%s · %s: %s place', cx.weight(c.kg), events.titleOf(e):lower(), events.ordinal(place)))
       cx.note('event')
       cx.save()
     end
@@ -290,7 +290,7 @@ function M.caught(c, at)
     cx.P().totals.earned = (tonumber(cx.P().totals.earned) or 0) + prize
     cx.save()
     sfx.play('gold')
-    cx.toast(c.name .. ' with a tag', prize, 'Tag rung in')
+    cx.toast(c.name .. ' with a tag', prize, 'Tag prize')
     cx.note('event')
   end
 end
@@ -336,7 +336,7 @@ function M.hud(s, st)
   local site = st and st.lookMarket
   local e = site and site.event and s.target and events.find(ev, site.event)
   if e then
-    s.target.detail = e.heat and 'You are checked in' or (e.prizes and string.format('First $%d · 20 minutes', e.prizes[1]))
+    s.target.detail = e.heat and 'Checked in' or (e.prizes and string.format('First $%d · 20 minutes', e.prizes[1]))
       or (#s.itemKeys > 0 and s.target.detail) or 'Event stand'
     if events.isContest(e) and not e.heat and not e.done then
       s.itemKeys = { { key = 'E', text = string.format('Check in ($%d)', e.fee) } }
@@ -350,7 +350,7 @@ end
 function M.join(id)
   local ev = E()
   local e = events.find(ev, id)
-  if not e then return false, 'It is over' end
+  if not e then return false, 'Event over' end
   for _, o in ipairs(ev.list) do if o.heat then return false, 'One contest at a time' end end
   local ok, why = events.canJoin(e, here(), cx.P().money, now())
   if not ok then return false, why end
@@ -359,22 +359,22 @@ function M.join(id)
   events.join(e)
   cx.save()
   sfx.play('goal')
-  cx.banner('Checked in: 20 minutes, starting now')
+  cx.banner('Checked in · 20 minutes from now')
   return true
 end
 
 function M.gps(id)
   local e = events.find(E(), id)
   local api = cx.earth('gps')
-  if not (e and e.lat and api) then return false, 'The GPS needs BeamNG.Earth' end
+  if not (e and e.lat and api) then return false, 'GPS works only on BeamNG.Earth' end
   local ok, why = api.gpsSet(e.lat, e.lon, e.place)
-  return ok == true, ok and e.place or (why or 'The GPS has no route there')
+  return ok == true, ok and e.place or (why or 'No route found')
 end
 
 -- A far one: you go there in your car, with all that's in it, once you sit in it (again: called off).
 function M.travel(id)
   local e = events.find(E(), id)
-  if not (e and e.lat and cx.earth('teleport')) then return false, 'Travel needs BeamNG.Earth' end
+  if not (e and e.lat and cx.earth('teleport')) then return false, 'Travel works only on BeamNG.Earth' end
   if M.trip and M.trip.id == id then M.trip = nil return true end
   M.trip = { id = id, at = clock }
   return true
@@ -415,7 +415,7 @@ function M.view()
   table.sort(out.list, function(a, b) if a.km ~= b.km then return a.km < b.km end return a.id < b.id end)
   for i, r in ipairs(ev.results) do
     out.results[i] = { title = r.title, where = r.where, place = events.ordinal(r.place), of = r.of, prize = r.prize,
-      score = r.count and (r.score .. ' fish') or (r.score > 0 and cx.weight(r.score) or 'nothing'), ago = spots.ago(t - r.time) }
+      score = r.count and (r.score .. ' fish') or (r.score > 0 and cx.weight(r.score) or 'no fish'), ago = spots.ago(t - r.time) }
   end
   return out
 end

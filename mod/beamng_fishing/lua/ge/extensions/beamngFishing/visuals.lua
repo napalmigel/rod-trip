@@ -17,13 +17,16 @@ local materialsLoaded = false
 local C_LINE = ColorF and ColorF(0.95, 0.95, 0.9, 0.85)
 local C_LINE_TIGHT = ColorF and ColorF(1, 0.4, 0.3, 0.95)
 
+-- One of each file's materials: with another map the game throws all of them away, and what's made then has none (orange). So they're looked for, not remembered.
+M.ONE_OF = { [M.MATERIALS] = 'bfish_box_blue', [M.PACKED_MATERIALS] = 'bfishv_reactor_yellow' }
+
 function M.loadMaterials()
-  if materialsLoaded then return end
-  materialsLoaded = true
-  if loadJsonMaterialsFile then
-    pcall(loadJsonMaterialsFile, M.MATERIALS)
-    pcall(loadJsonMaterialsFile, M.PACKED_MATERIALS)
+  if not loadJsonMaterialsFile then return end
+  local find = scenetree and scenetree.findObject
+  for file, name in pairs(M.ONE_OF) do
+    if find and not scenetree.findObject(name) or not find and not materialsLoaded then pcall(loadJsonMaterialsFile, file) end
   end
+  materialsLoaded = true
 end
 
 local function getObj(key, shape)

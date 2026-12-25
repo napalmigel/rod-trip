@@ -36,7 +36,7 @@ M.LIST = {
   { id = 'conger',  name = 'Conger eel',      kinds = { sea = true }, kg = { 2.0, 8.0, 50.0 },    power = 1.3, depth = 2.0, weight = 3,  hours = 'night' , len = 1.4, price = 9, minPrice = 25 },
   -- what else comes up on a hook (anywhere, any time; it barely pulls)
   { id = 'boot',    name = 'Old boot',        kinds = { sea = true, lake = true, river = true }, kg = { 0.4, 0.7, 1.2 }, power = 0.3, depth = 0, weight = 2, junk = true, len = 1, price = 0, minPrice = 1 },
-  { id = 'tyre',    name = 'Car tyre',        kinds = { sea = true, lake = true, river = true }, kg = { 6.0, 9.0, 14.0 }, power = 0.25, depth = 0, weight = 1, junk = true, len = 1, price = 0, minPrice = 3 },
+  { id = 'tyre',    name = 'Car tire',        kinds = { sea = true, lake = true, river = true }, kg = { 6.0, 9.0, 14.0 }, power = 0.25, depth = 0, weight = 1, junk = true, len = 1, price = 0, minPrice = 3 },
 }
 M.byId = {}
 for _, s in ipairs(M.LIST) do M.byId[s.id] = s end

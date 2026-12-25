@@ -152,9 +152,9 @@ function M.lighter(s, run)
 end
 
 M.WORDS = {
-  charge = { { 0.75, 'Fully charged' }, { 0.4, 'Good for a while' }, { M.LOW, 'Peckish' }, { M.FLICKER, 'Low' }, { 0, 'Nearly out' } },
-  oil = { { 0.7, 'Smooth' }, { M.SQUEAK, 'Fine' }, { M.DRY, 'Squeaky' }, { 0, 'Bone dry' } },
-  rust = { { 0.7, 'Rusted through' }, { M.RUST_SHOW, 'Rusty' }, { 0.08, 'A few spots' }, { 0, 'Shiny' } },
+  charge = { { 0.75, 'Fully charged' }, { 0.4, 'Good' }, { M.LOW, 'Medium' }, { M.FLICKER, 'Low' }, { 0, 'Almost empty' } },
+  oil = { { 0.7, 'Smooth' }, { M.SQUEAK, 'Fine' }, { M.DRY, 'Squeaky' }, { 0, 'Dry' } },
+  rust = { { 0.7, 'Very rusty' }, { M.RUST_SHOW, 'Rusty' }, { 0.08, 'Slightly rusty' }, { 0, 'No rust' } },
 }
 function M.word(what, v)
   for _, w in ipairs(M.WORDS[what]) do if v >= w[1] then return w[2] end end
@@ -184,7 +184,7 @@ end
 
 -- ... and what you read when you wake from a doze in a car: hour (0..24, nil: unknown), battery: the car's (0..1, nil: unknown), roll: 0..1.
 M.DREAMS = { 'ELECTRIC PERCH', 'A ROAD WITHOUT END', 'SOMEBODY ELSE\'S BOOTS', 'NONE FITTED', 'RAIN ON A TIN ROOF', 'A WARM SOCKET', 'THE SEA, PROBABLY', 'A PIKE, IT WAS TALKING', 'CLASSIFIED', 'THE WAREHOUSE AGAIN', 'STATIC',
-  'A PETROL STATION, OPEN', 'FALLING, FROM A SHELF', 'YOU HAD FINGERS' }
+  'A GAS STATION, OPEN', 'FALLING, FROM A SHELF', 'YOU HAD FINGERS' }
 function M.wakeLines(s, hour, battery, roll)
   local out = {}
   if hour then out[1] = { 'HOUR', string.format('%02d:%02d', math.floor(hour), math.floor(hour * 60) % 60) } end

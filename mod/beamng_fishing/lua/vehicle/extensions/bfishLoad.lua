@@ -30,12 +30,31 @@ function M.share(nodes, loads)
   return out
 end
 
--- The nodes that can carry something: the body's, a frame's, a bed's; not a wheel, a lid, a bumper, an engine.
+-- The nodes something is latched or coupled to: a lid's catch, a door's, a hitch. Two that are caught share one mass in the engine, the mean of theirs: a few grams more on one of them,
+-- and the latch tears (seen on a Cherrier FCV: its tailgate sprang open over a booklet).
+local function caught()
+  local out = {}
+  local names = beamstate and beamstate.nodeNameMap or {}
+  for _, n in pairs(v.data.nodes) do if n.tag or n.couplerTag then out[n.cid] = true end end
+  for _, d in pairs(v.data) do
+    if type(d) == 'table' and type(d.couplerNodes) == 'table' then
+      local ok, list = pcall(tableFromHeaderTable, d.couplerNodes)
+      for _, p in ipairs(ok and list or {}) do
+        for _, one in ipairs({ p.cid1, p.cid2 }) do
+          for _, name in ipairs(type(one) == 'table' and one or { one }) do if names[name] then out[names[name]] = true end end
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- The nodes that can carry something: the body's, a frame's, a bed's; not a wheel, a lid, a bumper, an engine, nor one that a latch holds.
 local function bearers()
-  local good, any = {}, {}
+  local good, any, held = {}, {}, caught()
   for _, n in pairs(v.data.nodes) do
     local part = tostring(n.partOrigin or ''):lower()
-    if n.pos and not n.wheelID and part ~= '' and not part:find('wheel') and not part:find('tire') and not part:find('occupant') then
+    if n.pos and not n.wheelID and not held[n.cid] and part ~= '' and not part:find('wheel') and not part:find('tire') and not part:find('occupant') then
       local p = { n.cid, n.pos.x, n.pos.y, n.pos.z }
       any[#any + 1] = p
       if (part:find('body') or part:find('frame') or part:find('bed') or part:find('chassis')) and not part:find('glass') then good[#good + 1] = p end

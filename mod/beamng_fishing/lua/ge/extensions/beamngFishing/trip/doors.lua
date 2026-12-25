@@ -14,15 +14,15 @@ M.SAY_S = 2.5               -- s between two of these lines
 M.STEP_M = 25               -- m: the game puts you beside a car you get out of with the same teleport; farther than this it's flying
 M.SPOT_M = 1.5              -- m: ... and a car that has gone wild back on its spot (its physics blew up: let it)
 
-M.OUT = ' (Rather have it all? The phone, K: Settings, Life on the road.)'
+M.OUT = ' To switch it off: phone (K), Settings.'
 M.WORDS = {
-  car = 'Out here you only have what you find. The next car is standing by the road somewhere.',
-  parts = 'No parts out of a menu out here. They come off another car, by hand.',
-  reset = 'What is bent stays bent until you mend it. Stuck? The phone (K), Road: a tow.',
-  switch = 'That car is over there and you are here. Walk.',
-  fly = 'No flying out here. The road goes there too.',
-  race = 'Nobody is left to race.',
-  traffic = 'Everybody has left. There is no traffic to switch on.',
+  car = 'Life on the road: no vehicle selector. Find cars by the road.',
+  parts = 'Life on the road: no parts menu. Take parts off other cars.',
+  reset = 'Life on the road: no reset. Repair the car by hand. Stuck? Phone (K), Help.',
+  switch = 'Life on the road: no switching cars. Walk to the other car.',
+  fly = 'Life on the road: no teleport. Drive there.',
+  race = 'Life on the road: no challenges.',
+  traffic = 'Life on the road: no traffic.',
 }
 -- the game's actions that are shut: which word, and car: told only at the wheel
 M.SHUT = {
@@ -37,6 +37,8 @@ M.SHUT = {
   forceField = {}, funBoom = {}, funBreak = {}, funExtinguish = {}, funFire = {}, funHinges = {}, funTires = {}, funRandomTire = {}, latchesOpen = {},
   latchesClose = {}, funBoost = {}, funBoostBackwards = {}, funFling = {}, funFlingDownward = {},
 }
+-- the keys that set a car back: with one of them it's set free, when it's stuck (wayout.lua)
+M.RESET = { reset_physics = true, recover_vehicle = true, recover_vehicle_alt = true, recover_to_last_road = true }
 -- the pages of the menus, by how their name begins
 M.PAGES = { { 'pause.vehicleSelector', 'car' }, { 'pause.vehicle.vehicleSelector', 'car' }, { 'pause.vehicle.configurationcombined', 'parts' },
   { 'pause.vehicle.tuning', 'parts' }, { 'pause.vehicle.paint', 'parts' }, { 'pause.vehicle.packs', 'parts' }, { 'garagemode', 'parts' },
@@ -96,6 +98,7 @@ end
 
 local say = nil             -- fn(text): a line to the player
 local ours = nil            -- fn(vehicle id) -> 'car', 'you' or nil
+local refuel = nil          -- fn(vehicle id) -> true: its tank filled and paid
 local shut = false
 local pushed = {}           -- our maps on now
 local saidAt = -1e9
@@ -199,6 +202,40 @@ local function unwrap()
   teleport = nil
 end
 
+-- The game's own refuelling at a gas station: from the car it's paid (o.refuel); on foot its card would stand beside our pump's, and fill you.
+local pumpWas, cardWas = nil, nil
+local function wrapPump(on)
+  local g, m = rawget(_G, 'freeroam_gasStations'), rawget(_G, 'ui_missionInfo')
+  if on and type(g) == 'table' and g.refuelCar and not pumpWas then
+    pumpWas = g.refuelCar
+    g.refuelCar = function(st, types, veh, ...)
+      local what = shut and veh and ours and ours(veh:getId())
+      if what == 'car' and refuel and refuel(veh:getId()) then return end
+      if what == 'you' then return end
+      return pumpWas(st, types, veh, ...)
+    end
+    M.pumpWrapper = g.refuelCar
+  elseif not on and pumpWas then
+    if type(g) == 'table' and g.refuelCar == M.pumpWrapper then g.refuelCar = pumpWas end
+    pumpWas = nil
+  end
+  if on and type(m) == 'table' and m.openActivityAcceptDialogue and not cardWas then
+    cardWas = m.openActivityAcceptDialogue
+    m.openActivityAcceptDialogue = function(list, ...)
+      local v = shut and getPlayerVehicle(0)
+      if v and ours and ours(v:getId()) == 'you' and type(list) == 'table' then
+        for i = #list, 1, -1 do local s = list[i].sorting if s and s.type == 'gasStation' then table.remove(list, i) end end
+        if #list == 0 then return end
+      end
+      return cardWas(list, ...)
+    end
+    M.cardWrapper = m.openActivityAcceptDialogue
+  elseif not on and cardWas then
+    if type(m) == 'table' and m.openActivityAcceptDialogue == M.cardWrapper then m.openActivityAcceptDialogue = cardWas end
+    cardWas = nil
+  end
+end
+
 -- A move of the trip's own, which the shut teleport lets through.
 function M.move(fn, ...)
   letThrough = true
@@ -208,13 +245,14 @@ function M.move(fn, ...)
   return ok, a
 end
 
--- Shut them all. o: { say = fn(text), ours = fn(vehicle id) -> 'car' (the trip's), 'you' (the walker) or nil }
+-- Shut them all. o: { say = fn(text), ours = fn(vehicle id) -> 'car' (the trip's), 'you' (the walker) or nil, refuel = fn(vehicle id) -> true: paid and done }
 function M.close(o)
-  say, ours, shut, told, saidAt = o.say, o.ours, true, false, -1e9
+  say, ours, refuel, shut, told, saidAt = o.say, o.ours, o.refuel, true, false, -1e9
   filter(true)
   bind()
   map(M.MAP, true)
   wrap()
+  wrapPump(true)
 end
 
 -- The game's signs for its challenges in the world: theirs to show again when the road is left (no setting of the player's is touched).
@@ -236,7 +274,8 @@ function M.open()
   map(M.MAP, false)
   map(M.CAR_MAP, false)
   unwrap()
-  say, ours = nil, nil
+  wrapPump(false)
+  say, ours, refuel = nil, nil, nil
 end
 
 function M.isShut() return shut end

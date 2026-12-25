@@ -269,7 +269,7 @@ function M.comps(zones, litres)
       if c.bed == nil then c.bed = id == 'boot' and not blind and c.y1 - c.y0 >= M.BED_M end
       c.low = math.huge
       for _, z in ipairs(c.zones) do c.low = math.min(c.low, z.low or z.floor) end
-      c.name = id == 'back' and 'Back seat' or id == 'front' and 'Front seat' or c.bed and 'Load bed' or 'Boot'
+      c.name = id == 'back' and 'Back seat' or id == 'front' and 'Front seat' or c.bed and 'Load bed' or 'Trunk'
       out[#out + 1] = c
     end
   end

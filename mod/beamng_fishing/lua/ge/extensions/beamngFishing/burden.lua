@@ -32,7 +32,7 @@ function M.update(dt, p, walker, roadOn, say)
   local k, all = M.k(p)
   if all > pockets.CARRY_KG + 0.5 and not over then
     over = true
-    say(string.format('%d kg on you: over %d it slows you down', math.floor(all + 0.5), pockets.CARRY_KG))
+    say(string.format('Overloaded: %d kg · over %d kg you walk slower', math.floor(all + 0.5), pockets.CARRY_KG))
   elseif all < pockets.CARRY_KG - 3 then over = false end
   if roadOn then told = nil return end
   k = math.floor(k * 20 + 0.5) / 20

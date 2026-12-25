@@ -184,13 +184,14 @@ end
 
 -- Why one can't be had or put on now, or nil.
 function M.stuck(vid, id)
-  if (shop.cars.of(vid) or {}).owner == 'lent' then return "It's only lent to you: leave it whole" end
+  if (shop.cars.of(vid) or {}).owner == 'lent' then return "Loaner: parts can't be taken off" end
+  if (shop.cars.of(vid) or {}).owner == 'sale' then return 'For sale: buy first' end
   local c = M.of(vid)
   if c and c.bench then
-    if pieces.kind(id).id == 'tyre' and not M.twin(c.rec, lying(vid)) then return 'The other ' .. AXLE[tostring(c.rec.unit):match('^wheel_([FR])') or 'F'] .. ' wheel has to lie here too' end
+    if pieces.kind(id).id == 'tyre' and not M.twin(c.rec, lying(vid)) then return 'Needs: the other ' .. AXLE[tostring(c.rec.unit):match('^wheel_([FR])') or 'F'] .. ' wheel, lying here' end
     return nil
   end
-  return c and pieces.stuck(c.list, shop.listOf(vid), id, M.how(vid)) or not c and 'It is gone' or nil
+  return c and pieces.stuck(c.list, shop.listOf(vid), id, M.how(vid)) or not c and 'Not there any more' or nil
 end
 
 -- Where a piece's places are (the car's frame): by its own nodes, else by those its meshes hang on (a steering wheel is a `prop`, on one node); {}: nowhere to be seen.
@@ -271,13 +272,12 @@ function M.told(d, part, name, set)
   return #s > 34 and s:sub(1, 31):gsub('%s+%S*$', '') .. ' ...' or s
 end
 
+-- What it is, by its own name (nil: nothing to add), and how worn, 0..1.
 function M.word(vid, p)
   local c = M.of(vid)
-  if not c then return '' end                          -- (it lies there anew, or it's gone, since the eyes met it)
+  if not c then return nil end                         -- (it lies there anew, or it's gone, since the eyes met it)
   local v = not c.bench and data(vid)
-  local s = v and M.told(v.vdata, p.part, p.name, #p.paths > 1)
-  local cond = condOf(vid, p)
-  return (s and s .. ' · ' or '') .. units.percent(cond) .. ', ' .. units.word(cond)
+  return v and M.told(v.vdata, p.part, p.name, #p.paths > 1) or nil, (condOf(vid, p))
 end
 
 -- One of them as a thing: its record, from the car it's on.
@@ -342,7 +342,7 @@ local function atBench(id, p, part, own, e, done)
   local c = M.of(id)
   local why = M.stuck(id, p.id)
   if why then done(nil, why) return false end
-  if not shop.claim(id) then done(nil, 'One thing at a time') return false end
+  if not shop.claim(id) then done(nil, 'Please wait') return false end
   local was, name, hp = p.part ~= '' and M.partOf(id, p) or nil, c.rec.name, c.rec.hp
   local puts, lost_ = pieces.put(c.model, c.tree, p, part, own)
   local branch = puts and pieces.branch(c.inside, puts)
@@ -352,7 +352,7 @@ local function atBench(id, p, part, own, e, done)
   local ok = branch and rebranch(id, branch, p.id, e, empty)
   if ok and two then rebranch(two, deepcopy(branch), p.id, e, empty) end
   shop.release(id)
-  if not ok then done(nil, puts and 'It does not go together' or lost_ or 'It does not go together') return false end
+  if not ok then done(nil, puts and "Doesn't fit together" or lost_ or "Doesn't fit together") return false end
   if was then
     local item, r = shop.lay(was)
     done(r, item, {}, hp and rec.hp and hp ~= rec.hp and string.format('%d -> %d hp', hp, rec.hp) or nil)
@@ -364,10 +364,10 @@ end
 -- Off the car: done(its record, its item, what came with it) or done(nil, why).
 function M.takeOff(vid, id, done)
   local c, p = M.of(vid), M.get(vid, id)
-  local why = not (c and p and p.part ~= '') and 'It is off already' or M.stuck(vid, id)
+  local why = not (c and p and p.part ~= '') and 'Already off' or M.stuck(vid, id)
   if why then done(nil, why) return false end
   if c.bench then return atBench(vid, p, '', nil, nil, done) end
-  if not shop.claim(vid) then done(nil, 'One thing at a time') return false end
+  if not shop.claim(vid) then done(nil, 'Please wait') return false end
   local rec = M.partOf(vid, p)
   local puts, gone = pieces.put(c.model, c.tree, p, '')
   local more = lost(vid, gone)
@@ -409,7 +409,7 @@ function M.place(vid, rec, id)
   if c.bench then return nil, why end
   if not at then
     -- (it's had on the bench only: the place is there, the car isn't it)
-    if k and k.at == 'bench' then why = k.id == 'tyre' and 'Tyres go on wheels that lie on the ground' or k.id == 'block' and 'It goes into an engine that is out, on the ground' or 'It goes on a gearbox that is out, on the ground' end
+    if k and k.at == 'bench' then why = k.id == 'tyre' and 'Needs: a loose wheel on the ground' or k.id == 'block' and 'Needs: the engine out, on the ground' or 'Needs: the transmission out, on the ground' end
     return nil, why
   end
   local p = pieces.get(c.list, at.id)
@@ -430,7 +430,7 @@ end
 -- On the car, its last nut done: done(true, answer, what it changed) or done(false, why). gone(): the thing itself may go.
 function M.fit(vid, rec, at, gone, done)
   local c, p, v = M.of(vid), M.get(vid, at.id), data(vid)
-  local why = not p and 'It goes nowhere on this car' or M.stuck(vid, at.id)
+  local why = not p and "Doesn't fit this car" or M.stuck(vid, at.id)
   if why then done(false, why) return false end
   local to = at.parts[at.path]
   if c.bench then
@@ -441,7 +441,7 @@ function M.fit(vid, rec, at, gone, done)
   end
   local puts, off = pieces.put(c.model, c.tree, p, to.chosenPartName, to.children and to or nil)
   if not puts then done(false, off) return false end
-  if not shop.claim(vid) then done(false, 'One thing at a time') return false end
+  if not shop.claim(vid) then done(false, 'Please wait') return false end
   local more = lost(vid, off)
   if p.part ~= '' then table.insert(more, 1, M.partOf(vid, p)) end
   local was, power = pieces.numbers(v.vdata, p.path), nil
@@ -489,7 +489,7 @@ end
 function M.lacks(vid)
   local c = M.of(vid)
   local s = c and M.lacking(c.list, shop.listOf(vid))
-  return s and 'No ' .. (s == 'ECU' and s or s:lower()) .. ' on the engine: it will not start' or nil
+  return s and 'No ' .. (s == 'ECU' and s or s:lower()) .. ": the engine won't start" or nil
 end
 
 function M.setup(x, w)

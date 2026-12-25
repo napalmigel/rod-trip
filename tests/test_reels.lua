@@ -95,7 +95,7 @@ end
 function T.aReelOnAnotherRod()
   local p = profile.new()
   h.eq(profile.reelOn(p), 'penny', 'as it came')
-  h.eq(select(2, profile.mountReel(p, 'swift')), 'That reel is not in your bag')
+  h.eq(select(2, profile.mountReel(p, 'swift')), 'Reel not in the backpack')
   p.money = 1000
   h.eq(profile.buy(p, 'reel', 'swift'), true)
   h.eq(p.money, 1000 - gear.reel('swift').price)
@@ -105,11 +105,11 @@ function T.aReelOnAnotherRod()
   h.eq(p.reels.penny, 1, 'the old one in the bag')
   h.eq(p.reels.swift, nil)
   h.eq(profile.setup(p).line, 90)
-  h.eq(select(2, profile.mountReel(p, 'penny', 'carbon')), 'That rod is not in your bag')
+  h.eq(select(2, profile.mountReel(p, 'penny', 'carbon')), 'Rod not in the backpack')
   profile.buy(p, 'rod', 'carbon')
   h.eq(profile.reelOn(p, 'carbon'), 'swift', 'a rod comes with its own')
   p.reels.swift = 1
-  h.eq(select(2, profile.mountReel(p, 'swift')), 'It has one like it already')
+  h.eq(select(2, profile.mountReel(p, 'swift')), 'Same reel already on the rod')
   -- set down, with the reel that's on it
   profile.mountReel(p, 'penny', 'carbon')
   local rec = profile.drop(p, 'rod', 'carbon')

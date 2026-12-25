@@ -63,7 +63,7 @@ function M.car(p)
     'wing_L', 'wing_R', 'seat_FL', 'seat_FR', 'headlight_L', 'headlight_R', 'windscreen' }) do units[u] = { cond = 0.82, km = 412000 } end
   units.engine, units.radiator.cond = { cond = 0.88, km = 86000 }, 0.9          -- (not its first)
   units.door_FL = { cond = 0, km = 412000, gone = true }
-  return { id = M.ID, model = 'covet', config = '15zxi_M', owner = 'world', name = "No. 7's Covet", full = "No. 7's Covet", year = 1991, state = 'abandoned', how = 'parked, for good', off = { 'door_FL' },
+  return { id = M.ID, model = 'covet', config = '15zxi_M', owner = 'world', name = "No. 7's Covet", full = "No. 7's Covet", year = 1991, state = 'abandoned', how = 'parked', off = { 'door_FL' },
     units = units, km = 412000, looks = 0.45, good = 'engine', habit = 'greets', seed = 7,
     paint = { baseColor = { 0.42, 0.10, 0.06, 1 }, metallic = 0, roughness = 0.8, clearcoat = 0.05, clearcoatRoughness = 0.9 },
     fluids = { fuel = 0.45, oil = 0.85, coolant = 0.8, water = 0.1, battery = 0.55 }, engine = { gasket = false, rings = false, bearings = false, km = 86000 },

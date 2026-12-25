@@ -1,3 +1,4 @@
+-- run.py: each test by itself
 -- The keys on the screen and the keys in your fingers. Every kind of thing there is (camp gear, the road's, a part, fish, ice, rod, reel, bait, the containers), lying
 -- there and in your hands, alone, by a car, over a cooler: each key its card names must do something, and none may do something that no card names.
 -- And every press that waits for its release gets one, however it is cut off: a menu, the hotbar, a car, another window, a flat battery.
@@ -140,7 +141,7 @@ KINDS.powerbank = { rec = function(p) local r = profile.record(p, 'camp', 'power
 KINDS.oiler = { rec = function(p) local r = profile.record(p, 'camp', 'oiler') r.l = 0.2 return r end }
 KINDS.part = { rec = function(p)
   local r = profile.record(p, 'camp', 'part')
-  r.unit, r.name, r.kg, r.cond, r.half, r.at, r.from = 'hood', 'Bonnet', 12, 0.8, { 0.6, 0.5, 0.05 }, { x = 0, y = -1, z = 0.9 }, 'Covet'
+  r.unit, r.name, r.kg, r.cond, r.half, r.at, r.from = 'hood', 'Hood', 12, 0.8, { 0.6, 0.5, 0.05 }, { x = 0, y = -1, z = 0.9 }, 'Covet'
   return r
 end }
 local ORDER = {}
@@ -298,6 +299,7 @@ function T.c_everyPressHasItsRelease()
     h.eq(heard.up, 1, c[1] .. ': once') h.eq(st().press, nil)
     c[3]()
     core.hands.unregister(spy)
+    I.AIR.chair = nil
     -- R, with any thing
     clear()
     hold('chair')
@@ -335,8 +337,10 @@ function T.d_theReleaseIsForWhatThePressWasFor()
   h.eq(I.get(I.carried()).kind, 'chair')
   core.grabUp()
   h.eq(I.get(I.carried()).kind, 'chair', 'the chair stays') h.eq(camp.count(p, 'lantern'), 1, 'the lantern on its slot')
-  core.grabDown() core.grabUp()
-  h.eq(I.carried(), nil, 'its own press lets it go')
+  run(0.5)
+  core.grabDown()
+  h.eq(I.carried(), nil, 'the next click puts it down')
+  core.grabUp()
   -- (the game paused: nothing falls and nothing is taken)
   hold('lantern')
   stubs.paused = true
@@ -422,14 +426,108 @@ function T.z_noMapStays()
   for name in pairs(stubs.maps) do error(name .. ' is still pushed') end
 end
 
-function T.b_everyKeyOverSomethingElse()
+-- One way for everything (grip.lua): a click takes it, the button up changes nothing, the next click puts it down, gently; the right button throws it.
+function T.g_aClickTakesAClickPutsDown()
+  local works = { debender = true, jerrycan = true, mustard = true, oiler = true, brush = true, stitcher = true, unbolter = true, gasket = true }
+  local n = 0
+  for id in pairs(vehicles) do if not I.get(id) then vehicles[id] = nil end end      -- (left there by the level's end)
+  for _, kind in ipairs(ORDER) do
+    clear()
+    local id = SCENES.lying(kind)
+    local word = {}
+    for _, k in ipairs(hud().itemKeys or {}) do word[k.key] = k.text end
+    if word.LMB == 'Take' then
+      n = n + 1
+      core.grabDown() core.grabUp()
+      h.eq(I.carried(), id, kind .. ': taken')
+      core.grabDown() core.grabUp()
+      h.eq(I.carried(), id, kind .. ': a double click is one')
+      fwd = vec3(0, 1, 0)
+      run(2)
+      h.eq(I.carried(), id, kind .. ': it stays')
+      word = {}
+      for _, k in ipairs(hud().itemKeys or {}) do word[k.key] = k.text end
+      local _, _, tool = core.hands.held()
+      if core.hands.works() then
+        works[kind] = 'seen'
+        h.eq(word.RMB, 'Put down', kind) assert(word.LMB ~= 'Put down', kind)
+        core.grabDown() core.grabUp()
+        h.eq(I.carried(), id, kind .. ': the left button is for its work')
+        core.throw()
+      else
+        h.eq(word.LMB, 'Put down', kind) h.eq(word.RMB, 'Throw', kind)
+        core.grabDown() core.grabUp()
+      end
+      h.eq(I.carried(), nil, kind .. ': put down')
+      -- (it goes down as it was held, never faster than that, and is let go of when it's there)
+      local o, last = vehicles[id], nil
+      if I.get(id).lower then
+        last = o.pos.z
+        for _ = 1, 60 do
+          run(1 / 30)
+          assert(last - o.pos.z < 2.3 / 30 + 0.06, kind .. ': no fall') last = o.pos.z
+        end
+        assert(o.pos.z < 0.3, kind .. ': on the ground, ' .. o.pos.z) h.eq(I.get(id).lower, nil)
+      else assert(tool and I.get(id).down or tool, kind .. ': laid down') end
+      -- thrown: by its weight, and only what isn't at work
+      if not works[kind] then
+        I.pickUp(id, fwd) run(0.4)
+        core.throw()
+        h.eq(I.carried(), nil, kind)
+        local x, y, z
+        for _, c in ipairs(o.cmds) do
+          local a, b, e = c:match('release%(([-%d.]+),([-%d.]+),([-%d.]+)%)')
+          if a then x, y, z = tonumber(a), tonumber(b), tonumber(e) end
+        end
+        assert(x, kind .. ': let fly')
+        local v = require('beamngFishing/grip').speed(I.get(id).mass)
+        h.near(math.sqrt(x * x + y * y), v, 0.02, kind .. ': thrown') assert(z > 0)
+      end
+    end
+  end
+  assert(n > 30, n .. ' kinds')
+  for k, is in pairs(works) do if KINDS[k] then h.eq(is, 'seen', k) end end
+  h.eq(#errors, 0, errors[1])
+end
+
+-- Somebody who carries as it was once, the button held, and lets go: it stays, and that's said, one time.
+function T.i_theOldHabit()
+  for _ = 1, 2 do
+    clear()
+    local id = spawn('beer', vec3(0, 1.1, 0.3))
+    run(0.1) lookAt(I.frame(id).centre)
+    core.grabDown() run(1) core.grabUp()
+    h.eq(I.carried(), id)
+  end
+  local n = 0
+  for _, m in ipairs(stubs.messages) do if m:find('No need to hold the button', 1, true) then n = n + 1 end end
+  h.eq(n, 1)
+end
+
+-- The game's own door handles are its left mouse's with empty hands; with full ones they're off, and on again after.
+function T.h_theGamesHandles()
+  local vt = { state = { mouseLocked = false } }
+  vt.onMouseLocked = function(is) vt.state.mouseLocked = is end
+  core_vehicleTriggers = vt
+  clear()
+  h.eq(vt.state.mouseLocked, false)
+  hold('beer') h.eq(vt.state.mouseLocked, true, 'a click on a handle puts the beer down')
+  core.grabDown() core.grabUp() run(0.1)
+  h.eq(vt.state.mouseLocked, false, 'the handles are there again')
+  hold('unbolter') h.eq(vt.state.mouseLocked, true) core.putAway() run(0.1) h.eq(vt.state.mouseLocked, false)
+  hold('beer') stubs.player.jbeam = 'burnside' run(0.1) h.eq(vt.state.mouseLocked, false, 'in a car')
+  core_vehicleTriggers = nil
+end
+
+for _, under in ipairs(UNDER) do
+T['b_everyKeyOver_' .. under:gsub('%W', '')] = function()
   local bad = {}
-  for _, under in ipairs(UNDER) do
+  do
     for _, kind in ipairs(ORDER) do
       for _, key in ipairs({ 'LMB', 'RMB', 'E', 'Z', 'R', 'MW' }) do
         local what, word, said, card = try('over ' .. under, kind, key)
-        if what and word and what ~= 'does' and word ~= 'Let go' then bad[#bad + 1] = string.format('%s over %s: %s (%s) %s: %s', kind, under, key, word, what, tostring(said)) end
-        local same = key == 'E' and what == 'does' and tostring(card):find('Let go: ', 1, true)    -- (E does what letting go is said to do)
+        if what and word and what ~= 'does' then bad[#bad + 1] = string.format('%s over %s: %s (%s) %s: %s', kind, under, key, word, what, tostring(said)) end
+        local same = key == 'E' and what == 'does' and (tostring(card):find('^Put [io]n '))    -- (E does what the click is said to do)
         if what == 'does' and not word and not same then bad[#bad + 1] = string.format('%s over %s: %s does something no card names: %s', kind, under, key, tostring(said)) end
       end
     end
@@ -437,21 +535,26 @@ function T.b_everyKeyOverSomethingElse()
   h.eq(#bad, 0, '\n' .. table.concat(bad, '\n') .. '\n')
   h.eq(#errors, 0, errors[1])
 end
+end
 
-function T.a_everyKeyNamedDoesSomething()
+for _, scene in ipairs({ 'lying', 'held', 'heldByACar', 'heldOverTheCooler' }) do
+for part = 1, scene == 'heldByACar' and 5 or 1 do          -- (the slow one in five)
+T['a_everyKeyNamedDoesSomething_' .. scene .. part] = function()
   local bad = {}
-  for _, scene in ipairs({ 'lying', 'held', 'heldByACar', 'heldOverTheCooler' }) do
-    for _, kind in ipairs(ORDER) do
+  do
+    for n, kind in ipairs(ORDER) do if scene ~= 'heldByACar' or n % 5 + 1 == part then
       for _, key in ipairs({ 'LMB', 'RMB', 'E', 'Z', 'R', 'MW', 'U' }) do
         local what, word, said = try(scene, kind, key)
-        if what and word and what ~= 'does' and word ~= 'Let go' then bad[#bad + 1] = string.format('%s, %s: %s (%s) %s: %s', kind, scene, key, word, what, tostring(said)) end
+        if what and word and what ~= 'does' then bad[#bad + 1] = string.format('%s, %s: %s (%s) %s: %s', kind, scene, key, word, what, tostring(said)) end
         if what == 'does' and not word and key ~= 'U' then bad[#bad + 1] = string.format('%s, %s: %s does something no card names: %s', kind, scene, key, tostring(said)) end
       end
-    end
+    end end
   end
   for s in pairs(twice) do bad[#bad + 1] = s end
   h.eq(#bad, 0, '\n' .. table.concat(bad, '\n') .. '\n')
   h.eq(#errors, 0, errors[1])
+end
+end
 end
 
 return T

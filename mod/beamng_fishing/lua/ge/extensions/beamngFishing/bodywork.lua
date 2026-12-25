@@ -11,6 +11,7 @@ local trunk = require('beamngFishing/trunk')
 local visuals = require('beamngFishing/visuals')
 local sfx = require('beamngFishing/sfx')
 local shape = require('beamngFishing/toolshapes')
+local grip = require('beamngFishing/grip')
 
 local M = {}
 
@@ -51,7 +52,7 @@ M.BUZZ_RAD = 0.011          -- rad it wags
 M.RING_S = 0.18             -- s the buzz takes to come up, and to die away when the button is let go
 M.REST = { 0.27, 0.80, -0.24 }  -- m to the right, ahead, up: where it's held when it isn't working
 M.STRAIGHT = 0.15           -- cm: less than this to go, and there is nothing left to pull
-M.WORDS = { { 2.5, 'Badly bent' }, { 0.6, 'Bent' }, { M.STRAIGHT, 'Nearly there' } }   -- cm, from the worst
+M.WORDS = { { 2.5, 'Badly bent' }, { 0.6, 'Bent' }, { M.STRAIGHT, 'Almost straight' } }   -- cm, from the worst
 M.SPRING_L = 0.0395         -- m: the open spring's length at rest (workshop_shapes.py)
 M.DIAL_DEG = 240            -- a gauge's needle, from empty to full (upright at half)
 
@@ -123,9 +124,9 @@ function M.glowStep(h)
 end
 
 -- A part's name as you'd say it, from the car's own for it ('covet_door_L').
-M.PARTS = { { 'hood', 'the bonnet' }, { 'bonnet', 'the bonnet' }, { 'door', 'a door' }, { 'fender', 'a wing' }, { 'bumper', 'a bumper' },
-  { 'fascia', 'the front' }, { 'tailgate', 'the tailgate' }, { 'trunk', 'the boot lid' }, { 'hatch', 'the tailgate' }, { 'light', 'a light' },
-  { 'mirror', 'a mirror' }, { 'grille', 'the grille' }, { 'spoiler', 'the spoiler' }, { 'glass', 'a window' }, { 'windshield', 'the windscreen' } }
+M.PARTS = { { 'hood', 'the hood' }, { 'bonnet', 'the hood' }, { 'door', 'a door' }, { 'fender', 'a fender' }, { 'bumper', 'a bumper' },
+  { 'fascia', 'the front' }, { 'tailgate', 'the tailgate' }, { 'trunk', 'the trunk lid' }, { 'hatch', 'the tailgate' }, { 'light', 'a light' },
+  { 'mirror', 'a mirror' }, { 'grille', 'the grille' }, { 'spoiler', 'the spoiler' }, { 'glass', 'a window' }, { 'windshield', 'the windshield' } }
 function M.partName(part)
   for _, e in ipairs(M.PARTS) do if (part or ''):lower():find(e[1], 1, true) then return e[2] end end
   return 'a part'
@@ -138,9 +139,9 @@ function M.wants(p, have)
   if d.beer <= M.BEER_S * M.LOW and beer then return 'beer' end
   if d.cigar <= 0 and cigar then return 'cigar' end
   if d.beer < M.BEER_S * 0.95 and beer then return 'beer' end
-  if d.beer <= 0 then return nil, 'Out of beer, and none in your backpack' end
-  if d.beer >= M.BEER_S * 0.95 and d.cigar > 0 then return nil, 'It has had enough' end
-  return nil, 'Nothing for it in your backpack'
+  if d.beer <= 0 then return nil, 'Needs: beer' end
+  if d.beer >= M.BEER_S * 0.95 and d.cigar > 0 then return nil, 'Already full' end
+  return nil, 'Needs: beer or cigar'
 end
 
 function M.fill(p, what)
@@ -150,10 +151,10 @@ end
 
 -- How bent, in words; and what's torn there (nothing said of a joint or two under a dent still to be pulled).
 function M.words(bent, torn)
-  local w = 'As straight as it gets'
+  local w = 'Straight'
   for _, e in ipairs(M.WORDS) do if bent >= e[1] then w = e[2] break end end
-  local cm = bent >= M.STRAIGHT and string.format(' · %.1f cm out of shape', bent) or ''
-  if torn > 0 and bent < M.WORDS[2][1] then return w .. ' · torn: it needs a new part' end
+  local cm = bent >= M.STRAIGHT and string.format(' · %.1f cm off', bent) or ''
+  if torn > 0 and bent < M.WORDS[2][1] then return w .. ' · torn: needs a new part' end
   return w .. cm
 end
 
@@ -207,7 +208,7 @@ function M.blew(id, part)
   local p = cx.P()
   M.tank(p).cigar = 0                                  -- (that put the cigar out)
   cx.save()
-  say(part ~= '' and ('Too hot: it blew ' .. M.partName(part) .. ' off') or 'Too hot: it backfired')
+  say(part ~= '' and ('Overheated: ' .. M.partName(part) .. ' came off') or 'Overheated: backfire')
 end
 
 -- The left mouse: true when it was for the tool (it isn't let go of with that button, nor by a click beside the car).
@@ -229,7 +230,7 @@ local function took(what)
   cx.save()
   sfx.play(what == 'beer' and 'bottle' or 'match')
   if what == 'beer' then M.burpIn = 0.7 end
-  say(what == 'beer' and 'A fresh bottle' or 'Cigar lit: it hits harder')
+  say(what == 'beer' and 'New beer in' or 'Cigar lit · hits harder')
 end
 
 -- R: the next bottle or cigar in, from the backpack.
@@ -303,12 +304,12 @@ function M.update(dt, camPos, camFwd)
     local hard = M.tank(p).cigar > 0 and 1 or 0
     sfx.loop('debender', 'hammer', { near = true, volume = 0.55, pitch = 0.96 + 0.08 * hard + 0.10 * heat + 0.02 * math.sin(t * 5) })
     if t > 0.45 then sfx.loop('debenderLaugh', 'laugh', { near = true, volume = 0.6 + 0.2 * hard, pitch = 1 + 0.18 * math.max(0, heat - 0.5) * 2 }) end   -- (hot, it laughs higher)
-    if out == 'cigar' then say('The cigar is out') elseif out == 'beer' then sfx.play('burp') say('Out of beer: R puts a new bottle in') dry = true end
+    if out == 'cigar' then say('Cigar burned out') elseif out == 'beer' then sfx.play('burp') say('Out of beer · R: new beer') dry = true end
   else
     blow, t = nil, 0
     if down and M.bent() and not dry and M.tank(p).beer <= 0 then
       dry = true
-      say((tonumber((p.camp or {}).beer) or 0) > 0 and 'Out of beer: R puts a new bottle in' or 'Out of beer. A market has some', 'fail')
+      say((tonumber((p.camp or {}).beer) or 0) > 0 and 'Out of beer · R: new beer' or 'Out of beer · sold at markets', 'fail')
     end
   end
   -- held to the side, its bit toward what you look at; at work, on the metal and shaking
@@ -482,7 +483,7 @@ end
 function M.info()
   local fuel = M.fuelWords(cx.P())
   if not hit then return { name = 'Debender', detail = fuel } end
-  if hit.theirs then return { name = hit.name, detail = 'Not your car: only its driver can straighten it' } end
+  if hit.theirs then return { name = hit.name, detail = 'Not your car · only its driver can straighten it' } end
   if M.bent() and hit.far > M.ARM then return { name = hit.name, detail = M.words(hit.bent, 0) .. ' · step closer' } end
   return { name = hit.name, detail = M.words(hit.bent, hit.torn) }
 end
@@ -492,29 +493,29 @@ function M.setHeat(h) heat = h end                    -- (a dev handle: tests)
 -- (over: what else is looked at, the debender in hand: a bottle or a cigar to put in it)
 function M.keys(id, carrying, over)
   local it = items.get(id)
-  if it and M.FEEDS[it.kind] and not carrying then return { { key = 'LMB', text = 'Hold: carry' }, { key = 'E', text = 'Take' } } end
+  if it and M.FEEDS[it.kind] and not carrying then return grip.lying() end
   if not (it and it.kind == M.KIND) then return nil end
-  if not carrying then return { { key = 'LMB', text = 'Pick it up' }, { key = 'E', text = 'Take' } } end
+  if not carrying then return grip.lying() end
   local keys, p = {}, cx.P()
   local lying = over and over ~= id and items.get(over)
-  if inReach() then keys[1] = { key = 'LMB', text = down and 'keep holding' or 'hold: bend it back' } end
+  if inReach() then keys[1] = { key = 'LMB', text = down and 'Keep holding' or 'Hold: straighten' } end
   if lying and M.FEEDS[lying.kind] then
-    keys[#keys + 1] = { key = 'E', text = lying.kind == 'beer' and 'Put this beer in it' or 'Light this cigar in it' }
+    keys[#keys + 1] = { key = 'E', text = lying.kind == 'beer' and 'Put beer in' or 'Put cigar in' }
   end
   local what, tank = M.wants(p, p.camp or {}), M.tank(p)
   if what and (tank.beer <= M.BEER_S * M.LOW or tank.cigar <= 0) then      -- (R tops it up before that too)
     keys[#keys + 1] = { key = 'R', text = string.format('%s (%d left)', what == 'beer' and 'New beer' or 'New cigar', p.camp[what]) }
   end
-  keys[#keys + 1] = { key = 'MW', text = string.format('area: %.1f m across', 2 * M.ball(p)), extra = true }
-  keys[#keys + 1] = { key = 'RMB', text = 'Put it down', extra = M.bent() }
-  keys[#keys + 1] = { key = 'Z', text = 'Put it away', extra = M.bent() or (lying and M.FEEDS[lying.kind]) and true or nil }
+  keys[#keys + 1] = { key = 'MW', text = string.format('Area: %.1f m', 2 * M.ball(p)), extra = true }
+  keys[#keys + 1] = { key = 'RMB', text = 'Put down', extra = M.bent() }
+  keys[#keys + 1] = { key = 'Z', text = 'Put away', extra = M.bent() or (lying and M.FEEDS[lying.kind]) and true or nil }
   return keys
 end
 
 -- (the card goes down to the hotbar, off the metal you work on: app.vue. out: how much of the bend there is out)
 function M.hud(s)
   if not M.held() then return end
-  s.tool = { hot = heat >= M.DANGER and (heat >= M.GLOW[4] and 'White hot: let it cool!' or 'Red hot: let go and it cools') or nil }
+  s.tool = { hot = heat >= M.DANGER and (heat >= M.GLOW[4] and 'White hot: stop!' or 'Red hot: let it cool') or nil }
   if down and from and hit and not hit.theirs then
     s.tool.out = math.max(0, math.min(1, (from - hit.bent) / math.max(0.01, from - M.STRAIGHT)))
   end

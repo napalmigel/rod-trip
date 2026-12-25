@@ -1,4 +1,4 @@
--- The trip's own Lua inside a car, against stand-ins: bfishTyre.lua (air out slowly, back from a can, which tyre is looked at) and bfishHabit.lua (each habit at its moment, and over again).
+-- The trip's own Lua inside a car, against stand-ins: bfishTyre.lua (air out slowly, in by strokes, holes and how they're closed, which tyre is looked at) and bfishHabit.lua (each habit at its moment, and over again).
 require('stubs')
 local h = require('helpers')
 local DIR = ROOT .. '/mod/beamng_fishing/lua/vehicle/extensions/'
@@ -41,8 +41,8 @@ function T.airGoesAndComesBack()
   t.onExtensionLoaded()
   for _ = 1, 10 do t.updateGFX(0.05) end
   local d, all = answer()
-  h.eq(all[1], 'career') h.eq(all[2], 5) h.eq(d.tyre, false) h.near(d.all.FL, 1, 1e-6) h.near(d.all.RR, 1, 1e-6)
-  t.leak('FL', 60)
+  h.eq(all[1], 'career') h.eq(all[2], 5) h.eq(d.tyre, nil, 'nobody asked') h.near(d.all.FL, 1, 1e-6) h.near(d.all.RR, 1, 1e-6) h.near(d.right.FL, 198.7, 0.1) h.eq(next(d.holes), nil)
+  t.leak('FL', 60, 6)
   local last = now.pa[1]
   for i = 1, 700 do
     t.updateGFX(0.1)
@@ -50,12 +50,47 @@ function T.airGoesAndComesBack()
     if i == 100 then t.tell() local p = answer().all.FL assert(p > 0.3 and p < 0.9, 'slowly: ' .. p) end
   end
   h.near(now.pa[1], t.FLAT_PA, 1) h.eq(now.pa[2], 300000, 'the others not') assert(now.spring < 200, 'its rubber limp')
-  t.tell() h.near(answer().all.FL, 0, 1e-3)
-  t.fill('FL', 2.5)
+  t.tell() h.near(answer().all.FL, 0, 1e-3) h.near(answer().holes.FL, 6, 1e-9)
+  -- the sealant: the hole is closed, some air, and firm enough again
+  t.seal('FL', 0.5, 2.5)
   for _ = 1, 30 do t.updateGFX(0.1) end
-  t.tell() h.near(answer().all.FL, 1, 1e-3) h.eq(now.frictions, 1) h.eq(now.spring, 5000, 'and firm again')
-  t.set({ RR = 0.2, RL = 1 })
-  t.tell() h.near(answer().all.RR, 0.2, 1e-3) h.near(answer().all.RL, 1, 1e-3)
+  t.tell() h.near(answer().all.FL, 0.5, 1e-3) h.eq(answer().holes.FL, nil) h.eq(now.frictions, 1) h.eq(now.spring, 5000, 'and firm again')
+  for _ = 1, 3000 do t.updateGFX(0.1) end
+  t.tell() h.near(answer().all.FL, 0.5, 1e-3, 'it stays in')
+  t.set({ RR = 0.2, RL = 1 }, { RR = 9 })
+  t.tell() h.near(answer().all.RR, 0.2, 1e-3) h.near(answer().all.RL, 1, 1e-3) h.eq(answer().holes.RR, 9)
+  -- as it was written down, also when the car is here with it flat (a wreck's, pumped up since)
+  t.set({ RR = 1 }, {}) t.tell() h.near(answer().all.RR, 1, 1e-3) h.eq(now.spring, 5000) h.eq(answer().holes.RR, nil)
+end
+
+-- Pumped up, let out, lost through a hole: the same at any frame rate.
+function T.airAtAnyFrameRate()
+  local air = require('beamngFishing/trip/air')
+  for _, fps in ipairs({ 20, 30, 60, 100, 240 }) do
+    car()
+    v.data.wheels[0].pressurePSI = 30
+    local t = load_('bfishTyre')
+    t.onExtensionLoaded()
+    local function run(s) for _ = 1, math.floor(s * fps + 0.5) do t.updateGFX(1 / fps) end end
+    local function k(n) t.tell() return answer().all[n or 'FL'] end
+    t.tell() h.near(answer().right.FL, 206.8, 0.1, 'what its part says, not what is in it')
+    t.set({ FL = 0 }, {}) h.near(k(), 0, 1e-6)
+    -- (a stroke comes in while the pedal goes down; two so soon after another are both in it)
+    for _ = 1, 10 do t.pump('FL', 0.05) run(0.72) end
+    h.near(k(), 0.5, 1e-4, 'ten strokes at ' .. fps)
+    t.pump('FL', 0.05) t.pump('FL', 0.05) run(1) h.near(k(), 0.6, 1e-4)
+    for _ = 1, 10 do t.let('FL', 0.1) run(0.1) end
+    h.near(k(), air.let(0.6, 1), 1e-3, 'let out at ' .. fps)
+    -- a hole: three minutes of it, by the rules' own reckoning
+    t.set({ FR = 1 }, { FR = 6 }) run(180)
+    h.near(k('FR'), air.left(1, 6, 180), 0.003, 'through its hole at ' .. fps) h.near(k('RL'), 1, 1e-6)
+    t.rest(true) local was = k('FR') run(60) h.near(k('FR'), was, 1e-6, 'nobody at the keys') t.rest(false)
+    -- the game's own burst: a big one
+    wheels.wheels[2].isTireDeflated = true now.pa[3] = t.FLAT_PA t.onTireDeflated(2) run(0.2) h.near(answer().holes.RL, air.GASH_MIN, 1e-9)
+    t.pump('RL', 0.5) run(0.4) h.eq(wheels.wheels[2].isTireDeflated, false) run(36) assert(k('RL') < 0.3, 'gone again as you watch')
+  end
+  -- (the same numbers on both sides)
+  car() local t = load_('bfishTyre') h.eq(t.SAG, air.SOFT) h.eq(t.GASH, air.GASH_MIN) h.eq(t.OUT_S, air.OUT_S)
 end
 
 function T.theTyreLookedAt()

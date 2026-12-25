@@ -25,7 +25,7 @@ function T.marked_kept_with_the_road_and_told()
   km[1] = 34
   h.eq(wanted.km(w), 24)
   local ok, why = mark('exhaust:toy_exhaust_ss')
-  assert(not ok and why:find('already'))
+  assert(not ok and why:find('Already'))
   assert(wanted.drop('toy_exhaust_ss', 'exhaust'))
   assert(not wanted.drop('toy_exhaust_ss', 'exhaust'))
   h.eq(#wanted.list(), 0)
@@ -37,7 +37,7 @@ function T.six_at_most()
   local n, ok, why = 0, nil, nil
   for _, g in ipairs(goods) do
     if n < wanted.MAX and not g.needs then assert(mark(g.id)) n = n + 1
-    elseif n == wanted.MAX and not ok then ok, why = mark(g.id) assert(not ok and why:find('Six')) end
+    elseif n == wanted.MAX and not ok then ok, why = mark(g.id) assert(not ok and why:find('List full')) end
   end
   h.eq(#wanted.list(), wanted.MAX)
 end
@@ -110,11 +110,11 @@ end
 function T.in_your_hands_its_off_the_list_with_one_line()
   begin()
   mark('exhaust:toy_exhaust_ss')
-  h.eq(wanted.got({ unit = 'exhaust', name = 'Exhaust', part = 'toy_exhaust_ss' }), 'Found: SS Exhaust. Off your list')
+  h.eq(wanted.got({ unit = 'exhaust', name = 'Exhaust', part = 'toy_exhaust_ss' }), 'Found: SS Exhaust · removed from wanted parts')
   h.eq(#wanted.list(), 0)
   h.eq(wanted.got({ unit = 'exhaust', name = 'Exhaust', part = 'toy_exhaust_ss' }), nil)
   mark('gearbox:toy_box_4x4')
-  h.eq(wanted.got({ unit = 'engine', name = 'Engine', part = 'x', tree = { children = { t = { chosenPartName = 'toy_box_4x4' } } } }, 'bought'), 'Bought: 5-Speed Gearbox, 4x4, inside this engine. Off your list')
+  h.eq(wanted.got({ unit = 'engine', name = 'Engine', part = 'x', tree = { children = { t = { chosenPartName = 'toy_box_4x4' } } } }, 'bought'), 'Bought: 5-Speed Gearbox, 4x4, inside this engine · removed from wanted parts')
 end
 
 return T

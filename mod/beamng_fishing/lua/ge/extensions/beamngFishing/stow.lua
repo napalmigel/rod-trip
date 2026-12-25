@@ -193,7 +193,7 @@ function M.name(p, thing)
   if r.kind == 'ice' then return gear.ICE.name end
   if type(r.name) == 'string' then return r.name end   -- (a thing with a name of its own: "Can of coolant", "Radiator")
   local g = r.kind == 'camp' and camp.gear(r.id)
-  return g and g.name or 'Something'
+  return g and g.name or 'Item'
 end
 
 -- A rod's icon, with the reel that's on it (nil: the one it comes with).

@@ -135,7 +135,7 @@ end
 local function leave(id, s)
   local it = cx.items.get(id)
   local rec = it and M.leavable(it.data)
-  if not rec then cx.banner('Not that', 'fail') return end
+  if not rec then cx.banner("Can't be left here", 'fail') return end
   local list = readLeft()
   list[#list + 1] = { rec = rec, trip = cx.trip().seed }
   while #list > M.LEFT_MOST do table.remove(list, 1) end
@@ -144,7 +144,7 @@ local function leave(id, s)
   cx.items.remove(id)
   s.tin.left = (s.tin.left or 0) + 1
   cx.sfx.play('thud', 0.6)
-  cx.banner('Somebody will be glad of it', nil)
+  cx.banner('Item left in the lunchbox', nil)
   cx.emit('left', rec)
   cx.save()
 end
@@ -172,7 +172,7 @@ local function open(s, i)
   table.insert(state.notes, 1, { text = text, from = M.FROM, where = s.name })
   shown = { text = text .. (old and ' PS: the ' .. thingName(old) .. ' is not from me. It was in here already.' or ''), t = M.NOTE_S }
   cx.sfx.play('zip', 0.7, 0.8)
-  cx.banner('$' .. got.cash .. ' in it, and a page off a notepad', 'open')
+  cx.banner('$' .. got.cash .. ' and a note', 'open')
   cx.save()
 end
 
@@ -187,9 +187,9 @@ local function look(camPos, camFwd, carrying)
       if a > 0.2 and a < M.REACH_M and (d - camFwd * a):length() < 0.22 + 0.05 * a then
         seen = s
         if t.open then
-          return { name = 'A lunchbox', detail = 'Leave what you can', keys = { { key = 'E', text = 'Leave it here' } }, use = function() leave(carrying, s) end }
+          return { name = 'Lunchbox', detail = 'Open · leave an item for others', keys = { { key = 'E', text = 'Leave item' } }, use = function() leave(carrying, s) end }
         end
-        return { name = 'A lunchbox', detail = 'Taped shut, a 7 on the tape', keys = { { key = 'E', text = 'Open it' } }, use = function() open(s, i) end }
+        return { name = 'Lunchbox', detail = 'Closed · marked 7', keys = { { key = 'E', text = 'Open' } }, use = function() open(s, i) end }
       end
     end
   end
@@ -213,7 +213,7 @@ end
 -- (the note, on screen for a while: a panel of the HUD)
 function M.hud(s)
   if not shown or s.panel then return end
-  s.panel = { title = 'A word from ' .. M.FROM, rows = { { name = shown.text } } }
+  s.panel = { title = 'Note from ' .. M.FROM, rows = { { name = shown.text } } }
 end
 function M.update(dt)
   if not shown then return end

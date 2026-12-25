@@ -143,7 +143,7 @@ function T.partsRatherThanMugs()
       for seed = 1, 500 do
         for _, t in ipairs(finds.roll(kind, wrecks.dice(seed, 's:' .. kind), nil, 1, function() return 'covet' end, { seed = seed, key = 's', kind = kind, level = level })) do
           all = all + 1
-          if t.kind == 'part' or ({ carbattery = 1, jack = 1, unbolter = 1, stitcher = 1, kit = 1, gasket = 1, debender = 1 })[t.id or ''] then part = part + 1 end
+          if t.kind == 'part' or ({ carbattery = 1, jack = 1, tyrepump = 1, unbolter = 1, stitcher = 1, kit = 1, gasket = 1, debender = 1 })[t.id or ''] then part = part + 1 end
         end
       end
       return part / all, all
@@ -215,7 +215,7 @@ end
 
 function T.aShopsName()
   h.eq(atlas.plain('EWEN MACRAE WEST END GARAGE LTD'), 'Ewen Macrae West End Garage Ltd') h.eq(atlas.plain('Portree Filling Station'), 'Portree Filling Station') h.eq(atlas.plain('BP'), 'BP')
-  h.eq(atlas.plain(''), 'Petrol station') h.eq(atlas.plain(nil), 'Petrol station')
+  h.eq(atlas.plain(''), 'Gas station') h.eq(atlas.plain(nil), 'Gas station')
 end
 
 return T

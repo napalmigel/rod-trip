@@ -8,12 +8,12 @@ M.SHARE = 0.75              -- of the cars have one
 
 -- say: when you know it (%s: the car); short: in the phone
 M.LIST = {
-  { id = 'honks', say = 'Hard left, and the %s honks: a wire in its column is worn through.', short = 'Honks at hard left turns: a worn wire' },
-  { id = 'winks', say = 'Brake hard and the %s indicates right. A bad earth: everything back there shares one.', short = 'Indicates right when you brake: a bad earth' },
-  { id = 'flashes', say = 'The %s flashes its lights at every bump: a loose relay. Not worth an afternoon.', short = 'Flashes its lights at bumps: a loose relay' },
-  { id = 'warns', say = 'The %s puts its hazards on in reverse. Somebody put a plug back wrong, and got used to it.', short = 'Hazard lights in reverse: a plug put back wrong' },
-  { id = 'greets', say = 'The %s blinks as it starts: the light switch and the ignition share a wire they should not.', short = 'Blinks as it starts: a shared wire' },
-  { id = 'bows', say = 'Reverse, and the bonnet of the %s pops: the latch is worn. The catch holds. So far.', short = 'Its bonnet pops in reverse: a worn latch' },
+  { id = 'honks', say = 'The %s honks in hard left turns: worn wire.', short = 'Honks in hard left turns: worn wire' },
+  { id = 'winks', say = 'The %s signals right when you brake hard: bad ground wire.', short = 'Signals right when braking: bad ground wire' },
+  { id = 'flashes', say = 'The %s flashes its lights over bumps: loose relay.', short = 'Flashes its lights over bumps: loose relay' },
+  { id = 'warns', say = 'The %s turns on its hazard lights in reverse: wrong plug.', short = 'Hazard lights in reverse: wrong plug' },
+  { id = 'greets', say = 'The %s flashes its lights when it starts: shared wire.', short = 'Flashes its lights when it starts: shared wire' },
+  { id = 'bows', say = 'The hood of the %s pops up in reverse: worn latch.', short = 'Hood pops up in reverse: worn latch' },
 }
 M.byId = {}
 for _, h in ipairs(M.LIST) do M.byId[h.id] = h end

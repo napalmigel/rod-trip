@@ -66,39 +66,39 @@ function M.job(can, spot, d, way, which, price)
   local of, l = M.inside(can)
   local room = M.CAN_L - l
   local function into(what, content, rate, have, text, no)
-    if of and of ~= content then return nil, 'There is ' .. M.WORDS[of]:lower() .. ' in the can' end
-    if room < M.DREGS then return nil, 'The can is full' end
+    if of and of ~= content then return nil, 'Can already holds ' .. M.WORDS[of]:lower() end
+    if room < M.DREGS then return nil, 'Can full' end
     if have < 0.05 then return nil, no end
     return { way = 'out', what = what, of = content, rate = rate, most = math.min(room, have), text = text }
   end
-  if spot == 'pond' then return into('water', 'water', M.DIP, math.huge, 'hold: fill it with water') end
-  if spot == 'pump' then return into('pump', 'fuel', M.PUMP, math.huge, string.format('hold: fill it · $%.2f a litre', price or 0)) end
+  if spot == 'pond' then return into('water', 'water', M.DIP, math.huge, 'Hold: fill with water') end
+  if spot == 'pump' then return into('pump', 'fuel', M.PUMP, math.huge, string.format('Hold: fill · $%.2f/l', price or 0)) end
   if not d then return nil, nil end
   if spot == 'filler' then
     local cap = d.cap and d.cap.fuel
-    if not cap then return nil, d.electric and 'It runs on electricity' or 'No tank in it' end
-    if way == 'out' then return into('fuel', 'fuel', M.SUCK, (d.fuel or 0) * cap, 'hold: siphon fuel out', 'Its tank is dry') end
-    if not of then return nil, 'The can is empty' end
-    if of ~= 'fuel' then return nil, 'Only fuel goes in here' end
+    if not cap then return nil, d.electric and 'Electric car: no fuel tank' or 'No fuel tank' end
+    if way == 'out' then return into('fuel', 'fuel', M.SUCK, (d.fuel or 0) * cap, 'Hold: siphon fuel', 'Fuel tank empty') end
+    if not of then return nil, 'Can empty' end
+    if of ~= 'fuel' then return nil, 'Only for fuel' end
     local space = cap * (1 - (d.fuel or 0))
-    if space < 0.05 then return nil, 'Its tank is full' end
-    return { way = 'in', what = 'fuel', of = of, rate = M.POUR, most = math.min(l, space), text = 'hold: pour the fuel in' }
+    if space < 0.05 then return nil, 'Fuel tank full' end
+    return { way = 'in', what = 'fuel', of = of, rate = M.POUR, most = math.min(l, space), text = 'Hold: pour in fuel' }
   elseif spot == 'bay' then
-    if d.electric then return nil, 'It runs on electricity: nothing to pour in' end
-    if way ~= 'out' and not of then return nil, 'The can is empty' end
+    if d.electric then return nil, 'Electric car: nothing to fill here' end
+    if way ~= 'out' and not of then return nil, 'Can empty' end
     local what = GOES[of or ''] or (not of and (which == 'oil' and 'oil' or 'coolant'))
-    if not what then return nil, way == 'out' and 'There is fuel in the can' or 'Fuel goes in at the back' end
-    if what == 'coolant' and d.air then return nil, 'Cooled by air: it has no radiator' end
+    if not what then return nil, way == 'out' and 'Can already holds fuel' or 'Fuel goes in at the back' end
+    if what == 'coolant' and d.air then return nil, 'Air-cooled: no radiator' end
     local cap, level = d.cap and d.cap[what], d[what]
-    if not (cap and level) then return nil, what == 'coolant' and 'There is no radiator in it' or 'No engine in it' end
-    if what == 'coolant' and (d.engine.tempC or 0) > M.SPITS_C then return nil, 'Too hot: it spits. Let it cool' end
+    if not (cap and level) then return nil, what == 'coolant' and 'No radiator' or 'No engine' end
+    if what == 'coolant' and (d.engine.tempC or 0) > M.SPITS_C then return nil, 'Too hot: let it cool first' end
     if way == 'out' then
       local content = what == 'oil' and 'oil' or ((d.water or 0) > 0.5 and 'water' or 'coolant')
-      return into(what, content, M.SUCK, level * cap, 'hold: drain the ' .. (what == 'oil' and 'oil' or 'coolant'), 'Nothing left in there')
+      return into(what, content, M.SUCK, level * cap, 'Hold: drain ' .. (what == 'oil' and 'oil' or 'coolant'), 'Nothing left to drain')
     end
     local space = cap * (1 - level)
-    if space < 0.03 then return nil, what == 'oil' and 'It has oil enough' or 'It is full' end
-    return { way = 'in', what = what, of = of, rate = of == 'oil' and M.OILY or M.POUR, most = math.min(l, space), text = 'hold: pour the ' .. M.WORDS[of]:lower() .. ' in' }
+    if space < 0.03 then return nil, what == 'oil' and 'Oil full' or 'Coolant full' end
+    return { way = 'in', what = what, of = of, rate = of == 'oil' and M.OILY or M.POUR, most = math.min(l, space), text = 'Hold: pour in ' .. M.WORDS[of]:lower() }
   end
   return nil, nil
 end
@@ -200,26 +200,26 @@ end
 
 -- What an engine kit would mend, the worst first: 'water' (one that drowned), 'gasket', 'bearings', 'pan', 'rings', 'wear', or nil and why not.
 M.DRIPS = 0.01              -- l a minute out of its oil pan: from here on it's worth a word
-M.FAULTS = { water = 'the water in it', gasket = 'the head gasket', rings = 'the piston rings', bearings = 'the bearings', pan = 'the oil pan', wear = 'the worst of the wear' }
+M.FAULTS = { water = 'water in the engine', gasket = 'head gasket', rings = 'piston rings', bearings = 'bearings', pan = 'oil pan', wear = 'engine wear' }
 M.WORN_KM = 130000          -- an engine with fewer that has suffered nothing has nothing to mend
 function M.fixes(e)
-  if not e then return nil, 'No engine in it' end
-  if e.dead then return nil, 'It seized: it needs another engine' end
-  if e.drowned then if e.wet then return nil, 'It still stands in the water: get it out first' end return 'water' end
+  if not e then return nil, 'No engine' end
+  if e.dead then return nil, 'Engine seized: needs another engine' end
+  if e.drowned then if e.wet then return nil, 'Get the car out of the water first' end return 'water' end
   if e.running then return nil, 'Switch the engine off first' end
-  if (e.tempC or 0) > M.COLD_C then return nil, string.format('Still %d °C: let it cool to %d', math.floor(e.tempC + 0.5), M.COLD_C) end
+  if (e.tempC or 0) > M.COLD_C then return nil, string.format('Engine at %d °C: let it cool to %d °C', math.floor(e.tempC + 0.5), M.COLD_C) end
   for _, f in ipairs({ 'gasket', 'bearings', 'pan', 'rings' }) do if e[f] and (f ~= 'pan' or e.pan > M.DRIPS) then return f end end
   if M.whole(e) < 0.95 or (e.km or 0) > M.WORN_KM then return 'wear' end
-  return nil, 'There is nothing to mend'
+  return nil, 'Nothing to repair'
 end
 
 -- Would a jar of mustard stop that leak (l a minute)? True, or false and why.
 M.HOLE = 4                  -- l a minute: more than this is no leak any more, it's a hole
 function M.stops(d)
-  if not d.coolant then return false, d.air and 'Cooled by air: it has no radiator' or 'There is no radiator in it' end
-  if (d.engine.tempC or 0) > M.SPITS_C then return false, 'Too hot: it spits. Let it cool' end
-  if (d.leak or 0) < 0.005 then return false, 'It does not leak' end
-  if d.leak > M.HOLE then return false, 'That is a hole, not a leak: it needs another radiator' end
+  if not d.coolant then return false, d.air and 'Air-cooled: no radiator' or 'No radiator' end
+  if (d.engine.tempC or 0) > M.SPITS_C then return false, 'Too hot: let it cool first' end
+  if (d.leak or 0) < 0.005 then return false, 'No leak' end
+  if d.leak > M.HOLE then return false, 'Leak too big: needs another radiator' end
   return true
 end
 
@@ -316,15 +316,15 @@ end
 
 -- The first words on a trouble (once a trip), and which are due: d now, b before.
 M.LINES = {
-  boil = 'Steam: it is boiling. Stop, open the bonnet, let it cool a minute, fill it up. Water from a pond will do.',
-  oil = 'The oil lamp. An engine without oil lasts about five minutes.',
-  gasket = 'That was the head gasket. It drinks its coolant now: water gets you home, an engine kit mends it.',
-  rings = 'Blue smoke: the rings are gone. It burns oil now. Keep a can at hand.',
-  pan = 'That one caught the oil pan: it drips. Keep an eye on the lamp and a can at hand; an engine kit mends it.',
-  bearings = 'Hear it knocking? The bearings. Drive gently, or not far.',
-  drowned = 'It has swallowed water and stands still. It can be saved: pull it out, an engine kit gets the water out, then fresh oil.',
-  dead = 'It has seized. This engine is done: another one, or another car.',
-  battery = 'The battery is nearly flat. Lights and lighters drink it, driving fills it.',
+  boil = 'Coolant boiling! Stop, open the hood, let it cool, then fill it up. Pond water works too.',
+  oil = 'Oil very low! Without oil the engine lasts about five minutes.',
+  gasket = 'Head gasket blown: the engine loses coolant. Keep adding water. An engine kit repairs it.',
+  rings = 'Piston rings worn out: the engine burns oil. Keep adding oil. An engine kit repairs it.',
+  pan = 'Oil pan damaged: it leaks oil. Keep adding oil. An engine kit repairs it.',
+  bearings = 'Engine bearings damaged: drive gently. An engine kit repairs them.',
+  drowned = 'Water in the engine. Get the car out of the water, use an engine kit, then add fresh oil.',
+  dead = 'Engine seized. You need another engine or another car.',
+  battery = 'Battery almost flat. Lights and the lighter drain it, driving charges it.',
 }
 function M.news(d, b)
   local out, e, f = {}, d.engine or {}, b and b.engine or {}

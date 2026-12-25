@@ -46,9 +46,9 @@ Your save stays yours: money, gear and catch are on your PC, as when you play al
 
 - **Give:** carry a thing, look at the other angler from up to 3 m, press **E**. It goes into their hands, or to their feet when those are
   full. Fish, rods with their reel, reels, bait, ice, camp gear. Not the cooler: everybody has one of their own.
-- **Pick up:** a fish or a bundle of firewood somebody put down is anyone's: hold the **left mouse** on it, as on your own things. Their
+- **Pick up:** a fish or a bundle of firewood somebody put down is anyone's: a click takes it, as your own things. Their
   gear stays theirs until they hand it to you.
-- **Their cooler and their fire:** let go of a fish over them. On the fire you light it, feed it, turn the fish and eat it with **E**.
+- **Their cooler and their fire:** with a fish in your hands, look at them and click. On the fire you light it, feed it, turn the fish and eat it with **E**.
 - **Their chair and lantern:** **E**. A burning fire warms everybody near it, and any light draws the night fish.
 
 What others may do with your things is up to you, on the phone under *Settings*: nothing, *Fish & camp* (as above), or everything you put

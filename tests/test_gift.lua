@@ -75,7 +75,7 @@ end
 
 function T.words()
   for code in pairs(gift.WHY) do assert(not gift.why(code, 'Bo%s'):find('%%s$') or code) end
-  h.eq(gift.why('has', 'Bo'), 'Bo has one already') h.eq(gift.why('x', 'Bo'), 'That did not work') h.eq(gift.why(nil, 'Bo'), 'That did not work')
+  h.eq(gift.why('has', 'Bo'), 'Bo has one already') h.eq(gift.why('x', 'Bo'), "Didn't work") h.eq(gift.why(nil, 'Bo'), "Didn't work")
 end
 
 return T

@@ -29,8 +29,8 @@ local function world()
   core_vehicle_manager = { getVehicleData = function() return { vdata = data } end }
   core_vehicleTriggers = nil
   lids.setup({ active = function() return on end }, function(id, s) cmds[#cmds + 1] = id .. ' ' .. s end, function() return 'Covet' end)
-  lids.says(7, { { id = 'boot', kind = 'boot', name = 'Boot', state = 'shut', engine = false, tris = { 1, 2, 3 } },
-    { id = 'bonnet', kind = 'bonnet', name = 'Bonnet', state = 'open', engine = true, tris = { 4, 5, 6 } } })
+  lids.says(7, { { id = 'boot', kind = 'boot', name = 'Trunk', state = 'shut', engine = false, tris = { 1, 2, 3 } },
+    { id = 'bonnet', kind = 'bonnet', name = 'Hood', state = 'open', engine = true, tris = { 4, 5, 6 } } })
 end
 
 -- What holds a sound lid up is said: you, a thing by its name, another car, else just that there is something.
@@ -45,10 +45,10 @@ function T.whatIsInTheWay()
   items.get = function(id) return id == 20 and { kind = 'part', data = { name = 'Engine' } } or id == 21 and { kind = 'camp', data = { id = 'jack', name = 'Jack and stands' } } or nil end
   lids.setup({ active = function() return on end, banner = function(s) said = s end, sfx = { play = function(s) sound = s end } }, function(id, s) cmds[#cmds + 1] = id .. ' ' .. s end,
     function(id) return id == 30 and 'Moonhawk' or 'Covet' end)
-  lids.heldUp(7, { id = 'boot', who = { 21, 20 } }) h.eq(said, 'The engine is in the way of the boot', 'the nearer one') h.eq(sound, 'thud')
-  lids.heldUp(7, { id = 'boot', who = { 20, 1 } }) h.eq(said, 'You are in the way of the boot')
-  lids.heldUp(7, { id = 'boot', who = { 30 } }) h.eq(said, 'The Moonhawk is in the way of the boot')
-  lids.heldUp(7, { id = 'bonnet', who = {} }) h.eq(said, 'Something is in the way of the bonnet')
+  lids.heldUp(7, { id = 'boot', who = { 21, 20 } }) h.eq(said, 'The engine blocks the trunk', 'the nearer one') h.eq(sound, 'thud')
+  lids.heldUp(7, { id = 'boot', who = { 20, 1 } }) h.eq(said, 'Step back: you block the trunk')
+  lids.heldUp(7, { id = 'boot', who = { 30 } }) h.eq(said, 'The Moonhawk blocks the trunk')
+  lids.heldUp(7, { id = 'bonnet', who = {} }) h.eq(said, 'Something blocks the hood')
   said = nil
   lids.heldUp(7, { id = 'none', who = {} }) lids.heldUp(8, { id = 'boot', who = {} }) h.eq(said, nil)
   getPlayerVehicle, items.get = was, get
@@ -56,7 +56,7 @@ end
 
 function T.theTrianglesComeOnce()
   world()
-  lids.says(7, { { id = 'boot', kind = 'boot', name = 'Boot', state = 'open' }, { id = 'bonnet', kind = 'bonnet', name = 'Bonnet', state = 'gone', engine = true } })
+  lids.says(7, { { id = 'boot', kind = 'boot', name = 'Trunk', state = 'open' }, { id = 'bonnet', kind = 'bonnet', name = 'Hood', state = 'gone', engine = true } })
   h.eq(lids.state(7, 'boot'), 'open') h.eq(#lids.list(7)[1].tris, 3) h.eq(lids.state(7, 'engine'), 'gone')
   h.eq(lids.state(7, 'door_FL'), nil) h.eq(lids.state(8, 'boot'), nil)
   h.eq(lids.use(7, 'engine', true), false, 'what is gone is gone')
@@ -66,11 +66,11 @@ function T.openedAndShutWithE()
   world()
   local eye, way = vec3(0, 0.5, 0.5), vec3(0, 1, 0)
   local s = lids.looker.look(eye, way)
-  h.eq(s.name, 'Boot') h.eq(s.keys[1].key, 'E') h.eq(s.grab, nil)
+  h.eq(s.name, 'Trunk') h.eq(s.keys[1].key, 'E') h.eq(s.grab, nil)
   s.use()
   h.eq(cmds[1], '7 bfishLids.use("boot",true)')
   s = lids.looker.look(eye, way)
-  h.eq(s.keys[1].text, 'Shut the boot')
+  h.eq(s.keys[1].text, 'Close trunk')
   s.use()
   h.eq(cmds[2], '7 bfishLids.use("boot",false)')
   lids.use(7, 'boot', true)
@@ -79,14 +79,28 @@ function T.openedAndShutWithE()
   h.eq(cmds[4], '7 bfishLids.use("boot",false)') h.eq(#cmds, 4)
 end
 
+-- (beside a car with four doors there's hardly anything but doors: "Open back right door" stood where its price should, 25 December 2026)
+function T.itsPriceIsWantedNotItsDoors()
+  world()
+  local outing = require('beamngFishing/outing')
+  local eye, way, was = vec3(0, 0.5, 0.5), vec3(0, 1, 0), outing.notFor
+  local function door(state) lids.says(7, { { id = 'door_FL', kind = 'door', name = 'Front left door', state = state, engine = false, tris = { 1, 2, 3 } } }) end
+  door('shut') h.eq(lids.looker.look(eye, way).keys[1].text, 'Open front left door')
+  outing.notFor = function(id) return id == 7 end
+  h.eq(lids.looker.look(eye, way), nil, 'for sale: the shop has its say')
+  door('open') h.eq(lids.looker.look(eye, way).keys[1].text, 'Close front left door')
+  lids.says(7, { { id = 'boot', kind = 'boot', name = 'Boot', state = 'shut', engine = false, tris = { 1, 2, 3 } } }) h.eq(lids.looker.look(eye, way).keys[1].text, 'Open boot', 'looked into all the same')
+  outing.notFor = was
+end
+
 function T.fullHandsAreNoMatter()
   world()
   local eye, way = vec3(0, 0.5, 0.5), vec3(0, 1, 0)
   local s = lids.looker.look(eye, way, 99)
-  h.eq(s.name, nil, 'the card stays that of what you carry') h.eq(s.keys[1].text, 'Open the boot')
+  h.eq(s.name, nil, 'the card stays that of what you carry') h.eq(s.keys[1].text, 'Open trunk')
   s.use()
   s = lids.looker.look(eye, way, 99)                   -- (with a tool in the hands nothing could be shut, 24 December 2026)
-  h.eq(s.keys[1].text, 'Shut the boot') h.eq(s.name, nil) h.eq(s.grab, nil, 'that button is the tool\'s')
+  h.eq(s.keys[1].text, 'Close trunk') h.eq(s.name, nil) h.eq(s.grab, nil, 'that button is the tool\'s')
   s.use()
   h.eq(cmds[2], '7 bfishLids.use("boot",false)')
 end
@@ -105,9 +119,9 @@ function T.aCarMadeAnewHasNoGhosts()
   data = {}                                            -- (the workshop took a wheel off: the same id, other nodes)
   h.eq(lids.state(7, 'boot'), nil, 'the old ones are gone with it')
   h.eq(lids.hit(vec3(0, 0, 0.5), vec3(0, 1, 0), 10), nil)
-  lids.says(7, { { id = 'boot', kind = 'boot', name = 'Boot', state = 'open' } })
+  lids.says(7, { { id = 'boot', kind = 'boot', name = 'Trunk', state = 'open' } })
   h.eq(lids.known(7), false, 'words without triangles are no lids yet')
-  lids.says(7, { { id = 'boot', kind = 'boot', name = 'Boot', state = 'open', tris = { 4, 5, 6 } } })
+  lids.says(7, { { id = 'boot', kind = 'boot', name = 'Trunk', state = 'open', tris = { 4, 5, 6 } } })
   h.eq(#lids.list(7), 1) h.near(lids.hit(vec3(0, 0, 0.5), vec3(0, 1, 0), 10).d, 5, 1e-6, 'where it is now')
 end
 
@@ -128,7 +142,7 @@ function T.theGamesOwnHandleComesFirst()
   h.eq(lids.looker.look(eye, way), nil, 'its dot, its prompt')
   h.eq(lids.looker.look(eye, way, 99).keys[1].key, 'E', 'the left mouse is what you hold: then ours')
   core_vehicleTriggers.state.crosshairHasTarget = false
-  h.eq(lids.looker.look(eye, way).name, 'Boot')
+  h.eq(lids.looker.look(eye, way).name, 'Trunk')
   core_vehicleTriggers = nil
   h.eq(table.concat(lids.latchesIn("controller.getControllerSafe('hoodCatchCoupler').toggleGroupConditional({{'hoodLatchCoupler', 'attached', 'x'}})"), ' '), 'hoodCatchCoupler')
   h.eq(#lids.latchesIn('electrics.toggle_lights()'), 0) h.eq(#lids.latchesIn(nil), 0)

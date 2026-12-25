@@ -4,9 +4,9 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
 <template>
   <!-- not on it -->
   <div v-if="!c || !c.on" class="tr">
-    <p class="tr-lead">An old car, a road, and somebody who drove it before you. You find what you need, you mend what you have.</p>
-    <p class="tr-note">{{ c && c.why ? c.why + '.' : 'Life on the road is switched off.' }}<template v-if="c && c.saved"> Yours waits at {{ c.saved.km }} km, day {{ c.saved.days }}{{ c.saved.car ? ', with the ' + c.saved.car : '' }}.</template></p>
-    <button class="tr-btn" @click="$emit('settings')">To the switch, in Settings</button>
+    <p class="tr-lead">Drive an old car from stop to stop. Find parts and supplies on the way and keep the car running.</p>
+    <p class="tr-note">{{ c && c.why ? c.why + '.' : 'Life on the road is off.' }}<template v-if="c && c.saved"> Saved: {{ c.saved.km }} km, day {{ c.saved.days }}{{ c.saved.car ? ', ' + c.saved.car : '' }}.</template></p>
+    <button class="tr-btn" @click="$emit('settings')">Open Settings</button>
   </div>
 
   <!-- on the road -->
@@ -14,27 +14,27 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
     <div v-if="c.goal" class="tr-card goal">
       <span class="tr-lab">Drive to</span>
       <b>{{ c.goal.name }}</b>
-      <span>{{ c.goal.d }} {{ c.goal.road ? 'to drive from here' : 'from here, as the crow flies' }}</span>
-      <button class="tr-btn" @click="$emit('do', 'gps')">Show me the road</button>
+      <span>{{ c.goal.d }} {{ c.goal.road ? 'by road' : 'in a straight line' }}</span>
+      <button class="tr-btn" @click="$emit('do', 'gps')">Set route</button>
     </div>
     <div v-else-if="c.looking" class="tr-card goal">
-      <span class="tr-lab">No road yet</span>
-      <b>Drive a little</b>
-      <span>The towns round here are still being asked. One of them will have you.</span>
+      <span class="tr-lab">No destination yet</span>
+      <b>Drive on</b>
+      <span>Searching for a town nearby.</span>
     </div>
     <div v-else class="tr-card goal">
-      <span class="tr-lab">The end of the road</span>
-      <b>You are there</b>
-      <button class="tr-btn main" @click="$emit('do', 'on')">There is another one behind it</button>
+      <span class="tr-lab">End of the road</span>
+      <b>Destination reached</b>
+      <button class="tr-btn main" @click="$emit('do', 'on')">Start the next road</button>
     </div>
-    <p v-if="c.box" class="tr-box"><b>A lunchbox</b> with a stone on it, {{ c.box.d }} {{ c.box.dir }}</p>
+    <p v-if="c.box" class="tr-box"><b>Lunchbox</b> · {{ c.box.d }} {{ c.box.dir }}</p>
     <ol class="tr-stops">
       <li v-for="(s, i) in arr(c.stops)" :key="i" :class="{ done: s.done, now: s.now }"><i></i><span>{{ s.name }}</span><small>{{ s.km }}</small></li>
     </ol>
     <div class="tr-stats"><span><b>{{ c.log.km }}</b>km</span><span><b>{{ c.log.days }}</b>{{ c.log.days === 1 ? 'day' : 'days' }}</span><span><b>{{ c.log.cars }}</b>{{ c.log.cars === 1 ? 'car' : 'cars' }}</span><span><b>{{ c.log.fish }}</b>fish</span></div>
 
     <div v-if="c.car" class="tr-card">
-      <div class="tr-row"><b>{{ c.car.name }}</b><small>{{ c.car.d ? c.car.d + ' from here' : c.car.km.toLocaleString('en-US').replace(/,/g, ' ') + ' km' }}</small></div>
+      <div class="tr-row"><b>{{ c.car.name }}</b><small>{{ c.car.d ? c.car.d + ' away' : c.car.km.toLocaleString('en-US').replace(/,/g, ' ') + ' km' }}</small></div>
       <small v-if="c.car.habit" class="tr-habit">{{ c.car.habit }}</small>
       <div v-for="l in levels" :key="l[0]" class="tr-lv" :class="{ low: l[1] < 0.25 }"><span>{{ l[0] }}</span><i><u :style="{ width: Math.max(2, 100 * l[1]) + '%' }"></u></i></div>
     </div>
@@ -43,12 +43,12 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
       <div class="tr-lab out">Parts</div>
       <div class="tr-list">
         <div v-for="(o, i) in arr(c.orders)" :key="'o' + i" class="tr-li"><span class="tr-t">{{ o.name }}<small>{{ o.line }}</small></span><small>ordered</small></div>
-        <div v-for="(w, i) in arr(c.wanted)" :key="'w' + i" class="tr-li"><span class="tr-t">{{ w.name }}<small v-if="w.car">For your {{ w.car }}</small></span><small>wanted</small></div>
+        <div v-for="(w, i) in arr(c.wanted)" :key="'w' + i" class="tr-li"><span class="tr-t">{{ w.name }}<small v-if="w.car">For {{ w.car }}</small></span><small>wanted</small></div>
       </div>
     </template>
 
     <template v-if="arr(c.wrecks).length">
-      <div class="tr-lab out">Wrecks you have seen</div>
+      <div class="tr-lab out">Known wrecks</div>
       <div class="tr-list">
         <button v-for="(w, i) in arr(c.wrecks)" :key="i" class="tr-li tap" @click="$emit('do', 'wreck', i + 1)"><span class="tr-t">{{ w.name }}<small>{{ w.how }}</small></span><small>{{ w.d }}</small></button>
       </div>
@@ -59,19 +59,19 @@ beamngFishing_core.uiTrip(what, arg). The looks it shares with the phone are sai
       <div v-for="k in arr(c.cards)" :key="'k' + k.n" class="tr-card mem">
         <div class="tr-row"><b>Unit {{ k.n }}</b><small>{{ k.open ? 'found' : k.d || '' }}</small></div>
         <span>{{ k.text }}</span>
-        <button v-if="k.d && !k.open" class="tr-btn" @click="$emit('do', 'card', k.i)">Show me the way</button>
+        <button v-if="k.d && !k.open" class="tr-btn" @click="$emit('do', 'card', k.i)">Set route</button>
       </div>
     </template>
 
     <template v-if="arr(c.notes).length">
-      <div class="tr-lab out">Words from No. 7</div>
+      <div class="tr-lab out">Notes</div>
       <div v-for="(n, i) in arr(c.notes)" :key="i" class="tr-paper">{{ n.text }}<small>{{ n.from }} · {{ n.where }}</small></div>
     </template>
 
     <div class="tr-foot">
-      <button v-if="c.before" class="tr-link" @click="back">{{ asked === 'before' ? 'Sure? What came after is lost' : 'Something broke? Back to how it was ' + c.before.ago }}</button>
-      <button class="tr-link" @click="over">{{ asked === 'over' ? 'Sure? This car, this road and the log are gone then' : 'Start over' }}</button>
-      <small>Your own cars, money and tackle wait where you left them: Settings, Life on the road.</small>
+      <button v-if="c.before" class="tr-link" @click="back">{{ asked === 'before' ? 'Sure? Everything after it is lost' : 'Load the save from ' + c.before.ago }}</button>
+      <button class="tr-link" @click="over">{{ asked === 'over' ? 'Sure? This car, road and log will be lost' : 'Start over' }}</button>
+      <small>Your own cars, money and tackle are kept: Settings, Life on the road.</small>
     </div>
   </div>
 </template>

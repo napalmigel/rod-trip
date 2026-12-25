@@ -5,6 +5,7 @@
 -- The pull is worked out here, once for both cars, from where the two hooks are and how fast they part: whatever one is pulled with, the other is too.
 -- The rules are pure (tests/test_trip_rope.lua); fluids.lua sets it up.
 local items = require('beamngFishing/items')
+local grip = require('beamngFishing/grip')
 local M = {}
 
 M.KIND = 'towrope'
@@ -154,7 +155,7 @@ local function snap()
     cx.state('fluids').rope = nil
     cx.saveProfile()
   end
-  cx.banner(keep and 'The rope snapped. It lies there: a knot will do, once' or 'It snapped at the knot. That was the rope', 'fail')
+  cx.banner(keep and 'Rope snapped · can be knotted once' or 'Rope snapped again · lost', 'fail')
   cx.emit('ropeSnapped', t.lead, t.lead == t.a.car and t.b.car or t.a.car)
 end
 
@@ -169,30 +170,30 @@ local function hook(a)
   local id = items.carried()
   local it = id and items.get(id)
   if not (it and it.kind == M.KIND) then return end
-  if it.data.torn then cx.banner('It is in two: knot it first', 'fail') return end
+  if it.data.torn then cx.banner('Rope broken: knot it first', 'fail') return end
   if not first then
     first = { car = a.car, e = a.e }
     sound('tick')
-    cx.banner('On the ' .. nameOf(a.car) .. "'s " .. M.ENDS[a.e] .. '. The other hook goes on another car')
+    cx.banner('Hooked to the ' .. nameOf(a.car) .. "'s " .. M.ENDS[a.e] .. ' · now hook up another car')
     cx.send()
     return
   end
   if first.car == a.car then
     if first.e == a.e then first = nil sound('tick') cx.send() return end
-    cx.banner('That is the same car', 'fail')
+    cx.banner('Same car: use another one', 'fail')
     return
   end
   local p, q = hookAt(first.car, first.e), hookAt(a.car, a.e)
   local long = M.longOf(it.data)
   if not (p and q) then first = nil return end
-  if (p - q):length() > long + 0.15 then cx.banner(string.format('%.1f m short: bring the cars nearer', (p - q):length() - long), 'fail') return end
+  if (p - q):length() > long + 0.15 then cx.banner(string.format('Rope %.1f m too short: move the cars closer', (p - q):length() - long), 'fail') return end
   local rec = it.data
   items.remove(id)
   tie(rec, first, { car = a.car, e = a.e })
   first = nil
   sound('thud', 0.5)
   cx.saveProfile()
-  cx.banner('Hooked on. Pull away gently: slack first, then it is taut')
+  cx.banner('Cars hooked up · pull away gently')
 end
 
 -- The two cars on it: { lead, behind, d, long, n }, or nil. (The one you drive leads.)
@@ -226,7 +227,7 @@ local function pull(dt, pl)
     t.apart = t.apart + (v - t.apart) * math.min(1, dt * 40)
   end
   t.d = d
-  if d > t.long + 6 then off(a + vec3(0, 0, 0.1)) cx.banner('The rope came off', 'fail') return end
+  if d > t.long + 6 then off(a + vec3(0, 0, 0.1)) cx.banner('Rope came off', 'fail') return end
   local n = M.tension(d, t.long, t.apart, hooks[t.a.car].kg, hooks[t.b.car].kg)
   t.over = n > M.SNAP_N and t.over + dt or 0
   n = math.min(n, M.SNAP_N)
@@ -337,9 +338,15 @@ end
 
 function M.tool.press()
   local _, it = held()
-  if it and it.data.torn then knotting = 0 end
+  if not (it and it.data.torn) then return false end
+  knotting = 0
 end
 function M.tool.release() knotting = nil end
+-- (whole, it's put down and thrown as any thing)
+function M.tool.carry()
+  local _, it = held()
+  return not (it and it.data.torn)
+end
 
 function M.tool.update(dt, camPos, camFwd)
   local _, it = held()
@@ -361,7 +368,7 @@ function M.tool.update(dt, camPos, camFwd)
     local p = hookAt(first.car, first.e)
     if not p or (p - camPos):length() > M.longOf(it.data) + 1 then
       first = nil
-      cx.banner("That's as far as it goes: the hook came off", 'tick')
+      cx.banner('Too far: hook came off', 'tick')
       cx.send()
     end
   end
@@ -372,7 +379,7 @@ function M.tool.update(dt, camPos, camFwd)
       M.knot(it.data)
       sound('tick')
       cx.saveProfile()
-      cx.banner(string.format('Knotted: %.0f m of it left', M.KNOTTED))
+      cx.banner(string.format('Rope knotted · %.0f m long', M.KNOTTED))
       cx.send()
     end
   end
@@ -381,17 +388,17 @@ end
 function M.tool.info()
   local _, it = held()
   if not it then return nil end
-  return { name = 'Tow rope', detail = it.data.torn and 'In two' or first and 'One end is on the ' .. nameOf(first.car) .. "'s " .. M.ENDS[first.e] or it.data.knots and 'Knotted: 4 m, once more and it is gone' or 'For two cars' }
+  return { name = 'Tow rope', detail = it.data.torn and 'Broken' or first and 'Hooked to the ' .. nameOf(first.car) .. "'s " .. M.ENDS[first.e] or it.data.knots and 'Knotted · 4 m · last use' or 'Hooks two cars together' }
 end
 
 function M.tool.keys(id, carrying)
   local it = items.get(id)
   if not (it and it.kind == M.KIND) then return nil end
-  if not carrying then return { { key = 'LMB', text = 'Pick it up' }, { key = 'E', text = 'Take' } } end
+  if not carrying then return grip.lying() end
   local keys = {}
-  if it.data.torn then keys[1] = { key = 'LMB', text = knotting and 'keep holding' or 'hold: knot it together' } end
-  keys[#keys + 1] = { key = 'RMB', text = 'Put it down' }
-  keys[#keys + 1] = { key = 'Z', text = 'Put it away' }
+  if it.data.torn then
+    keys = { { key = 'LMB', text = knotting and 'Keep holding' or 'Hold: knot' }, { key = 'RMB', text = grip.DOWN }, { key = 'Z', text = 'Put away' } }
+  end
   return keys
 end
 
@@ -430,14 +437,14 @@ function M.looker.look(camPos, camFwd, carrying)
   if not rope then
     for _, x in ipairs({ tied.a, tied.b }) do
       if x.car == a.car and x.e == a.e then
-        return { name = 'Tow rope', detail = 'on the ' .. placeWords(a), keys = { { key = 'E', text = 'Take it off' } }, use = function() off() sound('tick') cx.banner('The rope is off') end }
+        return { name = 'Tow rope', detail = 'on the ' .. placeWords(a), keys = { { key = 'E', text = 'Take off' } }, use = function() off() sound('tick') cx.banner('Rope off') end }
       end
     end
     return nil
   end
   if it.data.torn then return nil end
   local same = first and first.car == a.car
-  return { detail = placeWords(a), keys = { { key = 'E', text = not first and 'Hook it on here' or same and first.e == a.e and 'Take the hook off again' or same and 'The same car: go to the other one' or 'The other hook here' } },
+  return { detail = placeWords(a), keys = { { key = 'E', text = not first and 'Hook on' or same and first.e == a.e and 'Unhook' or same and 'Same car: go to another one' or 'Hook on other end' } },
     use = function() hook(a) end }
 end
 

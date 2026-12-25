@@ -64,7 +64,7 @@ end
 
 -- (on a card that has another use for E already: the key and what it does)
 function M.add(s, a)
-  s.keys[#s.keys + 1] = { key = 'LMB', text = on and 'keep holding, walk along' or 'hold: push it', extra = true }
+  s.keys[#s.keys + 1] = { key = 'LMB', text = on and 'Keep holding and walk' or 'Hold: push car', extra = true }
   s.grab = function(down) lean(a, down) end
   return s
 end
@@ -86,14 +86,14 @@ function M.update(dt, camPos)
   if behind > M.KEEP or behind < -0.6 then on = nil cx.send() return end
   on.t, on.told = on.t + dt, on.told + dt
   local robot = cx.area('robot')
-  if robot and robot.spend and robot.spend('jack', dt) == false then on = nil cx.banner('You have nothing left to push with', 'fail') return end
+  if robot and robot.spend and robot.spend('jack', dt) == false then on = nil cx.banner('Charge too low to push', 'fail') return end
   if on.told >= M.TELL_S then
     on.told = 0
     tell(on.car, string.format('bfishFluids.push(%.3f,%.3f,%.0f,%.1f)', on.way.x, on.way.y, M.FORCE_N, M.TOP_MS))
   end
   local d = fluids.dev.cars()[on.car]
   if on.t > 1.5 and d and d.battery ~= nil and (not d.battery or d.battery < 0.15) then
-    fluids.once('push', 'It rolls. Get in (F) and turn the key (V) while it does: rolling, it starts without a battery.')
+    fluids.once('push', 'The car is rolling: get in (F) and start it (V). A rolling car starts without a battery.')
   end
 end
 

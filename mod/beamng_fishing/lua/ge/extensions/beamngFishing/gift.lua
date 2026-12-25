@@ -124,13 +124,13 @@ end
 -- why not: told in a word, said here (a text of somebody else's is never shown)
 
 M.WHY = {
-  busy = '%s has no hand free', has = '%s has one already', enough = 'Plenty lies about there already', far = '%s is too far away',
-  gone = 'It is not there any more', private = "That is %s's: they can hand it to you", held = '%s is holding it',
-  full = 'There is no room in it', big = 'Too big for it', noice = 'It keeps no ice', junk = 'Not in there',
-  taken = 'There is one on the fire', cold = 'The fire is too low: put wood on', wood = 'It holds no more wood', raw = 'Not done yet',
-  used = 'Somebody sits in it', quiet = 'No answer from %s', left = '%s has left' }
+  busy = '%s: hands full', has = '%s has one already', enough = 'Too many items there already', far = '%s is too far away',
+  gone = 'Not there any more', private = "Belongs to %s: they can hand it to you", held = '%s is holding it',
+  full = 'No room', big = 'Too big', noice = "Can't hold ice", junk = 'Only for fish and ice',
+  taken = 'Already a fish on the fire', cold = 'Fire too low: add wood', wood = 'No room for more wood', raw = 'Not done yet',
+  used = 'Seat taken', quiet = 'No answer from %s', left = '%s has left' }
 function M.why(code, name)
-  local f = M.WHY[code] or 'That did not work'
+  local f = M.WHY[code] or "Didn't work"
   return (f:gsub('%%s', function() return name end))
 end
 

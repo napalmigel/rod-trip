@@ -7,6 +7,7 @@ local items = require('beamngFishing/items')
 local hands = require('beamngFishing/hands')
 local sfx = require('beamngFishing/sfx')
 local visuals = require('beamngFishing/visuals')
+local grip = require('beamngFishing/grip')
 
 local M = {}
 
@@ -69,7 +70,7 @@ local function done(id, s, r)
     local got = a.mended or n
     ctx.emit('stitched', id, got)
     shop.written(id)
-    shop.say(string.format('%d joint%s hold again', got, got == 1 and '' or 's'), 'tick')
+    shop.say(string.format('%d joint%s welded', got, got == 1 and '' or 's'), 'tick')
   end)
 end
 
@@ -91,7 +92,7 @@ function tool.update(dt, camPos, camFwd)
     if seam.n == 0 then
       if not told and not work then told = true shop.say('Nothing torn here', 'fail') end
     elseif not power(a.id, dt) then
-      if told ~= 'flat' then told = 'flat' shop.say('No current: its battery is flat, and you have none to spare', 'fail') end
+      if told ~= 'flat' then told = 'flat' shop.say('No power: car battery flat, your charge too low', 'fail') end
     else
       on = true
       if not work or work.id ~= a.id then work = { id = a.id, t = 0, of = M.takes(seam.n) } end
@@ -145,7 +146,7 @@ end
 
 function tool.info()
   local a = shop.aimed()
-  if not a then return { name = 'Stitcher', detail = 'Aim it at a torn mount' } end
+  if not a then return { name = 'Stitcher', detail = 'Aim at a torn mount' } end
   if a.theirs then return { name = a.name, detail = 'Not your car' } end
   local name = a.unit and a.unit.name or a.name
   if a.far > M.ARM then return { name = name, detail = 'Step closer' } end
@@ -156,13 +157,13 @@ end
 function tool.keys(id, carrying)
   local it = items.get(id)
   if not (it and it.kind == 'stitcher') then return nil end
-  if not carrying then return { { key = 'LMB', text = 'Pick it up' }, { key = 'E', text = 'Take' } } end
+  if not carrying then return grip.lying() end
   local keys = {}
-  if seam and seam.n > 0 then keys[1] = { key = 'LMB', text = work and 'keep holding' or 'hold: weld' } end
+  if seam and seam.n > 0 then keys[1] = { key = 'LMB', text = work and 'Keep holding' or 'Hold: weld' } end
   local more = keys[1] ~= nil
-  keys[#keys + 1] = { key = 'MW', text = string.format('area: %.1f m across', 2 * M.SIZES[size]), extra = true }
-  keys[#keys + 1] = { key = 'RMB', text = 'Put it down', extra = more }
-  keys[#keys + 1] = { key = 'Z', text = 'Put it away', extra = more }
+  keys[#keys + 1] = { key = 'MW', text = string.format('Area: %.1f m', 2 * M.SIZES[size]), extra = true }
+  keys[#keys + 1] = { key = 'RMB', text = 'Put down', extra = more }
+  keys[#keys + 1] = { key = 'Z', text = 'Put away', extra = more }
   return keys
 end
 

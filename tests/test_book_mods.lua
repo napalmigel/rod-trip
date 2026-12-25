@@ -222,7 +222,7 @@ function T.a_model_none_of_yours_is_a_dream_and_cant_be_ordered_for()
     h.eq(v.own, nil) h.eq(v.car, nil)
     book.ui('order', 'bonnet:my_race_thing_hood_2')
     h.eq(w.purse.money, 900)
-    assert(w.sent[#w.sent].said:find('no such car'))
+    assert(w.sent[#w.sent].said:find('No such car'))
   end, { mine = {} })
 end
 
@@ -248,7 +248,7 @@ function T.a_book_of_a_car_whose_mod_is_out_doesnt_break()
     cars.configOf = function() return nil end
     assert(book.open({ kind = 'camp', id = 'catalogue', model = 'gone_with_the_mod' }) == false)
     h.eq(w.opened, nil)
-    assert(w.said[1]:find('nobody'), tostring(w.said[1]))
+    assert(w.said[1]:find('not installed'), tostring(w.said[1]))
   end)
 end
 

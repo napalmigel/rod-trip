@@ -54,11 +54,11 @@ end
 
 -- Would it take this one? True, or false and why.
 function M.takes(r, c)
-  if r.choke then return false, 'Something is stuck in it' end
-  if (r.hot or 0) > 0 then return false, 'It is too hot still: let it cool' end
-  if #r.stomach >= M.STOMACH then return false, 'Its mouth is full' end
-  if c.junk and (tonumber(c.kg) or 1) > 3 then return false, 'It clamps its hatch shut' end
-  if not c.junk and (tonumber(c.kg) or 0) > M.KG_MAX then return false, 'Too big for its hatch' end
+  if r.choke then return false, 'Reactor blocked: clear the hatch first' end
+  if (r.hot or 0) > 0 then return false, 'Too hot: let it cool' end
+  if #r.stomach >= M.STOMACH then return false, 'Reactor full' end
+  if c.junk and (tonumber(c.kg) or 1) > 3 then return false, 'Too big for the hatch' end
+  if not c.junk and (tonumber(c.kg) or 0) > M.KG_MAX then return false, 'Too big for the hatch' end
   return true
 end
 

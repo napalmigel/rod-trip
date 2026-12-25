@@ -22,7 +22,7 @@ M.THINGS = {
   fuel = { id = 'jerrycan', of = 'fuel', l = { 2, 11 } }, oil = { id = 'jerrycan', of = 'oil', l = { 1, 4 } }, coolant = { id = 'jerrycan', of = 'coolant', l = { 1.5, 5 } }, can = { id = 'jerrycan' },
   triangle = { id = 'triangle' }, hubcap = { id = 'hubcap' }, radio = { id = 'radio' }, copper = { id = 'copper' }, powerbank = { id = 'powerbank', charge = { 0.15, 0.8 } }, mug = { id = 'mug' },
   vest = { id = 'vest' }, childseat = { id = 'childseat' }, roadsign = { id = 'roadsign' }, catalyst = { id = 'catalyst' }, evcable = { id = 'evcable' },
-  jack = { id = 'jack' }, wrench = { id = 'unbolter' }, welder = { id = 'stitcher' }, kit = { id = 'kit' }, gasket = { id = 'gasket' }, brush = { id = 'brush' }, reactor = { id = 'reactor' }, panel = { id = 'panel' },
+  jack = { id = 'jack' }, pump = { id = 'tyrepump' }, wrench = { id = 'unbolter' }, welder = { id = 'stitcher' }, kit = { id = 'kit' }, gasket = { id = 'gasket' }, brush = { id = 'brush' }, reactor = { id = 'reactor' }, panel = { id = 'panel' },
   wheel = { part = { 'wheel_FL', 'wheel_FR' } }, battery = { id = 'carbattery', charge = { 0.1, 0.9 } }, radiator = { part = { 'radiator' } }, seat = { part = { 'seat_FL', 'seat_FR' } }, door = { part = { 'door_FL', 'door_FR' } },
   gearbox = { part = { 'gearbox' } }, engine = { part = { 'engine' } }, light = { part = { 'headlight_L', 'headlight_R' } }, exhaust = { part = { 'exhaust' } },
   bonnet = { part = { 'bonnet' } }, bumper = { part = { 'bumper_F', 'bumper_R' } }, axle = { part = { 'susp_F', 'susp_R' } }, cover = { id = 'carcover' },
@@ -33,14 +33,14 @@ M.piece = nil
 
 -- By kind of place: weights.
 M.TABLES = {
-  station = { fuel = 3, oil = 4, coolant = 4, can = 2, beer = 4, cigar = 3, mug = 4, powerbank = 3, worms = 2, ice = 1, kit = 2, battery = 2, hubcap = 2, evcable = 1.5, vest = 1 },
-  yard = { wheel = 4, battery = 3, radiator = 2.5, light = 1.5, door = 1.2, seat = 1.4, gearbox = 1.2, engine = 0.8, exhaust = 1.8, bonnet = 1.2, bumper = 1.2, axle = 0.6, piece = 2.5, oil = 3, can = 2, kit = 3, wrench = 1, jack = 1.5, welder = 0.7,
+  station = { fuel = 3, oil = 4, coolant = 4, can = 2, pump = 1.5, beer = 4, cigar = 3, mug = 4, powerbank = 3, worms = 2, ice = 1, kit = 2, battery = 2, hubcap = 2, evcable = 1.5, vest = 1 },
+  yard = { wheel = 4, battery = 3, radiator = 2.5, light = 1.5, door = 1.2, seat = 1.4, gearbox = 1.2, engine = 0.8, exhaust = 1.8, bonnet = 1.2, bumper = 1.2, axle = 0.6, piece = 2.5, oil = 3, can = 2, kit = 3, wrench = 1, jack = 1.5, pump = 1.5, welder = 0.7,
     copper = 2, hubcap = 2, catalyst = 1.2, vest = 2, beer = 2, cigar = 2, radio = 1.5, debender = 0.4, brush = 1, roadsign = 1 },
   barn = { wheel = 2.5, exhaust = 0.8, seat = 0.6, bonnet = 0.5, piece = 1.2, fuel = 3, can = 2, wood = 3, lantern = 2, beer = 3, cigar = 1, copper = 2, vest = 1.5, roadsign = 1.5, chair = 1, trap = 1, battery = 1.5, radiator = 1, engine = 0.5,
     brush = 1, bread = 1, childseat = 0.6 },
   camp = { wood = 5, beer = 5, cigar = 2, worms = 3, bread = 2, chair = 1.5, lantern = 1, trap = 1, stick = 1.5, ice = 1.5, bowl = 0.5, mug = 3, powerbank = 2.5, coolant = 1, can = 1,
     childseat = 0.5 },
-  boot = { can = 2, fuel = 1.5, oil = 2, coolant = 2, jack = 2, wrench = 1, triangle = 2, vest = 2, beer = 3, cigar = 1.5, worms = 1, stick = 1, powerbank = 2.5, mug = 2, kit = 1.5, radio = 0.4,
+  boot = { can = 2, fuel = 1.5, oil = 2, coolant = 2, jack = 2, pump = 2, wrench = 1, triangle = 2, vest = 2, beer = 3, cigar = 1.5, worms = 1, stick = 1, powerbank = 2.5, mug = 2, kit = 1.5, radio = 0.4,
     lantern = 0.7, chair = 0.6, childseat = 1.2, evcable = 0.5, ice = 0.2 },
   wreck = { hubcap = 5, can = 3, mug = 2.5, beer = 2, vest = 1, wheel = 1, childseat = 0.8, powerbank = 0.8 },     -- (on the ground by a wreck)
 }
@@ -48,7 +48,7 @@ M.TABLES = {
 -- On BeamNG.Earth, where there are sheds and shops everywhere, less of it is trinkets: at a station, in a yard, in a barn this share is a part of a car or a tool (more kinds of them at a station).
 M.EARTH_PARTS = 0.55
 M.EARTH_MORE = { station = { wheel = 2, light = 1.5, exhaust = 1, radiator = 1, bumper = 0.8, piece = 1.5 }, yard = {}, barn = {} }
-M.TOOLS = { battery = true, jack = true, wrench = true, welder = true, kit = true, gasket = true, debender = true }
+M.TOOLS = { battery = true, jack = true, pump = true, wrench = true, welder = true, kit = true, gasket = true, debender = true }
 M.MANY = { station = { 0.9, 0.7, 0.5, 0.3 }, yard = { 1, 0.8, 0.6, 0.45, 0.3 }, barn = { 1, 0.7, 0.4, 0.25 }, camp = { 0.8, 0.5, 0.3 }, boot = { 0.8, 0.5, 0.25 }, wreck = { 0.5, 0.2 } }
 
 -- What was going on by a wreck when it was left: a few of those things, set as they'd have stood. when: the states it fits; w: how often; things: { name in THINGS, m ahead of the car's

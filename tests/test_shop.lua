@@ -11,7 +11,7 @@ local HOOD = { h1 = { -0.9, -1.9, 1.05 }, h2 = { 0.9, -1.9, 1.05 }, h3 = { 0.9, 
 local function latch(asks) return { { 'cid1', 'cid2', 'autoCouplingRadius', 'couplingStartRadius' }, { 'hc', 'c1', 0.01, asks and 0.1 } } end
 
 -- o: { hood = false: made without it, at = where it stands (m), up = the bonnet's pose in it: open by so much (m at its front),
---      asks = its latch asks for its catch at birth }
+--      asks = its latch asks for its catch at birth, sub = a subframe under it, held by nothing but four couplers (as a Bolide's): how far off it hangs (m), one at each corner, notches = its latch's other places }
 local function car(o)
   o = o or {}
   local nodes, beams, byName, cid = {}, {}, {}, 0
@@ -28,6 +28,13 @@ local function car(o)
   end
   add(BODY, 'x_body', '/x_body/')
   if o.hood ~= false then add(HOOD, 'x_hood', '/x_body/x_hood/') end
+  if o.sub then
+    add({ s1 = BODY.b1, s2 = BODY.b2, s3 = BODY.b3, s4 = BODY.b4, s5 = { 0, 0, -0.3 } }, 'x_subframe', '/x_body/x_subframe/')
+    for i = 1, 4 do
+      byName['b' .. i].couplerTag, byName['b' .. i].couplerStartRadius, byName['b' .. i].couplerStrength = 'sub' .. i, 0.1, 190000
+      byName['s' .. i].tag = 'sub' .. i
+    end
+  end
   local list = {}
   for a, n in pairs(nodes) do
     for b, m in pairs(nodes) do
@@ -47,6 +54,7 @@ local function car(o)
   if o.up then
     for k, y in pairs({ h1 = 1, h2 = 1, hc = 1 }) do local c = byName[k].cid pos[c] = pos[c] + vec3(0, 0.25 * y, o.up * y) end
   end
+  for i, d in ipairs(o.sub or {}) do local c = byName['s' .. i].cid pos[c] = pos[c] - vec3(0, 0, d) end
   local L = { pos = pos, vel = vel, rest = rest, ref = ref, broken = broken, tied = tied, told = told, byName = byName, nodes = nodes, beams = beams, far = far, deformed = 0 }
   local function pair(a, b) return a < b and a .. '|' .. b or b .. '|' .. a end
   _G.v = { data = { model = 'x', nodes = nodes, beams = beams, wheels = {}, triangles = {}, refNodes = { [0] = { ref = byName.b1.cid } },
@@ -63,7 +71,7 @@ local function car(o)
     setBeamLength = function(_, c, l) assert(not broken[c], 'a broken beam has no length') rest[c] = l end,
     setBeamSpringDamp = function(_, c, k) L.spring = L.spring or {} L.spring[c] = k end,
     nodeLength = function(_, a, b) return (pos[a] - pos[b]):length() end,
-    attachLocalCoupler = function(_, a, b) tied[pair(a, b)] = true end,
+    attachLocalCoupler = function(_, a, b, strength, radius) if (pos[a] - pos[b]):length() < radius then tied[pair(a, b)] = strength end end,
     detachCoupler = function(_, a) for k in pairs(tied) do local p, q = k:match('(%d+)|(%d+)') if tonumber(p) == a or tonumber(q) == a then tied[k] = nil end end end,
     commitLoad = function() for k in pairs(tied) do tied[k] = nil end L.committed = true end,        -- (as the game's: it opens every latch and says nothing)
     getGraphicsStepCount = function() return 1 end,
@@ -71,6 +79,8 @@ local function car(o)
     applyClusterLinearAngularAccel = function(_, _, a) for c in pairs(pos) do vel[c] = vel[c] + a * L.dt end end,
   }
   if o.asks and byName.hc then tied[shut] = true end
+  if o.sub then for i = 1, 4 do if (o.sub[i] or 0) == 0 then tied[pair(byName['b' .. i].cid, byName['s' .. i].cid)] = true end end end
+  function L.held() local s = '' for i = 1, 4 do s = s .. (tied[pair(byName['b' .. i].cid, byName['s' .. i].cid)] and i or '-') end return s end
   _G.beamstate = { nodeNameMap = {}, onBeamDeformed = function() L.deformed = L.deformed + 1 end }
   for k, n in pairs(byName) do beamstate.nodeNameMap[k] = n.cid end
   _G.controller = { getAllControllers = function()
@@ -86,7 +96,7 @@ local function car(o)
     for i = 2, #t do out[i - 1] = {} for k, name in ipairs(t[1]) do out[i - 1][name] = t[i][k] end end
     return out
   end
-  function L.isTied() return tied[shut] == true end
+  function L.isTied() return tied[shut] ~= nil end
   function L.last() return told[#told] or '' end
   function L.torn() local n = 0 for _ in pairs(broken) do n = n + 1 end return n end
   function L.p(k) return pos[byName[k].cid] - at end
@@ -116,7 +126,7 @@ end
 
 -- (24 December 2026, a road somebody played: the car had been left with its wheel turned, and from then on straight ahead was 17 degrees to the right)
 function T.a_turned_wheel_is_no_bent_rod()
-  local function rack(L, state) local c = L.beam('b1', 'b2') _G.hydros = { hydros = { { bcid = c, inputSource = 'steering_input', state = state }, { cid = 3, state = 0.2 } } } return c, hydros.hydros[1] end
+  local function rack(L, state) local c = L.beam('b1', 'b2') _G.hydros = { hydros = { { bcid = c, beamCID = c, inputSource = 'steering_input', state = state }, { cid = 3, bcid = 3, state = 0.2 } } } return c, hydros.hydros[1] end
   local a = car()
   local c = rack(a, 0.918)
   a.rest[c] = a.ref[c] * 0.918
@@ -160,6 +170,67 @@ function T.a_turned_wheel_is_no_bent_rod()
   a.M.save('turn.json', 't1')
   s = jsonReadFile('turn.json')
   h.eq(s.beams['b1|b2'], nil) h.eq(s.turn['b1|b2'], 0)
+  _G.hydros = nil
+end
+
+-- (they went off with every part taken off at night)
+function T.the_lamps_that_were_on_are_on_again()
+  local a = car()
+  electrics.values.lights_state, electrics.values.hazard_enabled = 2, 1
+  a.M.save('lamps.json', 't1')
+  local b, seen = car(), {}
+  electrics.setLightsState, electrics.set_warn_signal = function(n) seen.lights = n end, function(on) seen.hazard = on end
+  electrics.set_fog_lights = function() seen.fog = true end
+  restore(b, 'lamps.json', 't1', { here = true })
+  h.eq(seen.lights, 2) h.eq(seen.hazard, true) h.eq(seen.fog, nil, 'that one was off')
+end
+
+-- (25 December 2026: a car left in gear, a pickup with a transfer case. Their levers are turned by an angle, and their number is a torsion bar's: a beam of the same number was made four times as long)
+-- (a played LeGran, 25 December 2026: five braces of its roof tore at the jolt each time the road was gone on with)
+function T.a_weak_joint_holds_while_a_shape_settles()
+  local a = car()
+  a.M.save('weak.json', 't1')
+  local b, set = car(), {}
+  local weak, strong
+  for c in pairs(b.beams) do if not weak then weak = c elseif not strong then strong = c end end
+  b.beams[weak].beamStrength, b.beams[strong].beamStrength = 2500, 90000
+  obj.setBeamStrength = function(_, c, n) set[c] = n end
+  restore(b, 'weak.json', 't1', { here = true })
+  h.eq(set[weak] > 1e5, true) h.eq(set[strong], nil, 'it bears it')
+  for _ = 1, 50 do b.M.updateGFX(0.02) end
+  h.eq(set[weak], 2500, 'as weak as it was')
+  -- (looked at only after that: what is over its strength then tears, and is counted)
+  h.eq(b.M.FIRM_S < b.M.STEADY_S + 0.4, true)
+end
+
+-- (the test runner's find, 25 December 2026: a dented Covet's upper arm tore each time it was made anew. The game draws such a joint from the model's length to its own in the first half second)
+function T.a_bent_arm_is_not_pulled_straight_by_the_game()
+  local function arm(c) for _, b in pairs(c.beams) do if b.partOrigin == 'x_body' then b.beamPrecompression, b.beamPrecompressionTime = 1.02, 0.5 return b end end end
+  local a = car()
+  local b0 = arm(a)
+  a.rest[b0.cid] = a.ref[b0.cid] * 0.97                -- (bent: shorter than the model has it, and than the game would draw it)
+  a.M.save('arm.json', 't1')
+  local b = car()
+  local b1, t = arm(b), 0
+  -- (beamstate.lua's update)
+  local function game(dt) t = t + dt b.rest[b1.cid] = b.ref[b1.cid] * (1 + (b1.beamPrecompression - 1) * math.min(t / b1.beamPrecompressionTime, 1)) end
+  game(0.02)
+  restore(b, 'arm.json', 't1', { here = true })
+  for _ = 1, 30 do game(0.02) b.M.updateGFX(0.02) h.near(b.rest[b1.cid], b.ref[b1.cid] * 0.97, 1e-6) end
+  for _ = 1, 30 do b.M.updateGFX(0.02) end
+  h.eq(b1.beamPrecompression, 1.02, 'its own again: a reset goes by it') h.eq(b1.beamPrecompressionTime, 0.5)
+end
+
+function T.a_gear_lever_is_no_joint_of_the_body()
+  local a = car()
+  _G.hydros = { hydros = {} }
+  for cid in pairs(a.beams) do hydros.hydros[#hydros.hydros + 1] = { cid = cid, bcid = cid, inputSource = 'transfercase_state', state = 0.25 } end
+  a.M.save('gear.json', 't1')
+  local s = jsonReadFile('gear.json')
+  h.eq(next(s.turn or {}), nil) h.eq(next(s.beams), nil)
+  local b = car()
+  restore(b, 'gear.json', 't1', { here = true })
+  for cid in pairs(b.beams) do h.near(b.rest[cid], b.ref[cid], 1e-6) end
   _G.hydros = nil
 end
 
@@ -211,6 +282,87 @@ function T.an_open_one_made_without_its_first_catch_is_there_at_once()
   a.M.save('s.json', 't7')
   local b = car()                                          -- (cars.unlatched)
   h.eq(restore(b, 's.json', 't7', { here = true }), 1) same(a, b) h.eq(b.isTied(), false)
+end
+
+-- (25 December 2026, in the console's physics: a Bolide, a Scintilla, a semi made anew flew apart, and a Sunburst's struts came loose without a word: commitLoad opens every coupler)
+function T.a_subframe_hangs_on_its_couplers_again()
+  local a = car({ sub = { 0, 0, 0, 0 } })
+  a.M.save('sub.json', 'c1')
+  local b = car({ sub = { 0, 0, 0, 0 } })
+  h.eq(restore(b, 'sub.json', 'c1', { here = true }), 1) same(a, b) h.eq(b.held(), '1234')
+  for _, k in pairs(b.tied) do h.eq(k, k == 40000 and 40000 or 190000, 'as strong as the model has it') end
+  -- one that had let go stays so, and the new car's own is opened a frame before it's put where it hung
+  a = car({ sub = { 0, 0, 0.03, 0 } })
+  a.M.save('sub.json', 'c2')
+  b = car({ sub = { 0, 0, 0, 0 } })
+  b.M.restore('sub.json', 'c2', { here = true })
+  h.eq(b.held(), '12-4') h.eq(b.committed, nil)
+  b.M.restore('sub.json', 'c2', { here = true })
+  same(a, b) h.eq(b.held(), '12-4')
+  -- a weld there closes it, one elsewhere doesn't
+  for _, e in ipairs({ { 2, '1234' }, { -2, '12-4' } }) do
+    b = car({ sub = { 0, 0, 0, 0 } })
+    restore(b, 'sub.json', 'c2', { here = true, mend = { 1, e[1], 0, 0.5 } })
+    h.eq(b.held(), e[2])
+  end
+end
+
+-- (a road from 0.4.0-alpha.1: they were opened by us, not by a blow. Drawn together from as far as the game itself does it)
+function T.couplers_we_had_opened_close_again()
+  local a = car({ sub = { 0.02, 0.04, 0.09, 0.2 } })
+  a.M.save('sub.json', 'c3')
+  h.eq(stubs.files['sub.json'].coupled, true)
+  stubs.files['sub.json'].coupled = nil
+  local b = car({ sub = { 0, 0, 0, 0 } })
+  restore(b, 'sub.json', 'c3', { here = true })
+  h.eq(b.held(), '123-')
+end
+
+function T.a_subframe_put_on_goes_to_its_couplers()
+  -- (no beam joins it to the body: without them it went where the model has it, and the body here is 6 cm lower)
+  local a = car({})
+  for k in pairs(BODY) do local c = a.byName[k].cid a.pos[c] = a.pos[c] + vec3(0, 0, k:find('^b[1-4]') and 0.06 or 0) end
+  a.M.save('sub.json', 'c4')
+  local b = car({ sub = { 0, 0, 0, 0 } })
+  restore(b, 'sub.json', 'c4', { here = true, add = { { path = '/x_body/x_subframe/' } } })
+  h.near((b.p('s1') - b.p('b1')):length(), 0, 0.002) h.near((b.p('s3') - b.p('b3')):length(), 0, 0.002) h.eq(b.held(), '1234')
+end
+
+-- (a semi's fifth wheel stands in the fourth of seven notches 24 cm apart: the first within reach was the third, and 13 MN pulled it there)
+function T.a_latch_with_notches_stays_in_the_one_it_was_in()
+  local function notched()
+    local L = car({ asks = true })
+    v.data.controller[0].couplerNodes[2][2] = { 'b5', 'b6', 'c1' }
+    L.pos[L.byName.b6.cid] = L.pos[L.byName.hc.cid] + vec3(0.2, 0, 0)       -- (nearer than LATCH_M, and before it in the list)
+    return L
+  end
+  local a = notched()
+  a.M.save('notch.json', 'c5')
+  local b = notched()
+  restore(b, 'notch.json', 'c5', { here = true })
+  h.eq(b.isTied(), true) local n = 0 for _ in pairs(b.tied) do n = n + 1 end h.eq(n, 1, 'that one alone')
+end
+
+-- A wreck's dents: the two halves of a coupler are one piece of metal.
+function T.a_dent_doesnt_part_a_coupler()
+  local L = car({ sub = { 0, 0, 0, 0 } })
+  controller.getControllersByType = function() return {} end
+  local W = dofile(ROOT .. '/mod/beamng_fishing/lua/vehicle/extensions/bfishWreck.lua')
+  _G.objectId = 7
+  local was = vec3(L.p('b2'))
+  W.dress({ hits = { { x = 0, y = 0, z = 0, r = 2, dx = -0.2, dy = 0.1, dz = 0 } } }, 3)
+  assert((L.p('b2') - was):length() > 0.01, 'a dent there')
+  for i = 1, 4 do h.near((L.p('b' .. i) - L.p('s' .. i)):length(), 0, 1e-9) end
+  h.eq(L.held(), '1234')
+end
+
+function T.which_couplers_a_model_has()
+  local C = require('bfishCouple')
+  local function n(cid, x, o) o.cid, o.pos = cid, vec3(x, 0, 0) return o end
+  local got = C.pairs({ [0] = n(0, 0, { couplerTag = 'a', couplerStartRadius = 0.1 }), n(1, 0.08, { tag = 'a' }), n(2, 0.02, { tag = 'a' }), n(3, 0.5, { couplerTag = 'a', couplerStartRadius = 0.1 }),
+    n(4, 0, { couplerTag = 'tow_hitch' }), n(5, 0, { tag = 'tow_hitch' }), n(6, 0, { couplerTag = 'a', tag = 'a', couplerStartRadius = 0.01 }) })
+  h.eq(#got, 1, 'not one too far off, nor a tow hitch, nor one with itself') h.eq(got[1][1], 0) h.eq(got[1][2], 6, 'the nearest')
+  h.eq(#C.pairs(nil), 0)
 end
 
 function T.a_bonnet_put_on_catches()
@@ -508,7 +660,7 @@ function T.an_engine_without_its_ecu_is_not_seized()
   L.M.dead() h.eq(L.M.still, false)
 end
 
--- A bent beam said again is no blow: the engine doesn't hear of it till the car stands still, and hears again after (Magpie, 24 December 2026: 1.125 to 1.35 of friction each time a road was gone on with).
+-- A bent beam said again is no blow: the engine doesn't hear of it till the car stands still, and hears again after (24 December 2026: 1.125 to 1.35 of friction each time a road was gone on with).
 function T.a_shape_put_back_is_no_blow_to_the_engine()
   local a = car()
   a.M.save('s.json', 'tb')
@@ -543,6 +695,61 @@ function T.an_old_shapes_engine_is_forgiven()
     h.eq(pan, plain and 0.35 or 0, 'its oil pan too') h.eq(e.damageFrictionCoef, plain and 1.75 or 1) h.eq(e.fastIgnitionErrorChance, plain and 0.2 or 0)
   end
   powertrain = nil
+end
+
+-- An old car gets its km first and its shape's own conditions after: the game writes an error for each part that has some already, unless it is told to forget them (its own partCondition.lua, in short).
+function T.conditionsPutOnOnceAtATime()
+  local L = car({})
+  local set, on, snap, key, errors = {}, {}, {}, nil, 0
+  local game
+  local function init(id, km) if set[id] then errors = errors + 1 end set[id], on[id] = true, km end
+  game = { getConditions = function() local o = {} for k, x in pairs(on) do o[k] = x end return o end, setResetSnapshotKey = function(k) key = k end,
+    reset = function() set, on = {}, {} if key then set = {} game.initConditions(snap[key]) end end,
+    initConditions = function(c, m) for _, id in ipairs({ 'body', 'engine' }) do init(id, c and c[id] or m or 0) end snap.reset = game.getConditions() key = 'reset' end }
+  partCondition = game
+  L.M.wearOut(170, 0.5) h.eq(on.engine, 170000)
+  L.M.condition({ engine = 5 }, 0, 1, 1) h.eq(on.engine, 5) h.eq(on.body, 0)
+  L.M.wearOut(200, 0.5) h.eq(errors, 0, 'nothing set twice') h.eq(on.engine, 200000)
+  -- (and the game's own reset puts the last ones back, not the first)
+  game.reset() h.eq(on.body, 200000) h.eq(errors, 0)
+end
+
+-- As it was before the blow (mind, keep, before): the old dent and the old torn joint are in it, what the wall did isn't; at any frame rate, and with no blow it's the shape as it stands.
+function T.zz_beforeTheBlow()
+  for _, fps in ipairs({ 20, 30, 60, 100 }) do
+    local a = car()
+    local c = {}
+    for i in pairs(a.beams) do c[#c + 1] = i end
+    table.sort(c)
+    a.rest[c[3]] = a.ref[c[3]] * 0.97 a.broken[c[9]] = true
+    beamstate.damage = 900
+    a.M.mind(true)
+    local function run(secs) for _ = 1, secs * fps do a.M.updateGFX(1 / fps) end end
+    run(3)
+    a.M.save('now.json', 'n') local now = jsonReadFile('now.json')
+    -- the wall: in one frame the nose is half a metre back, three joints torn, two bent
+    for _, k in ipairs({ 'b1', 'b2', 'h1', 'h2', 'hc' }) do local n = a.byName[k].cid a.pos[n] = a.pos[n] + vec3(0, 0.5, 0) end
+    a.broken[c[1]], a.broken[c[2]], a.broken[c[12]] = true, true, true
+    a.rest[c[5]], a.rest[c[6]] = a.rest[c[5]] * 0.8, a.rest[c[6]] * 1.2
+    beamstate.damage = 9000
+    run(0.1)
+    a.M.keep(0.25)
+    run(2)                                             -- (what it is now is read meanwhile)
+    a.M.before('back.json', 'b')
+    assert(a.last():find('saved="b"', 1, true) and a.last():find('torn=1', 1, true), a.last())
+    local was = jsonReadFile('back.json')
+    h.eq(#was.torn, 1) h.eq(was.torn[1], now.torn[1])
+    for k, q in pairs(now.nodes) do for j = 1, 3 do h.near(was.nodes[k][j], q[j], 1e-6, k) end end
+    for k, l in pairs(now.beams) do h.near(was.beams[k], l, 1e-9, k) end
+    for k in pairs(was.beams) do assert(now.beams[k], k) end
+    -- once only; and nothing remembered is said
+    a.M.before('back.json', 'b2') assert(a.last():find('none=true', 1, true))
+    a.M.mind(false) a.M.keep(0.2) a.M.before('back.json', 'b3') assert(a.last():find('none=true', 1, true))
+  end
+  -- just got in, hit at once: there's nothing to go back to
+  local a = car()
+  beamstate.damage = 0
+  a.M.mind(true) a.M.updateGFX(0.03) a.M.keep(0.25) a.M.before('back.json', 'x') assert(a.last():find('none=true', 1, true))
 end
 
 return T

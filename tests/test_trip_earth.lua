@@ -256,6 +256,39 @@ function T.theWreckYouStoodByIsThere()
   world.stop()
 end
 
+-- (24 December 2026, from playing: somebody went on, walked up to a wreck they knew, and it was made as they came: a second's freeze) Those you know are made in the dark; standing there makes none.
+function T.thoseYouKnowComeInTheDark()
+  local w = setup()
+  local s = {}
+  world.start(s, {})
+  inTheDark(w)
+  local look = core_camera.getForward
+  core_camera.getForward = function() return vec3(1, 0, 0) end
+  go(w, 110, 14)
+  core_camera.getForward = look
+  world.stop()
+  -- (you stand where the most of them are near)
+  local near = {}
+  for _, at in pairs(s.wrecks) do
+    local x, l = at.place.x + 60, {}
+    for id, r in pairs(s.wrecks) do
+      local d = math.abs(r.place.x - x)
+      if (s.seen[id] or r.met) and d < world.KNOWN_M - 20 and d > world.NEVER_M + 5 then l[#l + 1] = id end
+    end
+    if #l > #near or #l == #near and x < w.you.pos.x then near, w.you.pos = l, vec3(x, 0, 0) end
+  end
+  assert(#near >= 2, 'some you know near by: ' .. #near)
+  world.start(s, {})
+  inTheDark(w)
+  for _, id in ipairs(near) do assert(world.dev.made()[id], id .. ' is there') end
+  assert(world.dev.made().depot >= 2, 'and spares: ' .. world.dev.made().depot)
+  local n = #world.dev.made().log
+  go(w, 60, 0)
+  for i, e in ipairs(world.dev.made().log) do assert(i <= n or e.what ~= 'make', 'none is made in the light: ' .. tostring(e.id)) end
+  world.stop()
+  h.eq(world.spares(0), world.SPARES) h.eq(world.spares(world.SEEN_FIRST), world.SPARES) h.eq(world.spares(world.SEEN_FIRST + 2), world.SPARES - 2) h.eq(world.spares(99), 2)
+end
+
 -- With the map's own Go you're somewhere else: what stood round you there isn't here, and waits there for you.
 function T.goneSomewhereElse()
   local w = setup()

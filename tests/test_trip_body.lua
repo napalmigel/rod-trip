@@ -93,7 +93,7 @@ function T.rustComesWithWater()
   h.near(bare.rust, 20 / body.RAIN_MIN, 0.01) assert(oiled.rust < bare.rust / 3, 'oil keeps it off')
   bare.rust = 1 bare.charge, bare.oil = 1, 1
   h.near((body.pace(bare)), body.RUST_PACE, 1e-6)
-  h.eq(body.word('rust', 1), 'Rusted through') h.eq(body.word('rust', 0), 'Shiny') h.eq(body.word('oil', 0.05), 'Bone dry')
+  h.eq(body.word('rust', 1), 'Very rusty') h.eq(body.word('rust', 0), 'No rust') h.eq(body.word('oil', 0.05), 'Dry')
 end
 
 function T.theLighterIsSeenToWorkAndForgottenItEmptiesTheCar()

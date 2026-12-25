@@ -193,7 +193,7 @@ function T.aHeat()
   ev.list[1] = e
   local at = { lat = 41.01, lon = -122 }
   local ok, why = events.canJoin(e, { lat = 42, lon = -122 }, 500, NOW)
-  assert(not ok and why:find('held'), 'only there')
+  assert(not ok and why:find('at the event'), 'only there')
   ok, why = events.canJoin(e, at, 1, NOW)
   assert(not ok and why:find('%$'), 'the entry')
   assert(events.canJoin(e, at, 500, NOW), 'in')

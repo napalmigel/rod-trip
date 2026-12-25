@@ -3,11 +3,12 @@ stands in a garage today, worn: the unbolter, a cordless impact gun with its bat
 off, two pairs of axle stands strapped on; the stitcher, a hand-held wire welder with its spool on its back. Metres, Z up; a tool's working
 end is at +y. The jack that stands under a car is drawn in its parts (EXTRA): jack_body (its saddle over the origin, its handle's end at +y),
 jack_arm (from its hinge along +y, 0.36 long), jack_head (its top at the origin), jack_handle (from its socket along +y); stand_base (0.20
-high), stand_post (its top at the origin). Its textures: trip_workshop_textures.py."""
+high), stand_post (its top at the origin); stand_blocks (0.20 high, what a car without wheels stands on when the jack is gone). Its textures: trip_workshop_textures.py."""
 import math
 
 import shapes
 from shapes import Mesh, box, glow_mat, lathe, mat, pipe, rrect, tex_mat, tube
+from camp_shapes import CUT
 from workshop_shapes import AXIS, BLACK, DARK, GRIP, RED, SCREW, SILVER, curve, handle, screw, slab
 
 TEX = '/art/shapes/beamngFishing/workshop/'
@@ -239,6 +240,37 @@ def stand_post():
     return m
 
 
+def _timber(m, at, half, along, seed):
+    """A sawn block of wood, its grain along x or y ('x', 'y'), a little out of true: camp_shapes' cut wood (its lower half: along the grain; its upper left: the rings of an end)."""
+    hx, hy, hz = half
+    skew = 0.05 * (shapes.hash01(seed, 3) - 0.5)
+    c = 0.004
+
+    def p(u, v, z):
+        x, y = (u, v) if along == 'x' else (-v, u)
+        return (at[0] + x - skew * y, at[1] + y + skew * x, at[2] + z)
+    sides = [((-hy + c, -hz), (hy - c, -hz)), ((hy, -hz + c), (hy, hz - c)), ((hy - c, hz), (-hy + c, hz)), ((-hy, hz - c), (-hy, -hz + c))]
+    v0 = 0.45 * shapes.hash01(seed, 7)
+    for k, (a, b) in enumerate(sides):                                                       # (its four sides, and the broken edge after each)
+        nxt = sides[(k + 1) % 4][0]
+        for (q, w), t in (((a, b), 0.20), ((b, nxt), 0.02)):
+            lo = (v0 + 0.11 * k) % 0.28
+            m.face([m.v(p(-hx, *q), (0.03, lo)), m.v(p(hx, *q), (0.97, lo)), m.v(p(hx, *w), (0.97, lo + t)), m.v(p(-hx, *w), (0.03, lo + t))], CUT, away_from=at)
+    rim = [q for a, b in sides for q in (a, b)]
+    for u in (-hx, hx):
+        m.face([m.v(p(u, *q), (0.25 + 0.15 * q[0] / hy, 0.75 + 0.15 * q[1] / hz)) for q in rim], CUT, away_from=at)
+
+
+def stand_blocks():
+    """What a car without wheels stands on when the jack is gone: two layers of timber, crossed, 0.20 high."""
+    m = Mesh('stand_blocks')
+    for i, y in enumerate((-0.115, 0.110)):
+        _timber(m, (0.012 * (i - 0.5), y, 0.050), (0.205, 0.062, 0.0495), 'x', 11 + i)
+    for i, x in enumerate((-0.100, 0.095)):
+        _timber(m, (x, 0.010 * (0.5 - i), 0.1495), (0.190, 0.060, 0.0500), 'y', 21 + i)
+    return m
+
+
 def jack():
     """Packed to carry, 58 cm: the jack with its arm down and its handle in two along it, the stands in pairs over it, a strap round the lot."""
     m = Mesh('camp_jack')
@@ -341,7 +373,7 @@ ITEMS = {
     'stitcher': {'mesh': stitcher, 'mass': 6.5, 'title': 'Stitcher', 'cage_args': (0.0, 0.03)},
     'jack': {'mesh': jack, 'mass': 14.0, 'title': 'Jack and stands', 'cage_args': (0.0,)},
 }
-EXTRA = {'jack_body': jack_body, 'jack_arm': jack_arm, 'jack_head': jack_head, 'jack_handle': jack_handle, 'stand_base': stand_base, 'stand_post': stand_post,
+EXTRA = {'jack_body': jack_body, 'jack_arm': jack_arm, 'jack_head': jack_head, 'jack_handle': jack_handle, 'stand_base': stand_base, 'stand_post': stand_post, 'stand_blocks': stand_blocks,
          'part_lump': part_lump, 'part_wheel': part_wheel, 'part_panel': part_panel, 'part_box': part_box, 'part_seat': part_seat}
 # (a part off a car is drawn with the car's own meshes; packed in a boot, and in the inventory, by one of these)
 SIZES = {'part_lump': (0.42, 0.62, 0.54), 'part_wheel': (0.20, 0.60, 0.60), 'part_panel': (1.0, 0.9, 0.14), 'part_box': (0.5, 0.42, 0.36), 'part_seat': (0.52, 0.72, 0.92)}

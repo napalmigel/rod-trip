@@ -50,7 +50,7 @@ function T.set_in_or_loaded()
   local function look(e, at) local x, y, z = at[1] - e[1], at[2] - e[2], at[3] - e[3] local l = math.sqrt(x * x + y * y + z * z) return { x / l, y / l, z / l } end
   local beside, tail = { 1.75, 0, 1.6 }, { 0, 3.2, 1.6 }
   h.eq(setin.loaded(beside, look(beside, { 0, 0, 0.6 }), gearbox, half, nil), false, 'a van on the jack: its bed is over the gearbox')
-  h.eq(setin.loaded(beside, look(beside, { 0, 0, 0.6 }), gearbox, half, 'Jack it up first'), true, 'not on the jack: it can only be put on the bed')
+  h.eq(setin.loaded(beside, look(beside, { 0, 0, 0.6 }), gearbox, half, 'Jack up the car first'), true, 'not on the jack: it can only be put on the bed')
   local far = { 1.75, 2.0, 1.6 }
   h.eq(setin.loaded(far, look(far, { 0, 1.9, 0.6 }), gearbox, half, nil), true, 'you stand by the far end of the bed')
   h.eq(setin.loaded(tail, look(tail, { 0, 1.8, 0.7 }), { 0, -1.4, 0.6 }, { 0.35, 0.4, 0.35 }, nil), true, 'an engine, before the open boot')
@@ -66,13 +66,13 @@ end
 
 function T.nut_by_nut_and_what_is_done_stays_done()
   local l = { n = 0, of = units.nuts('engine') }
-  h.eq(setin.words(l), 'loose, 0 of 9 bolts')
+  h.eq(setin.words(l), 'loose') h.eq(setin.dots(l).n, 0) h.eq(setin.dots(l).of, 9)
   local s, nuts, r = 0, 0, nil
   repeat
     r = setin.turn(l, 0.02)
     s = s + 0.02
     if r then nuts = nuts + 1 end
-    if nuts == 4 and l.t == 0 then h.eq(setin.words(l), 'loose, 4 of 9 bolts') end
+    if nuts == 4 and l.t == 0 then h.eq(setin.dots(l).n, 4) end
   until r == 'done' or s > 60
   h.eq(nuts, 9) h.near(s, 9 * setin.NUT_S, 0.3)
   -- let go of in the middle: it goes on where it was
@@ -93,10 +93,10 @@ end
 
 function T.it_waits_grey_with_a_reason()
   local d = units.byId
-  h.eq(setin.wait(d.wheel_FL, false, nil), 'Jack it up first') h.eq(setin.wait(d.wheel_FL, true, nil), nil)
-  h.eq(setin.wait(d.engine, false, 'Open the bonnet first'), 'Open the bonnet first') h.eq(setin.wait(d.engine, false, nil), nil)
-  h.eq(setin.instead(d.gearbox, { engine = true }), 'Bolt the engine on first') h.eq(setin.instead(d.gearbox, {}), nil)
-  h.eq(setin.instead(d.engine, { engine = true }), 'One is set in there already')
+  h.eq(setin.wait(d.wheel_FL, false, nil), 'Jack up the car first') h.eq(setin.wait(d.wheel_FL, true, nil), nil)
+  h.eq(setin.wait(d.engine, false, 'Open the hood first'), 'Open the hood first') h.eq(setin.wait(d.engine, false, nil), nil)
+  h.eq(setin.instead(d.gearbox, { engine = true }), 'Bolt on the engine first') h.eq(setin.instead(d.gearbox, {}), nil)
+  h.eq(setin.instead(d.engine, { engine = true }), 'Another one is already in place')
   h.eq(setin.instead(d.bumper_F, { engine = true }), nil)
 end
 

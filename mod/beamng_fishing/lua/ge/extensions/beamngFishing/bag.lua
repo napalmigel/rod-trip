@@ -93,7 +93,7 @@ local function cars()
     return out
   end
   for _, car in ipairs(trunk.near(pos, M.CAR_M)) do
-    if #out < M.CARS and not seen[car.key] and sight.any(outing.open(car)) then out[#out + 1], seen[car.key] = car, true end
+    if #out < M.CARS and not seen[car.key] and not outing.shutTo(car.id) and sight.any(outing.open(car)) then out[#out + 1], seen[car.key] = car, true end
   end
   for _, c in ipairs(cx.parked()) do
     local o = not seen[c.key] and trunk.find(c.key, pos)
@@ -102,15 +102,15 @@ local function cars()
   return out
 end
 
--- Where a container of yours is, if you can reach into it: 'on your back', 'beside you', 'in the ...'; else nil.
+-- Where a container of yours is, if you can reach into it: 'in the backpack', 'beside you', 'in the ...'; else nil.
 local function reach(kind, near)
   local p = cx.P()
-  if pockets.get(p, kind) then return 'on your back' end
+  if pockets.get(p, kind) then return 'in the backpack' end
   local pos = here()
   for id, it in pairs(items.all()) do
     if it.kind == kind then
       local f = pos and items.frame(id)
-      return f and (f.centre - pos):length() <= M.REACH_M and 'beside you' or nil
+      return f and (f.centre - pos):length() <= M.REACH_M and 'nearby' or nil
     end
   end
   local key = stow.find(p, kind)
@@ -184,28 +184,27 @@ local function takeFrom(from, id, n)
     if kind == 'packed' then
       local slot = profile.slotOf(p, 'packed', gid)
       local t = pockets.take(p, gid)
-      if not t then return nil, 'It is not there any more' end
+      if not t then return nil, 'Not there any more' end
       return t, function() pockets.put(p, slot, t) end
     end
     local inUse = (kind == 'rod' and gid == p.rod) or (kind == 'bait' and gid == p.bait)
     if inUse and (st.rest or cx.lineOut()) then return nil, 'Reel in first' end
     local rec, why
     if kind == 'camp' then rec, why = camp.setDown(p, gid) else rec, why = profile.drop(p, kind, gid, n) end
-    if not rec then return nil, why or 'It is not there any more' end
+    if not rec then return nil, why or 'Not there any more' end
     if kind == 'rod' and inUse and st.phase ~= 'off' then cx.stowRod() end
     return { kind = 'gear', rec = rec }, function() profile.take(p, rec.key) end
   end
   if from == 'ground' or from == 'held' then
     local it = items.get(tonumber(id))
-    if not it or it.hanging then return nil, 'It is not there any more' end
+    if not it or it.hanging then return nil, 'Not there any more' end
     if not here() then return nil, 'Out of reach' end    -- (from a car's seat)
-    if st.rest and st.rest.id == tonumber(id) then return nil, 'Your rod is in it' end
+    if st.rest and st.rest.id == tonumber(id) then return nil, 'Rod still on it' end
     local part, back = split(p, it.data, n)
     if part then return part, back end
     return outing.thingOf(it), function() end, function()
       items.remove(tonumber(id))
       if st.lookItem == tonumber(id) then st.lookItem = nil end
-      st.unhookHeld = false
     end
   end
   local where, key = tostring(from):match('^(%a+):(.+)$')
@@ -217,12 +216,12 @@ local function takeFrom(from, id, n)
       local part, back = split(p, all and all.rec, n)
       if part then return part, back end
       local slot, t = all and all.slot, tray.take(p, k)
-      if not t then return nil, 'It is not there any more' end
+      if not t then return nil, 'Not there any more' end
       cx.weighBox(key)
       return t, function() tray.put(p, t, t.kg, slot) cx.weighBox(key) end
     end
     local c = i and profile.takeOut(p, key, i)
-    if not c then return nil, 'It is not there any more' end
+    if not c then return nil, 'Not there any more' end
     cx.weighBox(key)
     return { kind = 'fish', c = c }, function() table.insert(profile.contents(p, key), i, c) cx.weighBox(key) end
   elseif where == 'car' then
@@ -239,7 +238,7 @@ local function takeFrom(from, id, n)
     if part then return part, back end
     local name, was, at = car.name, whole and whole.slot, whole and whole.at
     local t = stow.take(p, key, tonumber(id))
-    if not t then return nil, 'It is not there any more' end
+    if not t then return nil, 'Not there any more' end
     outing.lift(t)
     return t, function()                                 -- (just where it was)
       stow.add(p, key, name, t)
@@ -271,14 +270,14 @@ local function giveTo(to, t)
     local kg = pockets.load(p) + M.gearKg(p)
     local no = pockets.full(kg, kgOf(p, t))
     if no then return false, no end
-    if t.rec.big and camp.keeps(t.rec) then return false, 'Too big for your backpack' end
+    if t.rec.big and camp.keeps(t.rec) then return false, 'Too big for the backpack' end
     t.rec.lit = nil
     profile.take(p, t.rec.key)
     return true
   elseif to == 'ground' then
     local pos = here()
-    if not (pos and items.canSpawn()) then return false, 'On foot only: get out first (F)' end
-    if not outing.setDown(t, pos) then return false, 'It can not be set down here' end
+    if not (pos and items.canSpawn()) then return false, 'On foot only: get out (F)' end
+    if not outing.setDown(t, pos) then return false, "Can't be put down here" end
     return true
   end
   local where, key = tostring(to):match('^(%a+):(.+)$')
@@ -297,8 +296,8 @@ local function giveTo(to, t)
       return true
     else return false, 'Only fish go in the ' .. name end
     if not ok then
-      return false, why == 'big' and 'Too big for the ' .. name or why == 'noice' and 'The ' .. name .. ' keeps no ice'
-        or 'The ' .. name .. ' is full'
+      return false, why == 'big' and 'Too big for the ' .. name or why == 'noice' and "Can't put ice in the " .. name
+        or 'No room in the ' .. name
     end
     cx.weighBox(key)
     outing.note(t.kind ~= 'fish' and 'ice' or (key == 'cooler' and not t.c.junk and 'cooler') or nil)
@@ -310,7 +309,7 @@ local function giveTo(to, t)
     if ok then outing.note(containers.isBox(t.kind) and 'stow' or nil) end
     return ok, why
   end
-  return false, 'It does not go there'
+  return false, "Doesn't go there"
 end
 
 -- What's at a place, without taking it.
@@ -350,17 +349,17 @@ end
 -- Sell what's there: true, or false and why. (The same price and the same sale as by hand: trade.lua, trip/till.lua.)
 local function sell(from, id)
   local t, how = peek(from, id), cx.shop()
-  if not t then return false, 'It is not there any more' end
+  if not t then return false, 'Not there any more' end
   if t.kind == 'fish' then
     for _, s in ipairs(cx.sellables()) do
       if s.c == t.c then return cx.sellOne(s) ~= nil, 'Nothing to sell' end
     end
-    return false, how == 'pump' and 'Fish goes at a market' or how and 'Bring it to the stall' or 'Sell at a market'
+    return false, how == 'pump' and 'Fish sells only at markets' or how and 'Too far from the stall' or 'Sell at a market'
   end
   local v, why = trade.price(t, nil, cx.prices(), stateOf(from, t))
-  if v <= 0 then return false, 'Nobody buys that' end
-  if why then return false, why == 'your last' and 'Your last rod stays with you' or 'Empty it first' end
-  if not trade.takes('gear', how) then return false, 'Sell it at a market or a petrol pump' end
+  if v <= 0 then return false, "Can't be sold" end
+  if why then return false, why == 'last one' and "Can't sell your last rod" or 'Not empty: take everything out first' end
+  if not trade.takes('gear', how) then return false, 'Sells only at markets and gas stations' end
   local got, back, done = takeFrom(from, id)
   if not got then return false, back end
   if done then done() end
@@ -374,9 +373,9 @@ local function fit(from, id)
   local p = cx.P()
   local t = from ~= 'bag' and peek(from, id)
   local reel = from == 'bag' and tostring(id):match('^reel:(.+)$') or t and t.kind == 'gear' and t.rec.kind == 'reel' and t.rec.id
-  if not reel then return false, 'Only a reel goes there' end
+  if not reel then return false, 'Only for reels' end
   if cx.lineOut() or cx.st().rest then return false, 'Reel in first' end
-  if profile.reelOn(p) == reel then return false, 'It has one like it already' end
+  if profile.reelOn(p) == reel then return false, 'Same reel already on the rod' end
   if from ~= 'bag' then
     local ok, why = M.move(from, id, 'bag')
     if not ok then return false, why end
@@ -390,7 +389,7 @@ function M.move(from, id, to, n)
   if from == to then return true end
   if to == 'shop' then return sell(from, id) end
   if to == 'reel' then return fit(from, id) end
-  if from == 'held' and tonumber(id) ~= items.carried() then return false, 'It is not there any more' end
+  if from == 'held' and tonumber(id) ~= items.carried() then return false, 'Not there any more' end
   if from == 'held' and to == 'ground' then if not outing.dropBeside(items.carried()) then cx.letGo() end return true end
   if from == 'held' and to == 'bag' then return cx.pocket(), cx.st().banner end
   local where, key = tostring(to):match('^(%a+):(.+)$')
@@ -430,14 +429,14 @@ end
 -- A thing into your hands (the screen is closed by then): true, or false and why.
 function M.hold(from, id)
   local pos = here()
-  if not (pos and items.canSpawn()) then return false, 'On foot only: get out first (F)' end
+  if not (pos and items.canSpawn()) then return false, 'On foot only: get out (F)' end
   if from == 'held' then return true end
   if cx.lineOut() and not cx.st().rest then return false, 'Reel in first' end
   local t = peek(from, id)
   if t and containers.isBox(t.kind) and not containers.liftable(pockets.mass(cx.P(), t)) then
-    return false, 'Too heavy to lift: empty it first'
+    return false, 'Too heavy to lift: empty first'
   end
-  if items.carried() and not cx.pocket() then return false, 'Your hands are full: ' .. tostring(cx.st().banner) end
+  if items.carried() and not cx.pocket() then return false, 'Hands full · ' .. tostring(cx.st().banner) end
   local kind, gid = tostring(id):match('^(%a+):(.+)$')
   local slot = from == 'bag' and profile.slotOf(cx.P(), kind, gid)
   local back, done
@@ -446,7 +445,7 @@ function M.hold(from, id)
   if done then done() end
   if not outing.intoHands(t) then
     if not done or not giveTo('bag', t) then back() end
-    return false, 'It can not be taken out here'
+    return false, "Can't be taken out here"
   end
   if slot then cx.homeAt(slot) end
   if cx.st().phase == 'ready' then cx.stowRod() end    -- (both hands for it)
@@ -461,7 +460,7 @@ local function r1(x) return math.floor((tonumber(x) or 0) * 10 + 0.5) / 10 end
 -- (a fish's weight that tackle holds, in words)
 local function upTo(strength) return (cx.weightText(gear.holdsKg(strength)):gsub('%.0+ ', ' ')) end
 -- (how a drag gives: of itself, or with a jerk that can cost you the line)
-local function dragWord(stick) return stick <= 1.05 and 'like oil' or stick <= 1.12 and 'smooth' or stick <= 1.2 and 'fair' or 'sticks' end
+local function dragWord(stick) return stick <= 1.05 and 'very smooth' or stick <= 1.12 and 'smooth' or stick <= 1.2 and 'fair' or 'jerky' end
 
 local function facts(p, t)
   local out = {}
@@ -470,22 +469,22 @@ local function facts(p, t)
   if r and r.kind == 'rod' then
     local g = gear.rod(r.id)
     local s = gear.setup(g, gear.reel(items.reelOf(r)))
-    add('Holds fish up to', upTo(g.strength)) add('Casts', math.floor(s.cast + 0.5) .. ' m')
-    add('Bends', g.give >= 0.7 and 'softly: forgives' or 'little: stiff')
-    add('Reel on it', s.reel.name)
-    if s.weak then add(s.weak == 'reel' and 'With that reel' or 'The reel alone', upTo(s.weak == 'reel' and s.strength or s.reel.strength)) end
+    add('Holds fish up to', upTo(g.strength)) add('Cast', math.floor(s.cast + 0.5) .. ' m')
+    add('Stiffness', g.give >= 0.7 and 'low, forgives mistakes' or 'high')
+    add('Reel', s.reel.name)
+    if s.weak then add(s.weak == 'reel' and 'With this reel' or 'Reel alone', upTo(s.weak == 'reel' and s.strength or s.reel.strength)) end
   elseif r and r.kind == 'reel' then
     local g, rod = gear.reel(r.id), gear.rod(p.rod)
-    add('Holds fish up to', upTo(g.strength)) add('Line on it', g.line .. ' m') add('Winds in', g.speed .. ' m/s')
+    add('Holds fish up to', upTo(g.strength)) add('Line', g.line .. ' m') add('Speed', g.speed .. ' m/s')
     add('Drag', dragWord(g.stick))
-    if g.cast ~= 1 then add('Casts', string.format('%+d %%', math.floor((g.cast - 1) * 100 + 0.5))) end
-    add('Sits', g.kind == 'drum' and 'on top of the rod' or 'under the rod')
-    if not r.mounted and p.rods[rod.id] and rod.strength < g.strength then add('On your ' .. rod.name, upTo(rod.strength)) end
+    if g.cast ~= 1 then add('Cast', string.format('%+d %%', math.floor((g.cast - 1) * 100 + 0.5))) end
+    add('Position', g.kind == 'drum' and 'on top of the rod' or 'under the rod')
+    if not r.mounted and p.rods[rod.id] and rod.strength < g.strength then add('With ' .. rod.name, upTo(rod.strength)) end
   elseif containers.isBox(t.kind) then
     local spec, n = profile.boxSpec(p, t.kind), #profile.contents(p, t.kind)
     add('Load', cx.loadText(profile.boxLoad(p, t.kind), spec.cap))
     add('Fish', n)
-    add('Takes fish up to', cx.weightText(spec.maxFish))
+    add('Biggest fish', cx.weightText(spec.maxFish))
   end
   return out
 end
@@ -494,10 +493,10 @@ local function descOf(t)
   local r = t.rec
   if t.kind == 'fish' then
     local c = t.c
-    return (c.junk and 'Junk. Worth a dollar or two.') or (c.place and 'Caught at ' .. c.place .. '.') or nil
+    return (c.junk and 'Junk, low value.') or (c.place and 'Caught at ' .. c.place .. '.') or nil
   end
   if not r then
-    local b = t.kind == 'cooler' and gear.ICE and 'Keeps your catch fresh with a bag of ice in it.' or gear.box(t.kind) and gear.box(t.kind).desc
+    local b = t.kind == 'cooler' and gear.ICE and 'Keeps fish fresh with a bag of ice inside.' or gear.box(t.kind) and gear.box(t.kind).desc
     return b
   end
   local g = r.kind == 'rod' and gear.rod(r.id) or r.kind == 'reel' and gear.reel(r.id) or r.kind == 'bait' and gear.bait(r.id) or r.kind == 'camp' and camp.gear(r.id)
@@ -572,15 +571,15 @@ local function goods(p, how)
   for _, g in ipairs(camp.GEAR) do if camp.sold(g, cx.tripOn and cx.tripOn()) then add('camp', g.id, { kind = 'gear', rec = { kind = 'camp', id = g.id } }, g.price) end end
   for _, c in ipairs(gear.COOLERS) do
     if c.level == p.coolerLevel + 1 then
-      add('cooler', c.level, { kind = 'cooler' }, c.price, { name = c.name, desc = 'In place of your ' .. profile.boxSpec(p, 'cooler').name:lower()
-        .. '; what is in it moves over.', facts = { { k = 'Holds', v = c.cap .. ' kg' }, { k = 'Takes fish up to', v = c.maxFish .. ' kg' } },
+      add('cooler', c.level, { kind = 'cooler' }, c.price, { name = c.name, desc = 'Replaces the ' .. profile.boxSpec(p, 'cooler').name:lower()
+        .. '. Everything inside moves over.', facts = { { k = 'Holds', v = c.cap .. ' kg' }, { k = 'Biggest fish', v = c.maxFish .. ' kg' } },
         weight = cx.weightText(c.mass) })
     end
   end
   for _, b in ipairs(gear.BOXES) do
     if not profile.owns(p, b.id) then
       add('box', b.id, { kind = b.id }, b.price, { weight = cx.weightText(b.mass),
-        facts = { { k = 'Holds', v = b.cap .. ' kg' }, { k = 'Takes fish up to', v = b.maxFish .. ' kg' } } })
+        facts = { { k = 'Holds', v = b.cap .. ' kg' }, { k = 'Biggest fish', v = b.maxFish .. ' kg' } } })
     end
   end
   return out
@@ -591,18 +590,18 @@ local function boxNote(p, kind)
   local spec = profile.boxSpec(p, kind)
   local wet = false
   for id, it in pairs(items.all()) do if it.kind == kind then wet = items.wet(id) end end
-  if containers.keepsAlive(spec, wet) then return 'keeps them alive' end
-  if kind == 'keepnet' then return 'set it in the water to keep them alive' end
+  if containers.keepsAlive(spec, wet) then return 'keeps fish alive' end
+  if kind == 'keepnet' then return 'keeps fish alive in water' end
   local state, air = kind == 'cooler' and p.boxes.cooler or nil, cx.air()
   local temp = string.format('%d °C', math.floor(containers.temp(spec, state, air) + 0.5))
-  if kind == 'freezer' then return temp .. ' · never spoils' end
-  if not containers.takesIce(spec) then return temp .. ', no ice' end
+  if kind == 'freezer' then return temp .. ' · fish never spoil' end
+  if not containers.takesIce(spec) then return temp .. ' · no ice' end
   local left = containers.iceLeft(state, air)
   return temp .. (left == math.huge and ' · on ice' or left and string.format(' · ice for %.1f h', left / 3600) or ' · needs ice')
 end
 
 -- (what the big things of a car are listed under)
-local WHERE = { Boot = 'In the boot', ['Load bed'] = 'On the bed', ['Back seat'] = 'On the back seat', ['Front seat'] = 'On the front seat' }
+local WHERE = { Trunk = 'In the trunk', ['Load bed'] = 'On the bed', ['Back seat'] = 'On the back seat', ['Front seat'] = 'On the front seat' }
 
 function M.view()
   M.gather()
@@ -637,8 +636,8 @@ function M.view()
   if cx.shop() then
     local how = cx.shop()
     local brief = how == 'market' and cx.marketBrief()
-    out.sides[1] = { id = 'shop', kind = 'shop', name = buyer(how) or 'The shop', items = goods(p, how),
-      note = brief and brief.label or how == 'pump' and 'buys parts and finds; fish goes at a market' or how == 'remote' and 'anywhere: your setting' or '' }
+    out.sides[1] = { id = 'shop', kind = 'shop', name = buyer(how) or 'Shop', items = goods(p, how),
+      note = brief and brief.label or how == 'pump' and 'buys everything but fish' or how == 'remote' and 'anywhere (Settings)' or '' }
   end
   for _, kind in ipairs(containers.KINDS) do
     local at = profile.owns(p, kind) and reach(kind, near)
@@ -667,7 +666,7 @@ function M.view()
     local parts, page = {}, grids.carPage((p.cars or {})[key])
     for _, c in ipairs(car and outing.compsOf(car) or {}) do
       if not open or open[c.id] then
-        parts[c.id] = { id = c.id, name = WHERE[c.name] or 'In it', items = {} }
+        parts[c.id] = { id = c.id, name = WHERE[c.name] or 'Inside', items = {} }
         s.big[#s.big + 1] = parts[c.id]
       end
     end
@@ -676,7 +675,7 @@ function M.view()
         if t.slot and t.slot.c == grids.CAR then s.items[#s.items + 1] = entry(p, s.id, i, t, quotes, { comp = page.id, x = t.slot.x, y = t.slot.y })
         else
           local to = parts[t.slot and t.slot.c or ''] or s.big[1]
-          if not to then to = { id = 'boot', name = 'In it', items = {} } s.big[1] = to end
+          if not to then to = { id = 'boot', name = 'Inside', items = {} } s.big[1] = to end
           to.items[#to.items + 1] = entry(p, s.id, i, t, quotes)
         end
       end
@@ -684,12 +683,12 @@ function M.view()
     -- (a seat with nothing on it isn't said; the boot always is)
     for k = #s.big, 2, -1 do if not s.big[k].items[1] then table.remove(s.big, k) end end
     s.comps = { page }
-    s.load = outing.kgText(outing.carKg(key)) .. ' in it'
+    s.load = outing.kgText(outing.carKg(key)) .. ' loaded'
     out.sides[#out.sides + 1] = s
   end
   local afoot, pl = here()
-  for _, car in ipairs(near) do carSide(car.key, car.name, afoot and 'beside you' or 'you sit in it', car) end
-  local ground = { id = 'ground', kind = 'ground', name = 'On the ground', note = 'round you', items = {} }
+  for _, car in ipairs(near) do carSide(car.key, car.name, afoot and 'nearby' or 'you are inside', car) end
+  local ground = { id = 'ground', kind = 'ground', name = 'On the ground', note = 'nearby', items = {} }
   for _, g in ipairs(onGround()) do
     if g.id ~= items.carried() then ground.items[#ground.items + 1] = entry(p, 'ground', g.id, outing.thingOf(items.get(g.id)), quotes) end
   end
@@ -699,7 +698,7 @@ function M.view()
   local pos = here() or core_camera.getPosition()
   -- (your own cars from another map: what lies in them isn't lost. On a road every car stands where it stands, and what's in it is there: a wreck you had looked into was in this list for ever)
   for _, car in ipairs(cx.tripOn and cx.tripOn() and {} or stow.list(p)) do
-    if not shown[car.key] and not trunk.find(car.key, pos) then carSide(car.key, car.name, 'not on this map: take your things out') end
+    if not shown[car.key] and not trunk.find(car.key, pos) then carSide(car.key, car.name, 'not on this map · take your items out') end
   end
   return out
 end

@@ -1,0 +1,166 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install lupa (LuaJIT)
+        run: python -m pip install --only-binary=:all: lupa==2.9
+
+      - name: Run Lua tests
+        run: python tests/run.py
+
+      - name: Run Python tests
+        run: python tools/ci_release.py test-py --skip test_launcher
+
+      - name: Check release notes, pictures, and launcher version
+        run: python tools/ci_release.py check
+
+      - name: Build release zips
+        run: python tools/build.py
+
+      - name: Verify built zips
+        run: |
+          python tools/verify.py dist/beamng_fishing.zip
+          python tools/verify.py dist/RodTrip-server.zip
+
+  build-launcher:
+    needs: check
+    runs-on: windows-latest
+    outputs:
+      built: ${{ steps.detect.outputs.present }}
+      reused_from: ${{ steps.resolve.outputs.reused_from }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Detect launcher
+        id: detect
+        shell: pwsh
+        run: |
+          if (Test-Path launcher\build.cmd) {
+            "present=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: Build and test launcher
+        if: steps.detect.outputs.present == 'true'
+        shell: pwsh
+        run: |
+          cmd /c launcher\build.cmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path dist\RodTripLauncher.exe)) {
+            Write-Error "launcher/build.cmd did not produce dist/RodTripLauncher.exe"
+            exit 1
+          }
+          $tmp = Join-Path $env:RUNNER_TEMP "launcher-selftest"
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          & dist\RodTripLauncher.exe --selftest $tmp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path tests\test_launcher.py) {
+            python -m unittest tests/test_launcher.py -v
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Reuse verified earlier launcher if unchanged
+        id: resolve
+        if: steps.detect.outputs.present == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/ci_release.py resolve-launcher --out-meta dist/launcher-meta.json
+
+      - name: Upload launcher artifact
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-exe
+          path: |
+            dist/RodTripLauncher.exe
+            dist/launcher-meta.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [check, build-launcher]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Build release zips
+        run: python tools/build.py
+
+      - name: Verify built zips
+        run: |
+          python tools/verify.py dist/beamng_fishing.zip
+          python tools/verify.py dist/RodTrip-server.zip
+
+      - name: Download launcher artifact
+        if: needs.build-launcher.outputs.built == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: launcher-exe
+          path: dist
+
+      - name: Preflight release check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/ci_release.py preflight
+
+      - name: Attest zip build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/beamng_fishing.zip
+            dist/RodTrip-server.zip
+
+      - name: Attest launcher build provenance
+        if: needs.build-launcher.outputs.built == 'true' && needs.build-launcher.outputs.reused_from == ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/RodTripLauncher.exe
+
+      - name: Publish GitHub release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/ci_release.py publish

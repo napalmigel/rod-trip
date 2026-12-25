@@ -91,7 +91,7 @@ M.WHERE = {
 -- Cars that can't bear to be dented by us: a Bolide comes apart for a moment as its nodes are moved (its bonnet catch is thrown, and more), and the game writes "instability" on the screen. So none of
 -- them has crashed, till that's understood (24 December 2026).
 M.UNDENTED = { bolide = true }
-M.WORDS = { stripped = 'stripped', crashed = 'crashed', dead = 'broken down', abandoned = 'left behind', laidup = 'laid up for years', drowned = 'drowned' }
+M.WORDS = { stripped = 'stripped', crashed = 'crashed', dead = 'broken down', abandoned = 'abandoned', laidup = 'stored for years', drowned = 'flooded' }
 
 M.UNITS = { 'engine', 'gearbox', 'radiator', 'exhaust', 'fueltank', 'wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR', 'susp_F', 'susp_R', 'bonnet', 'boot', 'door_FL', 'door_FR',
   'bumper_F', 'bumper_R', 'wing_L', 'wing_R', 'seat_FL', 'seat_FR', 'headlight_L', 'headlight_R', 'windscreen' }

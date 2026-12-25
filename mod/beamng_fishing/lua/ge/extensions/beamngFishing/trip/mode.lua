@@ -8,6 +8,7 @@ local M = {}
 M.AREAS = { 'workshop', 'fluids', 'robot', 'world', 'career' }
 M.HEARS = { 'onVehicleSpawned', 'onVehicleDestroyed', 'onVehicleResetted', 'onVehicleSwitched', 'onClientStartMission', 'onClientEndMission',
   'onUiChangedState', 'onInputBindingsChanged',                    -- (a menu's page, the keys: doors.lua)
+  'onBeamNGEarthContentChanged',                                   -- (it made something solid: wayout.lua)
   'onBeamNGEarthRebased', 'onBeamNGEarthTeleported',                -- (the world's origin moved: x, y, z kept from before are carried along)
   'onNavgraphReloaded',                                            -- (the map has roads, or others: planet.lua)
   'onInstabilityDetected',                                         -- (a car whose physics ran away: cars.lua)
@@ -23,11 +24,13 @@ M.SETTLE_S = 10             -- s more it stays dark, at most, for an area that i
 M.SETTLE_EARTH_S = 13       -- ... on BeamNG.Earth, where the country has to be asked for first
 M.AGAIN_S = 20              -- s till it's tried again when it couldn't
 M.SAVE_S = 60               -- s of play between saves ...
+M.STANDS_MS = 0.5           -- m/s: slower stands: then a picture is made with it (lastlook.lua)
 M.SOON_S = 3                -- ... and after something was taken, bought, put down (touch)
 M.BEFORE_S = 600            -- s of play between the older ones kept
 M.dev = {}                  -- <area> -> its test functions
 
 local rest = require('beamngFishing/trip/rest')
+local lastlook = require('beamngFishing/trip/lastlook')
 local core                  -- core.lua's: P, save, st, send, player, hands, water, ...
 local ctx = nil
 local areas = {}            -- name -> module
@@ -152,18 +155,23 @@ local function begin(t)
   core.send()
 end
 
+-- Where a map's road is kept (before: as it was some time ago, to go back to when something went badly wrong).
+function M.path(l, before) return M.DIR .. tostring(l or level()):lower():gsub('[^%w_%-]', '_') .. (before and '_before' or '') .. '.json' end
+
+-- The last look at this map's road: its picture's file; for the interface (nil: none).
+local function picture(l) return (M.path(l):gsub('%.json$', '.jpg')) end
+function M.picture() return level() and lastlook.url(picture()) or nil end
+
 -- A new trip here (how: career.lua's choices). True, or false and why.
 function M.start(how)
-  if trip then return false, 'You are on the road already' end
+  if trip then return false, 'Already on the road' end
   local l = level()
   if not l then return false, 'Not here' end
+  lastlook.drop(picture())
   begin(M.new(l, os.time() % 2147483647, how or {}))
   M.save()
   return true
 end
-
--- Where a map's road is kept (before: as it was some time ago, to go back to when something went badly wrong).
-function M.path(l, before) return M.DIR .. tostring(l or level()):lower():gsub('[^%w_%-]', '_') .. (before and '_before' or '') .. '.json' end
 
 -- This map's saved one (nil: none), without starting it. before: the older one.
 function M.saved(before)
@@ -180,10 +188,10 @@ end
 
 -- Go on with the saved one (before: with the older one). True, or false and why.
 function M.resume(before)
-  if trip then return false, 'You are on the road already' end
+  if trip then return false, 'Already on the road' end
   local t = M.saved(before)
-  if not t then return false, 'No road to go on with' end
-  if t.level ~= level() then return false, 'It is on another map: ' .. t.level end
+  if not t then return false, 'No saved road' end
+  if t.level ~= level() then return false, 'The saved road is on another map: ' .. t.level end
   begin(t)
   return true
 end
@@ -225,11 +233,20 @@ function M.stop(keep, gone)
   trip = nil
   if core.setMap then core.setMap(M.MAP, false) end
   M.emit('stopped', keep, gone)                        -- (your own purse and gear again)
+  if not keep then lastlook.drop(picture(was)) end
   if not keep and jsonWriteFile then
     for _, p in ipairs({ M.path(was, false), M.path(was, true), M.OLD }) do pcall(jsonWriteFile, p, {}, true) end
   end
   M.gone = false
   core.send()
+end
+
+-- This map's road, not on now, is given up for a new one: its files emptied, as when one that's on is ended for good.
+function M.drop()
+  if trip or not M.saved() then return end
+  if ctx.cars.drop then guard('cars', ctx.cars.drop) end
+  lastlook.drop(picture())
+  for _, p in ipairs({ M.path(nil, false), M.path(nil, true), M.OLD }) do pcall(jsonWriteFile, p, {}, true) end
 end
 
 -- The level goes, or the mod: the trip is kept, its things are gone with the level.
@@ -252,7 +269,7 @@ function M.auto(dt, pl)
   local c = areas.career
   if not (c and c.ui and c.can) then return end
   local ok = guard('auto', c.can)
-  if not ok then return end
+  if not ok or core.asks and guard('asked', core.asks) then return end                -- (first.lua: nothing begins before you've said so)
   guard('auto', c.ui, M.saved() and 'resume' or 'start', core.roadHard())
 end
 
@@ -266,7 +283,7 @@ end
 
 -- It gets dark, then go() is done (once ready() is true, or it took too long: most s), and it's light again as soon as hold() isn't true and the areas have settled (settle s of that at most). False: it's dark already.
 function M.inDark(go, hold, ready, most, settle)
-  if dark and dark.go then return false, 'A moment' end
+  if dark and dark.go then return false, 'Please wait' end
   dark = { t = dark and 0 or M.DARK_S, go = go, hold = hold, ready = ready, most = most or M.READY_S, settle = settle or planet.here() and M.SETTLE_EARTH_S or M.SETTLE_S }
   if core.ensureHud then core.ensureHud() end
   core.send()
@@ -358,6 +375,7 @@ local function nobody(dtReal, pl)
   o.hold, o.watched = M.blind() or pl == nil, watched(pl)
   local now = rest.step(quiet, math.min(dtReal, 1), o)
   if now == 'rest' then
+    lastlook.ask(picture())
     M.save()
     hourRuns(false)
     M.emit('rest', true)
@@ -375,6 +393,7 @@ function M.update(dtReal, dt, pl)
   if dark then darkness(dtReal) end
   if not trip then M.auto(dtReal, pl) return end
   if dt > 0 then nobody(dtReal, pl) end
+  guard('the last look', lastlook.update, M.blind())
   if quiet.on then dt = 0 end
   trip.played = trip.played + dt
   planet.update()
@@ -389,6 +408,7 @@ function M.update(dtReal, dt, pl)
   if saveT >= M.SAVE_S then
     saveT = 0
     M.save()
+    if pl and not (pl.veh and pl.veh:getVelocity():length() > M.STANDS_MS) then guard('the last look', lastlook.ask, picture()) end
   end
 end
 
@@ -413,6 +433,7 @@ function M.heard(name, ...)
   guard('planet', planet.heard, name, ...)
   if not trip then return end
   local info = ...
+  if name == 'onUiChangedState' and info ~= 'play' and not M.blind() then guard('the last look', lastlook.ask, picture()) end      -- (the menu: one leaves by it)
   if name == 'onBeamNGEarthRebased' then guard('planet', planet.carry, type(info) == 'table' and info.purpose == 'teleport') end
   each(name, ...)
 end

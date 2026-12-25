@@ -3,6 +3,7 @@
 -- held works them, the right puts them down. An oil bottle's record: it.data.l.
 local items = require('beamngFishing/items')
 local sfx = require('beamngFishing/sfx')
+local grip = require('beamngFishing/grip')
 local M = {}
 
 M.CAN_L = 0.25              -- l an oil bottle holds
@@ -33,7 +34,7 @@ function M.fill(id, r)
   local it = items.get(id)
   local room = M.CAN_L - litres(it)
   local x = math.min(room, r.jar or 0)
-  if x < 0.002 then say(room < 0.002 and 'It is full' or 'The jar is empty', 'fail') return true end
+  if x < 0.002 then say(room < 0.002 and 'Bottle full' or 'Jar empty', 'fail') return true end
   it.data.l, r.jar = litres(it) + x, r.jar - x
   cx.save()
   say(string.format('%.2f l in the bottle', it.data.l), 'oilPump', 0.7, 0.8)
@@ -64,8 +65,8 @@ local function keysOf(kind, doing, idle)
   return function(id, carrying)
     local it = items.get(id)
     if not (it and it.kind == kind) then return nil end
-    if not carrying then return { { key = 'LMB', text = 'Pick it up' }, { key = 'E', text = 'Take' } } end
-    return { { key = 'LMB', text = down and doing or idle }, { key = 'RMB', text = 'Put it down', extra = true }, { key = 'Z', text = 'Put it away', extra = true } }
+    if not carrying then return grip.lying() end
+    return { { key = 'LMB', text = down and doing or idle }, { key = 'RMB', text = 'Put down', extra = true }, { key = 'Z', text = 'Put away', extra = true } }
   end
 end
 
@@ -81,8 +82,8 @@ oiler = { kinds = { oiler = true },
     local _, it = cx.hands.held(oiler)
     local s = robot.state()
     if not s then return end
-    if litres(it) <= 0 then say('Empty: the reactor makes some, an engine\'s can has some', 'fail') return end
-    if s.oil > 0.985 then say('You turn like new', 'fail') return end
+    if litres(it) <= 0 then say('Empty: refill at the reactor or from an oil can', 'fail') return end
+    if s.oil > 0.985 then say('Joints fully oiled', 'fail') return end
     down, beat = true, 0
   end,
   release = function()
@@ -102,10 +103,10 @@ oiler = { kinds = { oiler = true },
         sfx.play('oilPump', 0.55, 0.92 + 0.16 * cx.rand())
         if it.data.l <= 0.0005 then
           it.data.l, down = 0, false
-          say('That was the last of it')
+          say('Oil bottle empty')
         elseif s.oil > 0.985 then
           down = false
-          say('You turn like new', 'goal', 0.4)
+          say('Joints fully oiled', 'goal', 0.4)
         end
         cx.send()
       end
@@ -114,7 +115,7 @@ oiler = { kinds = { oiler = true },
     local push = down and 0.02 * math.sin(math.min(1, (M.SQUEEZE_S - beat) / M.SQUEEZE_S) * math.pi) or 0
     items.setWork(pos - up * push, (camFwd * (1 - 0.7 * k) - right * (0.75 * k) - up * (0.12 + 0.55 * k)):normalized())
   end,
-  keys = keysOf('oiler', 'keep squeezing', 'hold: oil your joints'),
+  keys = keysOf('oiler', 'Keep holding', 'Hold: oil joints'),
   card = function(id)
     local it = items.get(id)
     if not (it and it.kind == 'oiler') or cx.hands.held(oiler) == id then return nil end
@@ -124,7 +125,7 @@ oiler = { kinds = { oiler = true },
     local _, it = cx.hands.held(oiler)
     local s = robot.state()
     return { name = 'Oil bottle', detail = (litres(it) > 0 and string.format('%.2f l', litres(it)) or 'Empty')
-      .. (s and string.format(' · your joints %d %%', math.floor(100 * s.oil + 0.5)) or '') }
+      .. (s and string.format(' · joints %d %%', math.floor(100 * s.oil + 0.5)) or '') }
   end,
   hud = function(st) if cx.hands.held(oiler) then st.tool = st.tool or { on = true } end end,
   forget = function() down, work, oiler.had = false, 0, nil end,
@@ -134,7 +135,7 @@ brush = { kinds = { brush = true },
   press = function()
     local s = robot.state()
     if not s then return end
-    if s.rust <= 0.01 then say('Nothing to brush off', 'fail') return end
+    if s.rust <= 0.01 then say('No rust', 'fail') return end
     down, beat = true, 0
   end,
   release = function()
@@ -153,14 +154,14 @@ brush = { kinds = { brush = true },
       end
       if robot.brushed(dt / M.BRUSH_S) <= 0 then
         down = false
-        say('Shiny', 'goal', 0.4)
+        say('Rust removed', 'goal', 0.4)
       end
     end
     local pos, right, _, k = pose(dt, camPos, camFwd, down)
     local along = (camFwd * (1 - 0.5 * k) - right * (0.8 * k)):normalized()
     items.setWork(pos + along * (down and 0.055 * math.sin(t * 2 * math.pi / M.STROKE_S) or 0), along)
   end,
-  keys = keysOf('brush', 'keep brushing', 'hold: brush the rust off'),
+  keys = keysOf('brush', 'Keep holding', 'Hold: brush off rust'),
   info = function()
     local s = robot.state()
     return { name = 'Wire brush', detail = s and string.format('Rust %d %%', math.floor(100 * s.rust + 0.5)) or nil }

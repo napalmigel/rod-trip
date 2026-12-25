@@ -11,7 +11,7 @@
       <div class="bfi-panel bfi-left" data-drop="none">
         <!-- (a thing dropped on the shop's tab is sold; held over a tab for a moment, it opens) -->
         <div v-if="shop" class="bfi-tabs">
-          <button :class="{ on: tab === 'near' }" data-tab="near" @click="tab = 'near'">Around you</button>
+          <button :class="{ on: tab === 'near' }" data-tab="near" @click="tab = 'near'">Nearby</button>
           <button :class="{ on: tab === 'shop', over: over === 'shop' && tab !== 'shop' }" data-tab="shop" data-drop="shop" @click="tab = 'shop'"><BngIcon :type="icons.shoppingCart" />Shop</button>
         </div>
         <div class="bfi-scroll">
@@ -20,7 +20,7 @@
               <h2>{{ s.name }}</h2><span class="note">{{ s.note }}</span>
               <span class="grow"></span>
               <template v-if="s.kind === 'shop'">
-                <button v-if="p.sellCount" class="bfi-btn quiet" @click="call('uiSellAll(true)')">Sell all but golden</button>
+                <button v-if="p.sellCount" class="bfi-btn quiet" @click="call('uiSellAll(true)')">Sell all except golden</button>
                 <button class="bfi-btn" :disabled="!p.sellCount" @click="call('uiSellAll(false)')">Sell all fish · ${{ p.sellValue }}</button>
               </template>
               <span v-else-if="s.load" class="load">{{ s.load }}</span>
@@ -43,7 +43,7 @@
                 <i v-if="barOf(it)" class="cond" :class="{ level: it.fresh === undefined }"><u :style="barOf(it)"></u></i>
                 <b v-if="it.sell" class="cost" :class="{ want: it.order }">${{ it.price }}</b>
               </div>
-              <span v-if="!b.items.length" class="none">Nothing big in it</span>
+              <span v-if="!b.items.length" class="none">No big items</span>
             </div>
             </template>
             <div v-if="s.comps" class="bfi-comps">
@@ -85,22 +85,22 @@
         <!-- what's yours but out of reach, and the nearest market -->
         <div class="bfi-foot">
           <div v-for="b in far" :key="b.kind" class="line">
-            <img :src="icon(b.kind)" /><span>{{ b.where || b.name + ': left at home' }}</span><span class="grow"></span>
+            <img :src="icon(b.kind)" /><span>{{ b.where || b.name + ': in storage' }}</span><span class="grow"></span>
             <button v-if="p.walking && b.recover" class="bfi-btn quiet" :disabled="p.money < p.recoverPrice"
-              @click="call(`uiRecoverBox('${b.kind}')`)">Have it brought · ${{ p.recoverPrice }}</button>
-            <button v-else-if="p.walking && !b.out" class="bfi-btn quiet" @click="call(`uiBringBox('${b.kind}')`)">Set it down here</button>
+              @click="call(`uiRecoverBox('${b.kind}')`)">Recover · ${{ p.recoverPrice }}</button>
+            <button v-else-if="p.walking && !b.out" class="bfi-btn quiet" @click="call(`uiBringBox('${b.kind}')`)">Put down here</button>
           </div>
           <div v-if="p.boat" class="line">
             <img :src="icon('camp_boat')" /><span>{{ p.boat.where }}</span><span class="grow"></span>
             <button v-if="p.walking && p.boat.recover" class="bfi-btn quiet" :disabled="p.money < p.recoverPrice"
-              @click="call('uiRecoverBoat()')">Have it brought · ${{ p.recoverPrice }}</button>
+              @click="call('uiRecoverBoat()')">Recover · ${{ p.recoverPrice }}</button>
           </div>
           <div v-if="!mkt.shop" class="line">
             <BngIcon :type="icons.shoppingCart" />
-            <span v-if="mkt.name">{{ mkt.name }} buys and sells · {{ mkt.where }}</span>
-            <span v-else>{{ mkt.searching ? 'Looking for a market near you…' : 'No market known yet' }}</span>
+            <span v-if="mkt.name">Nearest market: {{ mkt.name }} · {{ mkt.where }}</span>
+            <span v-else>{{ mkt.searching ? 'Searching for a market nearby…' : 'No market known yet' }}</span>
             <span class="grow"></span>
-            <button v-if="mkt.name && mkt.gps" class="bfi-btn quiet" @click="call('uiGps()')">Set the GPS</button>
+            <button v-if="mkt.name && mkt.gps" class="bfi-btn quiet" @click="call('uiGps()')">Set route</button>
           </div>
         </div>
       </div>
@@ -124,7 +124,7 @@
             <span v-else class="bare">Bare</span>
           </div>
         </div>
-        <div v-if="inv.holds" class="bfi-holds">Together they hold fish up to <b>{{ inv.holds }}</b></div>
+        <div v-if="inv.holds" class="bfi-holds">Rod and reel hold fish up to <b>{{ inv.holds }}</b></div>
         <!-- what you carry in your hands: it's no longer on the ground, nor put away -->
         <div class="bfi-equip hands" :class="{ over: over === 'hands', full: inv.held }" data-drop="hands">
           <span class="lbl">In your hands</span>
@@ -132,7 +132,7 @@
             <div class="fill" @pointerdown.stop="grab($event, inv.held)" @pointerenter="hover = inv.held" @pointerleave="hover === inv.held && (hover = null)"><img :src="icon(inv.held.icon)" /></div>
             <span class="what">{{ inv.held.name }}</span>
           </template>
-          <span v-else class="bare">{{ inv.hand && inv.hand.inHand ? 'Your rod' : 'Nothing' }}</span>
+          <span v-else class="bare">{{ inv.hand && inv.hand.inHand ? 'Rod' : 'Empty' }}</span>
         </div>
         <div class="bfi-card">
           <template v-if="card">
@@ -143,22 +143,22 @@
             <p v-if="card.desc">{{ card.desc }}</p>
             <dl v-if="card.facts && card.facts.length"><template v-for="f in card.facts" :key="f.k"><dt>{{ f.k }}</dt><dd>{{ f.v }}</dd></template></dl>
             <div v-if="card.price !== undefined" class="price" :class="{ poor: card.poor }">${{ card.price }}
-              <em v-if="card.order">wanted today</em><em v-else-if="card.away">+15 % from afar</em><em v-else-if="card.why">{{ card.why }}</em><em v-else-if="card.src !== 'shop' && !card.sell">at a market</em></div>
+              <em v-if="card.order">wanted today</em><em v-else-if="card.away">+15 % distance</em><em v-else-if="card.why">{{ card.why }}</em><em v-else-if="card.src !== 'shop' && !card.sell">at a market</em></div>
           </template>
           <div v-else class="idle">
-            <div><kbd>Drag</kbd> from one side to the other, on a number, or outside the panels to drop it</div>
-            <div><kbd>Double click</kbd> sends it across</div>
-            <div><kbd>Right click</kbd> what you can do with it, and how many</div>
-            <div><kbd>Shift</kbd> + drag chooses how many, <kbd>Ctrl</kbd> + drag takes half</div>
-            <div><kbd>1</kbd> … <kbd>8</kbd> pointed at a thing: on that slot</div>
-            <div><kbd>G</kbd> pointed at a thing: drop it</div>
+            <div><kbd>Drag</kbd> move an item: to the other side, to a number, or outside to drop it</div>
+            <div><kbd>Double click</kbd> move it to the other side</div>
+            <div><kbd>Right click</kbd> all actions, choose the amount</div>
+            <div><kbd>Shift</kbd> + drag: choose the amount, <kbd>Ctrl</kbd> + drag: half</div>
+            <div><kbd>1</kbd> … <kbd>8</kbd> point at an item: put it on that slot</div>
+            <div><kbd>G</kbd> point at an item: drop it</div>
           </div>
         </div>
       </div>
 
       <!-- your backpack -->
       <div class="bfi-panel bfi-right" data-drop="bag" :class="{ over: over === 'bag' }">
-        <div class="bfi-head"><h2>Backpack</h2><span class="grow"></span><span class="load" :class="{ over: inv.kg > inv.cap }">{{ inv.weight }}<template v-if="inv.kg > inv.cap"> · slows you</template></span>
+        <div class="bfi-head"><h2>Backpack</h2><span class="grow"></span><span class="load" :class="{ over: inv.kg > inv.cap }">{{ inv.weight }}<template v-if="inv.kg > inv.cap"> · slows you down</template></span>
           <span class="cash">${{ p.money }}</span><button class="bfi-x" @click="close"><BngIcon :type="icons.xmarkBold" /></button></div>
         <div class="bfi-bar"><i :class="{ hot: inv.kg > inv.cap }" :style="{ width: Math.min(100, 100 * inv.kg / inv.most) + '%' }"></i><i class="mark" :style="{ left: 100 * inv.cap / inv.most + '%' }"></i></div>
         <div class="bfi-scroll">
@@ -235,14 +235,14 @@ const picked = ref(null)
 const shop = computed(() => (inv.value ? inv.value.sides.find(s => s.kind === "shop") : null))
 const tab = computed({ get: () => (!shop.value ? "near" : picked.value || (/^(market|pump)$/.test(mkt.value.shop) ? "shop" : "near")), set: v => { picked.value = v } })
 const sides = computed(() => inv.value.sides.filter(s => (s.kind === "shop") === (tab.value === "shop")))
-const SHELVES = [["Bait and ice", ["bait", "ice"]], ["Rods and reels", ["rod", "reel"]], ["For the catch", ["cooler", "box"]], ["Camp and tools", ["camp"]]]
+const SHELVES = [["Bait and ice", ["bait", "ice"]], ["Rods and reels", ["rod", "reel"]], ["Fish containers", ["cooler", "box"]], ["Camp and tools", ["camp"]]]
 function shelves(s) {
   const items = unplaced(s)
   if (s.kind === "car") return []
   if (s.kind !== "shop") return [{ name: "", items }]
   const out = SHELVES.map(([name, kinds]) => ({ name, items: items.filter(i => kinds.includes(i.buyKind)) }))
   const rest = items.filter(i => !SHELVES.some(([, kinds]) => kinds.includes(i.buyKind)))
-  if (rest.length) out.push({ name: "More", items: rest })
+  if (rest.length) out.push({ name: "Other", items: rest })
   return out.filter(g => g.items.length)
 }
 const tileClass = it => ({ into: over.value && over.value === boxOf(it), gold: it.gold, want: it.order, poor: it.poor, held: it.held, lifted: drag.value && drag.value.moved && same(drag.value.item, it) })
@@ -273,7 +273,7 @@ const hold = it => call(`uiHold(${q(it.src)}, ${q(it.id)})`)
 const equip = it => call(`uiEquipRod(${q(it.ref)})`)
 const bait = it => call(`uiSelectBait(${q(it.ref)})`)
 const mount = it => move(it, "reel")
-const toSlot = (it, n) => it.src === "held" ? call(`uiStow(${n})`) : it.kind === "reel" ? say("A reel goes on a rod, not on a number") : call(`uiSetSlot(${n}, ${q(it.refKind)}, ${q(it.ref)})`)
+const toSlot = (it, n) => it.src === "held" ? call(`uiStow(${n})`) : it.kind === "reel" ? say("Reels can't go on a slot") : call(`uiSetSlot(${n}, ${q(it.refKind)}, ${q(it.ref)})`)
 const side = kind => inv.value.sides.find(s => s.kind === kind)
 const takes = (s, it) => s.kind === "car" ? !(s.note || "").startsWith("not on") : s.kind === "box" && (it.kind === "fish" || (s.id === "box:cooler" && (it.kind === "ice" || it.small)))
 
@@ -294,26 +294,26 @@ function actions(it, from) {
   const add = (t, f) => out.push({ t, f })
   if (it.src === "shop") {
     add(`Buy · $${it.price}`, () => buy(it, true))
-    if (it.buyKind !== "cooler") add("Buy, set it down here", () => buy(it, false))
+    if (it.buyKind !== "cooler") add("Buy and put down here", () => buy(it, false))
     return out
   }
   if (from === "slot") {                               // (what the slot points at, and the slot itself)
     const real = all.value.find(i => i.src === "bag" && i.refKind === it.refKind && i.ref === it.ref)
     if (real) out.push(...actions(real))
-    add("Clear this slot", () => call(`uiSetSlot(${it.slotNo})`))
+    add("Clear slot", () => call(`uiSetSlot(${it.slotNo})`))
     return out
   }
-  if (it.read) add("Read it", () => call(`uiRead(${q(it.src)}, ${q(it.id)})`))
+  if (it.read) add("Read", () => call(`uiRead(${q(it.src)}, ${q(it.id)})`))
   const sells = it.sell && side("shop")
   if (sells && it.group !== "gear") add(`Sell · $${it.price}`, () => move(it, "shop"))
-  if (from === "hook") add("Bare hook", () => call("uiSelectBait('none')"))
-  else if (it.src === "bag" && it.kind === "rod" && !same(it, inv.value.hand)) add("Use this rod", () => equip(it))
-  else if (it.src === "bag" && it.kind === "bait") add("On the hook", () => bait(it))
-  else if (it.kind === "reel" && inv.value.hand) add("On the " + inv.value.hand.name, () => mount(it))
-  if (it.src !== "bag") add(it.held ? "Put it away" : "Into the backpack", n => move(it, "bag", n))
-  if (!it.held && (it.src !== "bag" || (it.kind !== "rod" && it.kind !== "bait"))) add("Into your hands", () => hold(it))
-  for (const s of inv.value.sides) if (s.id !== it.src && takes(s, it) && s.id !== "box:" + it.kind) add("Into the " + s.name, n => move(it, s.id, n))
-  if (it.src !== "ground" || it.held) add("Drop", n => (it.held ? call("dropHeld()") : move(it, "ground", n)))
+  if (from === "hook") add("Remove bait", () => call("uiSelectBait('none')"))
+  else if (it.src === "bag" && it.kind === "rod" && !same(it, inv.value.hand)) add("Use rod", () => equip(it))
+  else if (it.src === "bag" && it.kind === "bait") add("Put on hook", () => bait(it))
+  else if (it.kind === "reel" && inv.value.hand) add("Put on " + inv.value.hand.name, () => mount(it))
+  if (it.src !== "bag") add("Put away", n => move(it, "bag", n))
+  if (!it.held && (it.src !== "bag" || (it.kind !== "rod" && it.kind !== "bait"))) add("Take in hands", () => hold(it))
+  for (const s of inv.value.sides) if (s.id !== it.src && takes(s, it) && s.id !== "box:" + it.kind) add("Move to " + s.name, n => move(it, s.id, n))
+  if (it.src !== "ground" || it.held) add(it.held ? "Put down" : "Drop", n => (it.held ? call("dropHeld()") : move(it, "ground", n)))
   if (sells && it.group === "gear") add(`Sell · $${it.price}`, () => sure(it))     // (last: not where the hand goes first)
   return out
 }
@@ -340,7 +340,7 @@ function act(a) {
   a.f(n)
 }
 // (your own gear is asked twice about before it's sold)
-const sure = (it, x, y) => openMenu(it, [{ t: `Sure? Sell it for $${it.price}`, f: () => move(it, "shop") }], 1, x ?? menuAt.x, y ?? menuAt.y)
+const sure = (it, x, y) => openMenu(it, [{ t: `Sure? Sell for $${it.price}`, f: () => move(it, "shop") }], 1, x ?? menuAt.x, y ?? menuAt.y)
 
 function under(x, y) {
   const el = document.elementFromPoint(x, y)

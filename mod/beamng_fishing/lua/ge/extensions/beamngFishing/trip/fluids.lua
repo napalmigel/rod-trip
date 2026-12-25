@@ -356,7 +356,7 @@ local function takeBattery(id)
   showBattery(id)
   cx.saveProfile()
   cx.sfx.play('thud', 0.8)
-  cx.banner('The battery is out: it will not start without one')
+  cx.banner("Battery out · the car won't start without one")
   cx.emit('fluid', id, 'battery', 0)
 end
 
@@ -364,14 +364,14 @@ local function putBattery(id)
   local bid = items.carried()
   local it, d = bid and items.get(bid), cars[id]
   if not (it and it.kind == M.BATTERY and d) then return end
-  if d.battery then cx.banner('There is one in it: take that out first', 'fail') return end
+  if d.battery then cx.banner('Take out the old battery first', 'fail') return end
   M.apply(id, { battery = tonumber(it.data.charge) or 0.9, cells = tonumber(it.data.cond) or 1 })
   showBattery(id)
   profile().forget(cx.P(), it.data.key)
   items.remove(bid)
   cx.saveProfile()
   cx.sfx.play('thud', 0.9)
-  cx.banner('The battery is in')
+  cx.banner('Battery in')
   cx.emit('fluid', id, 'battery', d.battery or 0)
 end
 
@@ -379,17 +379,19 @@ end
 -- looked at without a tool: the bonnet, what's under it, a pump with your car at it
 
 local looker = { order = 30 }
+-- (nothing comes out of one that's for sale, and nothing goes in: carshop.lua)
+local function forSale(id) return id ~= nil and require('beamngFishing/outing').shutTo(id) end
 
 local function pumpCard(at)
   local id = carAt(at)
   local d = id and cars[id]
   watch(id)
   local full = d and (d.fuel or 0) > 0.995
-  local keys = id and not full and { { key = 'LMB', text = string.format('hold: fill it up · $%.2f a litre', price()) } } or {}
+  local keys = id and not full and { { key = 'LMB', text = string.format('Hold: refuel · $%.2f/l', price()) } } or {}
   local r = cx.area('robot')
   keys[#keys + 1] = r and r.postKey and r.postKey() or nil      -- (its post charges you)
-  return { name = 'Petrol pump', panel = id, keys = keys, now = id and { what = 'fuel', way = 'in', idle = full or nil } or nil,
-    detail = not id and 'Park a car by it, or bring a can' or full and carName(id) .. ' is full' or string.format('%s · %.0f of %.0f l', carName(id), d.fuel * d.cap.fuel, d.cap.fuel),
+  return { name = 'Gas pump', panel = id, keys = keys, now = id and { what = 'fuel', way = 'in', idle = full or nil } or nil,
+    detail = not id and 'Park a car here or bring a can' or full and carName(id) .. ' · tank full' or string.format('%s · %.0f of %.0f l', carName(id), d.fuel * d.cap.fuel, d.cap.fuel),
     grab = id and not full and function(is)
       pumping = is and { car = id, p = at, from = d.fuel } or nil
       if not is then flush() settle() end
@@ -413,21 +415,28 @@ function looker.look(camPos, camFwd, carrying)
   end
   watch(a.car)
   local d = cars[a.car]
+  if forSale(a.car) then                               -- (looked at, that's all)
+    local open = lids.state(a.car, 'engine') == 'open'
+    return { name = not carrying and 'Under the hood' or nil, detail = carName(a.car) .. ' · for sale', keys = open and { { key = 'E', text = 'Close hood', extra = true } } or {}, panel = a.car,
+      use = open and function() lids.use(a.car, 'engine', false) end or nil }
+  end
   local bare = not carrying                            -- (with a tool in hand its own card stays, only E is ours)
-  local s = { name = bare and 'Under the bonnet' or nil, detail = carName(a.car), keys = {}, panel = a.car }
+  local s = { name = bare and 'Under the hood' or nil, detail = carName(a.car), keys = {}, panel = a.car }
   if battery then
-    s.keys[1] = { key = 'E', text = d.battery and 'There is one in it already' or 'Put the battery in' }
+    -- (the click that lets go of it does it, and E)
+    if d.battery then s.keys[1] = { key = '', text = 'Already has a battery' } return s end
+    s.keys[1], s.place = { key = 'LMB', text = 'Put in battery' }, true
     s.use = function() putBattery(a.car) end
     return s
   end
   if bare and d.battery and not d.electric then
-    s.keys[1] = { key = 'LMB', text = pull and 'keep holding' or 'hold: take the battery out' }
+    s.keys[1] = { key = 'LMB', text = pull and 'Keep holding' or 'Hold: take out battery' }
     s.grab = function(is) pull = is and { id = a.car, s = 0 } or nil end
   end
   local r = bare and cx.area('robot')
   s.keys[#s.keys + 1] = r and r.bonnetKey and r.bonnetKey(a.car) or nil       -- (your own charge into it, or its last into you)
   if lids.state(a.car, 'engine') == 'open' then
-    s.keys[#s.keys + 1] = { key = 'E', text = 'Shut the bonnet', extra = true }
+    s.keys[#s.keys + 1] = { key = 'E', text = 'Close hood', extra = true }
     s.use = function() lids.use(a.car, 'engine', false) end
   end
   return s
@@ -447,18 +456,19 @@ end
 
 local function jobNow(it)                              -- (what a press would do now; or nil and why not)
   if not aim then return nil end
-  if aim.spot == 'lid' then return nil, 'Open the bonnet first' end
+  if aim.spot == 'lid' then return nil, 'Open the hood first' end
   local d = aim.car and cars[aim.car]
+  if forSale(aim.car) then return nil, 'For sale: buy first' end
   if it.kind == M.CAN then
     return rules.job(it.data, aim.spot, d, way, which, aim.spot == 'pump' and price() or 0)
   end
   if not d or aim.spot ~= 'bay' then return nil end
   if it.kind == M.KIT then
     local f, why = rules.fixes(d.oil and d.engine or nil)
-    return f and { kit = f, secs = M.KIT_S, text = f == 'water' and 'hold: plugs out, water out' or 'hold: mend ' .. rules.FAULTS[f] } or nil, why
+    return f and { kit = f, secs = M.KIT_S, text = f == 'water' and 'Hold: remove water' or 'Hold: repair ' .. rules.FAULTS[f] } or nil, why
   end
   local ok, why = rules.stops(d)
-  return ok and { kit = 'leak', secs = M.JAR_S, text = 'hold: into the radiator with it' } or nil, why
+  return ok and { kit = 'leak', secs = M.JAR_S, text = 'Hold: seal radiator' } or nil, why
 end
 
 local function stop(why, sound)
@@ -507,7 +517,7 @@ function tool.reload()
     return
   end
   local of, l = rules.inside(it.data)
-  if not of then cx.banner('It is empty', 'fail') return end
+  if not of then cx.banner('Can empty', 'fail') return end
   local robot = cx.area('robot')
   if of == 'oil' and robot and robot.oilMe then
     local took = tonumber(robot.oilMe(math.min(l, 0.3))) or 0
@@ -535,14 +545,14 @@ local function finishKit(id, it)
   if f == 'water' then
     local at = soaked[car]
     tell(car, string.format('bfishFluids.dry(%s,%.3f)', rules.lua(rules.soaked(type(at) == 'number' and hours() - at or nil)), rules.DRAINED))
-    cx.banner('The water is out, and the oil with it: fresh oil in before you start it')
+    cx.banner('Water removed · add fresh oil before you start the engine')
   elseif f == 'leak' then
     tell(car, "bfishFluids.mend('leak')")
-    cx.banner('It has stopped leaking. It smells of lunch')
+    cx.banner('Radiator sealed')
   else
     if f ~= 'wear' then tell(car, string.format('bfishFluids.mend(%q)', f)) end
     tell(car, "bfishFluids.mend('wear')")                -- (what it has suffered, and some of its km)
-    cx.banner('Mended: ' .. rules.FAULTS[f] .. '. As good as it gets by a road')
+    cx.banner('Repaired: ' .. rules.FAULTS[f])
   end
   cx.sfx.play('thud', 0.6)
   stop()
@@ -565,11 +575,11 @@ local function labour(dt, id, it, camPos)
   -- (what can go now: the can and the car change as it runs)
   local j, why = jobNow(it)
   if not j or j.way ~= work.way or j.what ~= work.what then
-    stop(work.way == 'in' and not rules.inside(it.data) and 'The can is empty' or why, 'tick')
+    stop(work.way == 'in' and not rules.inside(it.data) and 'Can empty' or why, 'tick')
     cx.saveProfile()
     return
   end
-  if aim.spot == 'pump' and not charge(math.min(j.rate * dt, j.most)) then stop('That was your last dollar', 'fail') cx.saveProfile() return end
+  if aim.spot == 'pump' and not charge(math.min(j.rate * dt, j.most)) then stop('Out of money', 'fail') cx.saveProfile() return end
   local l = rules.go(it.data, j, aim.car and cars[aim.car], dt)
   if aim.car then pour(aim.car, j.what, j.of, j.way == 'in' and l or -l, dt) end
   local _, have = rules.inside(it.data)
@@ -582,7 +592,7 @@ local function pumpCar(dt, camPos)
   local d = cars[pumping.car]
   local cap = d and d.cap and d.cap.fuel
   local l = cap and math.min(rules.PUMP * dt, cap * (0.999 - d.fuel)) or 0
-  local why = (not cap or (camPos - pumping.p):length() > M.PUMP_M + 1.5) and '' or l <= 1e-4 and 'Full' or not charge(l) and 'That was your last dollar'
+  local why = (not cap or (camPos - pumping.p):length() > M.PUMP_M + 1.5) and '' or l <= 1e-4 and 'Tank full' or not charge(l) and 'Out of money'
   if why then
     pumping = nil
     flush()
@@ -593,6 +603,26 @@ local function pumpCar(dt, camPos)
   d.fuel = d.fuel + l / cap
   if pour(pumping.car, 'fuel', 'fuel', l, dt) then cx.send() end
   cx.sfx.loop('fluidsGlug', 'glug', { near = true, volume = 0.5, pitch = 1.25 })
+end
+
+-- The game's own card at a gas station, sat in the car: it fills the tank at once, for nothing. On the road that's paid like the hand pump's (doors.lua). True: ours, done or refused.
+function M.refuel(id)
+  local d = cars[id]
+  if not (d and d.cap and d.cap.fuel) then watch(id) return true end
+  if pumping or forSale(id) then return true end
+  local l, p, money = d.cap.fuel * (0.999 - d.fuel), price(), tonumber(cx.P().money) or 0
+  if l < 0.05 then cx.banner('Tank full', 'tick') return true end
+  if p > 0 then l = math.min(l, money / p) end
+  if l < 0.05 or not charge(l * 0.9999) then cx.banner('Out of money', 'fail') return true end
+  local cost = math.ceil(owed - 0.005)
+  d.fuel = d.fuel + l / d.cap.fuel
+  pour(id, 'fuel', 'fuel', l, 0)
+  flush()
+  settle()
+  cx.saveProfile()
+  cx.banner(string.format('Refueled · %.0f l · $%d', l, cost), 'sell')
+  cx.send()
+  return true
 end
 
 local function lookAgain(it, camPos, camFwd)
@@ -651,7 +681,7 @@ local function onFire(id, of, l, camPos, camFwd)
         require('beamngFishing/hearth').putOut(it.data)
         cx.motes.burst('steam', top, 0.9)
         cx.sfx.play('spit', 0.7, 0.8)
-        cx.banner('The fire is out')
+        cx.banner('Fire put out')
         return false
       end
       fed = fed + l
@@ -667,7 +697,7 @@ local function onFire(id, of, l, camPos, camFwd)
       profile().forget(cx.P(), items.get(id).data.key)
       items.remove(id)
       cx.saveProfile()
-      cx.banner('Fuel, meet fire. That was the can')
+      cx.banner('Fuel caught fire · can lost')
       cx.emit('flash', top)
       return true
     end
@@ -750,9 +780,9 @@ function tool.info()
   local j, why = work, nil
   if not (down and work) then j, why = jobNow(it) end
   if it.kind == M.CAN then
-    return { name = 'Jerry can', detail = rules.canWords(it.data) .. (tip and ' · tipping it out' or not j and why and (' · ' .. why) or '') }
+    return { name = 'Jerry can', detail = rules.canWords(it.data) .. (tip and ' · pouring out' or not j and why and (' · ' .. why) or '') }
   end
-  return { name = require('beamngFishing/tripgear').byId[it.kind].name, detail = why or (not j and (it.kind == M.KIT and 'For an engine: open a bonnet' or 'For a radiator that leaks')) or nil }
+  return { name = require('beamngFishing/tripgear').byId[it.kind].name, detail = why or (not j and (it.kind == M.KIT and 'For an engine: open a hood' or 'For a leaking radiator')) or nil }
 end
 
 -- (what's said of one that lies there, or of a battery)
@@ -768,22 +798,22 @@ end
 function tool.keys(id, carrying)
   local it = items.get(id)
   if not (it and tool.kinds[it.kind]) then return nil end
-  if not carrying then return { { key = 'LMB', text = 'Pick it up' }, { key = 'E', text = 'Take' } } end
+  if not carrying then return require('beamngFishing/grip').lying() end
   local keys = {}
   local busy = down and work
   local j = busy or jobNow(it)
-  if j then keys[1] = { key = 'LMB', text = busy and 'keep holding' or j.text } end
+  if j then keys[1] = { key = 'LMB', text = busy and 'Keep holding' or j.text } end
   -- (E is the car's boot when a car is under your eyes, or what a looker says)
   if it.kind == M.CAN and not busy then
     local of = rules.inside(it.data)
     local robot = cx.area('robot')
     if atCar(it) then
-      keys[#keys + 1] = { key = 'R', text = way == 'in' and 'Take out instead' or 'Pour in instead' }
-      if rules.either(it.data, aim.spot, cars[aim.car], way) then keys[#keys + 1] = { key = 'MW', text = which == 'oil' and 'the coolant' or 'the oil' } end
-    elseif of then keys[#keys + 1] = { key = 'R', text = tip and 'Stop' or of == 'oil' and robot and robot.oilMe and 'Oil yourself' or 'Tip it out', extra = true } end
+      keys[#keys + 1] = { key = 'R', text = way == 'in' and 'Drain instead' or 'Pour in instead' }
+      if rules.either(it.data, aim.spot, cars[aim.car], way) then keys[#keys + 1] = { key = 'MW', text = which == 'oil' and 'Switch to coolant' or 'Switch to oil' } end
+    elseif of then keys[#keys + 1] = { key = 'R', text = tip and 'Stop' or of == 'oil' and robot and robot.oilMe and 'Oil joints' or 'Pour out', extra = true } end
   end
-  keys[#keys + 1] = { key = 'RMB', text = 'Put it down', extra = j ~= nil }
-  keys[#keys + 1] = { key = 'Z', text = 'Put it away', extra = j ~= nil }
+  keys[#keys + 1] = { key = 'RMB', text = 'Put down', extra = j ~= nil }
+  keys[#keys + 1] = { key = 'Z', text = 'Put away', extra = j ~= nil }
   return keys
 end
 
@@ -793,7 +823,7 @@ local function panel(s, id, now)
   if d and d.cap then s.panel = { title = carName(id), car = true, rows = rules.rows(d, now) } end
 end
 
-local FROM = { pond = 'The water', pump = 'The pump' }
+local FROM = { pond = 'Water', pump = 'Pump' }
 function tool.hud(s)
   if not (cx and cx.active()) then return end
   local id, it = held()
@@ -815,7 +845,7 @@ function tool.hud(s)
         flows.way, flows.liquid, flows.name, flows.of = way, liquid, rules.WORDS[liquid], carName(aim.car)
         flows.level = d[what]
         now = { what = what, way = way, from = busy and began or nil, idle = not flows.ok or nil }
-      else flows.way, flows.liquid, flows.name, flows.of = 'out', aim.spot == 'pump' and 'fuel' or 'water', FROM[aim.spot], aim.spot == 'pump' and string.format('$%.2f a litre', price()) or nil end
+      else flows.way, flows.liquid, flows.name, flows.of = 'out', aim.spot == 'pump' and 'fuel' or 'water', FROM[aim.spot], aim.spot == 'pump' and string.format('$%.2f/l', price()) or nil end
       s.tool.flow = flows
       -- (at a filler you pour, you don't pack: that the car is shut is no matter, and made the row of keys too long)
       for k = #(s.itemKeys or {}), 1, -1 do if s.itemKeys[k].key == '' then table.remove(s.itemKeys, k) end end
@@ -990,7 +1020,7 @@ function M.key(what)
     if type(o) == 'table' and not seat and o.defaultPermissionMode == 'driver' then seat = o.id end
   end
   local l = lids.get(id, 'door_' .. tostring(seat)) or lids.door(id, vec3(pl.veh:getSpawnWorldOOBB():getCenter()), 4)
-  if l then lids.use(id, l.id) else cx.banner('No door beside you', 'fail') end
+  if l then lids.use(id, l.id) else cx.banner('No door here', 'fail') end
 end
 
 M.dev = {

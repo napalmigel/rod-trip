@@ -20,13 +20,13 @@ end
 M.OF = {
   carbattery = function(r)
     local c, cells = k01(r.charge or 0.9), k01(r.cond or 1)
-    return c, 'charge', { { k = 'Charge', v = pct(c) }, { k = 'Starts a car', v = c < rules.FLAT and 'no, it only clicks' or c < M.STARTS and 'a few times yet' or 'yes' },
-      { k = 'Its cells', v = cells > 0.8 and 'as new' or cells > 0.5 and 'aged: it holds less' or 'old: it holds little' } }
+    return c, 'charge', { { k = 'Charge', v = pct(c) }, { k = 'Starts a car', v = c < rules.FLAT and 'no' or c < M.STARTS and 'a few times' or 'yes' },
+      { k = 'Condition', v = cells > 0.8 and 'like new' or cells > 0.5 and 'worn, holds less' or 'old, holds little' } }
   end,
   jerrycan = function(r)
     local of, l = rules.inside(r)
-    if not of then return 0, 'water', { { k = 'In it', v = 'nothing' }, { k = 'Holds', v = rules.CAN_L .. ' l' } } end
-    return k01(l / rules.CAN_L), of, { { k = 'In it', v = rules.WORDS[of]:lower() }, { k = 'Full', v = string.format('%.1f of %d l', l, rules.CAN_L) } }
+    if not of then return 0, 'water', { { k = 'Contents', v = 'empty' }, { k = 'Holds', v = rules.CAN_L .. ' l' } } end
+    return k01(l / rules.CAN_L), of, { { k = 'Contents', v = rules.WORDS[of]:lower() }, { k = 'Amount', v = string.format('%.1f of %d l', l, rules.CAN_L) } }
   end,
   powerbank = function(r)
     local c = k01(r.charge)
@@ -35,33 +35,33 @@ M.OF = {
   oiler = function(r)
     local full = require('beamngFishing/trip/joints').CAN_L
     local l = math.max(0, math.min(full, tonumber(r.l) or 0))
-    return l / full, 'oil', { { k = 'Oil in it', v = l < 0.005 and 'none' or string.format('%.2f of %.2f l', l, full) } }
+    return l / full, 'oil', { { k = 'Oil', v = l < 0.005 and 'none' or string.format('%.2f of %.2f l', l, full) } }
   end,
   reactor = function(r)
     local x = require('beamngFishing/trip/reactor')
     local cell, jar, n = math.max(0, tonumber(r.cell) or 0), tonumber(r.jar) or 0, type(r.stomach) == 'table' and #r.stomach or 0
-    local f = { { k = 'Charge for you', v = pct(cell) }, { k = 'Oil in its jar', v = jar < 0.005 and 'none' or litres(jar) }, { k = 'Fish in it', v = n == 0 and 'none' or n .. ' of ' .. x.STOMACH } }
-    if r.choke then f[#f + 1] = { k = 'Stuck in it', v = 'something' }
-    elseif (tonumber(r.bones) or 0) > 0.6 then f[#f + 1] = { k = 'Bones', v = 'shake them out' } end
+    local f = { { k = 'Charge stored', v = pct(cell) }, { k = 'Fish oil', v = jar < 0.005 and 'none' or litres(jar) }, { k = 'Fish inside', v = n == 0 and 'none' or n .. ' of ' .. x.STOMACH } }
+    if r.choke then f[#f + 1] = { k = 'Hatch', v = 'blocked' }
+    elseif (tonumber(r.bones) or 0) > 0.6 then f[#f + 1] = { k = 'Bones', v = 'full: empty them' } end
     return k01(cell / x.CELL), 'charge', f
   end,
   cell = function(r)
     local c = tonumber(r.charge)
-    return c and k01(c) or nil, 'charge', { { k = 'It leaks', v = 'keep it in metal' } }
+    return c and k01(c) or nil, 'charge', { { k = 'Storage', v = 'only in metal, such as a car trunk' } }
   end,
   catalogue = function(r, names)
     local n = 0
     for _ in pairs(type(r.plan) == 'table' and r.plan or {}) do n = n + 1 end
-    return nil, nil, { { k = 'For the', v = names and names(r.model) or r.model or '?' }, n > 0 and { k = 'Ticked in it', v = n == 1 and 'one part' or n .. ' parts' } or nil }
+    return nil, nil, { { k = 'For', v = names and names(r.model) or r.model or '?' }, n > 0 and { k = 'Marked', v = n == 1 and 'one part' or n .. ' parts' } or nil }
   end,
   part = function(r, names)
     local f = {}
     local c = tonumber(r.cond)
-    if r.what then f[#f + 1] = { k = 'It is a', v = r.what } end
-    if tonumber(r.hp) then f[#f + 1] = { k = 'Gives', v = r.hp .. ' hp' } end
-    if c then f[#f + 1] = { k = 'State', v = units.word(k01(c)) .. ', ' .. pct(k01(c)) } end
+    if r.what then f[#f + 1] = { k = 'Type', v = r.what } end
+    if tonumber(r.hp) then f[#f + 1] = { k = 'Power', v = r.hp .. ' hp' } end
+    if c then f[#f + 1] = { k = 'Condition', v = units.word(k01(c)) .. ', ' .. pct(k01(c)) } end
     if r.model then f[#f + 1] = { k = 'Fits', v = r.from or names and names(r.model) or r.model } end
-    if tonumber(r.km) and r.km > 0 then f[#f + 1] = { k = 'Has run', v = grouped(r.km) .. ' km' } end
+    if tonumber(r.km) and r.km > 0 then f[#f + 1] = { k = 'Mileage', v = grouped(r.km) .. ' km' } end
     return c and k01(c) or nil, 'state', f
   end,
 }

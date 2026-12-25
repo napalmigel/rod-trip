@@ -57,7 +57,7 @@ function T.heatsAndCools()
   s = 0
   while h1 > bodywork.GLOW[1] do h1 = bodywork.warm(h1, 0.02, false) s = s + 0.02 end
   assert(s < 6, 'cool again soon: ' .. s)
-  h.eq(bodywork.partName('covet_fender_L'), 'a wing') h.eq(bodywork.partName('etk800_hood'), 'the bonnet') h.eq(bodywork.partName('x'), 'a part')
+  h.eq(bodywork.partName('covet_fender_L'), 'a fender') h.eq(bodywork.partName('etk800_hood'), 'the hood') h.eq(bodywork.partName('x'), 'a part')
 end
 
 function T.tellsWhatItBlewOff()
@@ -65,9 +65,9 @@ function T.tellsWhatItBlewOff()
   bodywork.setup({ P = function() return p end, save = function() end, st = function() return st end, send = function() said = said + 1 end,
     menuOpen = function() return false end })
   bodywork.blew(7, 'covet_hood')
-  h.eq(st.banner, 'Too hot: it blew the bonnet off') h.eq(said, 1) h.eq(p.debender.cigar, 0, 'the cigar went out')
+  h.eq(st.banner, 'Overheated: the hood came off') h.eq(said, 1) h.eq(p.debender.cigar, 0, 'the cigar went out')
   bodywork.blew(7, '')
-  h.eq(st.banner, 'Too hot: it backfired')
+  h.eq(st.banner, 'Overheated: backfire')
 end
 
 function T.whatItWantsNext()
@@ -77,14 +77,14 @@ function T.whatItWantsNext()
   h.eq(w(B, 0, { beer = 1, cigar = 1 }), 'cigar')
   h.eq(w(B * 0.5, C, { beer = 1 }), 'beer', 'topped up')
   local what, why = w(B, C, { beer = 3, cigar = 3 })
-  h.eq(what, nil) h.eq(why, 'It has had enough')
+  h.eq(what, nil) h.eq(why, 'Already full')
   what, why = w(0, C, { cigar = 2 })
-  h.eq(what, nil) assert(why:find('Out of beer'), why)
+  h.eq(what, nil) h.eq(why, 'Needs: beer')
 end
 
 function T.saysHowBent()
   assert(bodywork.words(4.8, 20):find('^Badly bent · 4%.8 cm'), bodywork.words(4.8, 20))
-  h.eq(bodywork.words(0.05, 0), 'As straight as it gets')
+  h.eq(bodywork.words(0.05, 0), 'Straight')
   assert(bodywork.words(0.05, 3):find('needs a new part'))
 end
 

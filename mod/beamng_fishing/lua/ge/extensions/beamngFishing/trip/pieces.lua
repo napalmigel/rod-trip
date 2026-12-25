@@ -44,7 +44,7 @@ M.KINDS = {
   { id = 'swaybar', name = 'sway bar', group = 'chassis', axle = true, slot = { '^swaybar_' }, at = 'jack', bolts = 2.5, kg = 7, add = true },
   { id = 'brake', name = 'brakes', group = 'chassis', axle = true, slot = { '^brake_[FR]$', '^brake_[FR]_%dw$', '^calipers_', '^brake_DX1$' }, rear = { '^brake_DX1$' }, at = 'wheel', bolts = 3, kg = 18, keep = true },
   { id = 'pads', name = 'brake pads', group = 'chassis', axle = true, slot = { '^brakepad_' }, at = 'wheel', bolts = 1.5, kg = 1.2, keep = true },
-  { id = 'tyre', name = 'tyres', group = 'chassis', axle = true, slot = { '^tire_' }, at = 'bench', bolts = 4, kg = 9, keep = true },
+  { id = 'tyre', name = 'tires', group = 'chassis', axle = true, slot = { '^tire_' }, at = 'bench', bolts = 4, kg = 9, keep = true },
   { id = 'steering', name = 'Steering rack', group = 'chassis', slot = { '^steering$', '^steeringbox$' }, at = 'jack', bolts = 3, kg = 9, keep = true },
   { id = 'steer', name = 'Steering wheel', group = 'cabin', slot = { '^steer$' }, at = 'cabin', bolts = 1.2, kg = 2, keep = true },
   { id = 'dash', name = 'Dashboard', group = 'cabin', slot = { '^interior$', '^dash$', '^dashboard$', '^interior_hatch$', '^interior_coupe$', '^interior_sedan$', '^dash_wagon$' }, at = 'cabin', bolts = 5, kg = 14, keep = true },
@@ -57,7 +57,7 @@ M.KINDS = {
     no = { 'door' }, at = 'outside', bolts = 3, kg = 4, add = true },
   { id = 'lamps', name = 'Extra lamps', group = 'outside', slot = { '^rallylights', '_rallylights$', '^bumper_rallylights', '^bumper_accessory_F$', '^auxlights$', '^foglight$' }, at = 'outside', bolts = 1.5, kg = 4, add = true },
   { id = 'roof', name = 'Roof rack', group = 'outside', slot = { '^roofrack', '^roof_rack$', '^roofbars$', '^roof_accessory', '^roofacc', '^sedan_roof_accessory$', '^lightbar$' }, at = 'outside', bolts = 2, kg = 9, add = true },
-  { id = 'bullbar', name = 'Bull bar', group = 'outside', slot = { '^bullbar' }, at = 'outside', bolts = 2.5, kg = 15, add = true },
+  { id = 'bullbar', name = 'Bullbar', group = 'outside', slot = { '^bullbar' }, at = 'outside', bolts = 2.5, kg = 15, add = true },
   { id = 'skid', name = 'Skid plate', group = 'outside', slot = { '^skidplate$', '^skidplate_F$', '^skidplate_rally_M$', '^skidplate_M$', '^undertray$' }, at = 'jack', bolts = 2.5, kg = 9, add = true },
   { id = 'snorkel', name = 'Snorkel', group = 'outside', slot = { '^snorkel$' }, at = 'outside', bolts = 2, kg = 2, add = true },
   { id = 'other', name = 'Other', group = 'other', at = 'outside', bolts = 2, kg = 3, add = true },          -- (a mod's: 'other_' and its slot's name)
@@ -271,24 +271,24 @@ local AXLE = { F = 'front', R = 'rear' }
 -- list: M.list's, big: units.list's of the same car; how: { lifted, bonnet, cabin }.
 function M.stuck(list, big, id, how)
   local p = M.get(list, id)
-  if not p then return 'This car has no such thing' end
+  if not p then return 'This car has no such part' end
   how = how or {}
   local u = p.on and big[p.on]
   if p.at == 'bench' then
     if p.on and p.on:find('^wheel_') then
       local a = p.on:sub(-1)
-      for _, s in ipairs({ 'L', 'R' }) do if big['wheel_' .. a .. s] and big['wheel_' .. a .. s].part ~= '' then return 'Both ' .. AXLE[a] .. ' wheels come off first' end end
+      for _, s in ipairs({ 'L', 'R' }) do if big['wheel_' .. a .. s] and big['wheel_' .. a .. s].part ~= '' then return 'Take off both ' .. AXLE[a] .. ' wheels first' end end
       return nil
     end
-    return u and u.part ~= '' and 'The ' .. u.name:lower() .. ' comes out first' or nil
+    return u and u.part ~= '' and 'Take out the ' .. u.name:lower() .. ' first' or nil
   end
-  if p.at == 'bonnet' and not how.bonnet then return 'Open the bonnet first' end
+  if p.at == 'bonnet' and not how.bonnet then return 'Open the hood first' end
   if p.at == 'cabin' and not how.cabin then return 'Open a door first' end
-  if p.at == 'jack' and not how.lifted then return 'Jack it up first' end
+  if p.at == 'jack' and not how.lifted then return 'Jack up the car first' end
   if p.at == 'wheel' then
-    if not how.lifted then return 'Jack it up first' end
+    if not how.lifted then return 'Jack up the car first' end
     local a = p.id:sub(-1)
-    for _, s in ipairs({ 'L', 'R' }) do if big['wheel_' .. a .. s] and big['wheel_' .. a .. s].part ~= '' then return 'Both ' .. AXLE[a] .. ' wheels come off first' end end
+    for _, s in ipairs({ 'L', 'R' }) do if big['wheel_' .. a .. s] and big['wheel_' .. a .. s].part ~= '' then return 'Take off both ' .. AXLE[a] .. ' wheels first' end end
   end
 end
 
@@ -327,7 +327,7 @@ end
 -- Where a loose piece goes (rec: a thing's record, with rec.piece): { id, parts }, or nil and why. id: the place you look at (nil: its own).
 function M.place(list, rec, id)
   local k = M.kind(rec.piece)
-  if not k then return nil, 'It goes nowhere on this car' end
+  if not k then return nil, "Doesn't fit this car" end
   local why
   -- (its own place first; one of a mod's own goes into any that takes it)
   for _, own in ipairs({ true, false }) do
@@ -340,14 +340,14 @@ function M.place(list, rec, id)
         end
         if has(p.slot.suitablePartNames, part) then
           if p.part == '' or M.keeps(p) then return { id = p.id, path = p.path, parts = M.swap(p, part, tree), out = p.part ~= '' and p.part or nil } end
-          why = 'It fits: take the old one off first'
+          why = 'Take off the old one first'
           if k.id ~= 'other' then return nil, why end
         end
-        why = why or 'It is not for this car'
+        why = why or "Doesn't fit this car"
       end
     end
   end
-  return nil, why or id and 'It does not go there' or 'It goes nowhere on this car'
+  return nil, why or id and "Doesn't go there" or "Doesn't fit this car"
 end
 
 -- A new piece takes over what big units hung on the old one (an exhaust on its manifold, the seats in an interior), if they fit it; it brings none of its own. new, old: the slot's
@@ -677,7 +677,7 @@ function M.put(model, tree, p, part, own)
     node.chosenPartName, node.children = x.chosenPartName, x.children and deepcopy(x.children) or nil
   end
   local filled = M.fill(model, c)
-  if not filled then return nil, 'It does not go together' end
+  if not filled then return nil, "Doesn't fit together" end
   for i, path in ipairs(p.paths) do
     local new = out[path] and nodeAt(filled, path)
     if new then

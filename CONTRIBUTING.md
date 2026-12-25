@@ -25,3 +25,6 @@ server you're on. You don't have to believe that: the source is here, and the do
 
     git checkout v0.3.0                                  # the version you downloaded
     python tools/verify.py path/to/beamng_fishing.zip    # every file in it, against the source
+
+The launcher is a program of its own: it asks GitHub for the releases, and starts the game. Its source and its check are in
+[launcher](launcher/README.md).

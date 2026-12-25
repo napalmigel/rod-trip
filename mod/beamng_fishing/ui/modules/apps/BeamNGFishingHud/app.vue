@@ -24,9 +24,10 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
         <!-- the item, under the crosshair: its name, grade and weight; then a row a key, the lesser ones dimmer -->
         <div class="aim-pill" v-if="target && !s.tool">
           <div class="aim-head">
-            <span class="aim-name">{{ target.name }}</span>
+            <span class="aim-name">{{ target.name }}</span><span v-if="target.level != null" class="bf-wear"><i :style="wear(target.level)"></i></span>
             <span v-if="target.grade" class="grade" :class="'g-' + target.grade.toLowerCase()">{{ target.grade }}</span>
             <span class="aim-sub" v-if="target.detail">{{ target.detail }}</span>
+            <span v-if="target.dots" class="bf-nuts"><i v-for="n in target.dots.of" :key="n" :class="{ on: n <= target.dots.n }"></i></span>
           </div>
           <div v-if="target.wanted" class="aim-want">{{ target.wanted }}</div>
           <div v-for="(k, i) in keys" :key="i" class="aim-row" :class="{ extra: k.extra, tip: !k.key }">
@@ -99,7 +100,7 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
         <img :src="icon('fish_' + s.catch.id + (s.catch.gold ? '_gold' : ''))" />
         <div class="toast-body">
           <span class="tag">{{ tierName(s.catch) }}</span>
-          <div class="toast-name">{{ s.catch.junk ? (/^[aeiou]/i.test(s.catch.name) ? 'Just an ' : 'Just a ') + s.catch.name.toLowerCase() : s.catch.name }}</div>
+          <div class="toast-name">{{ s.catch.name }}</div>
           <div class="toast-sub">
             {{ s.catch.weight }}
             <span v-if="s.catch.new" class="good"> · new species</span>
@@ -152,24 +153,24 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
     <!-- a tool in hand (the debender): its card down here, not over the metal you work on: what it's at, how much of the
          bend is out, the keys in one row -->
     <div v-if="s.tool && target" class="bt-strip" :class="{ solid: s.tool.can }">
-      <!-- a jerry can: what's in it, how much; at a car, a pond, a pump which way it goes, as an arrow between the two -->
+      <!-- a jerry can, a tyre pump: what's in it, how much (its gauge: a mark at the right pressure); at a car, a pond, a pump which way it goes, as an arrow between the two -->
       <div v-if="s.tool.can" class="cn">
         <div class="cn-side">
           <span class="lq" :class="'lq-' + (s.tool.can.liquid || 'none')"><svg viewBox="0 0 24 24"><path :d="LIQUID[s.tool.can.liquid || 'can']" /></svg></span>
-          <div class="cn-text"><b>{{ target.name }}</b><span class="dim">{{ s.tool.can.name }}{{ s.tool.can.tips ? ', tipping it out' : '' }}</span></div>
-          <span class="cn-bar"><i :class="'lq-' + (s.tool.can.liquid || 'none')" :style="{ width: pc(s.tool.can.level) }"></i></span><span class="cn-l">{{ s.tool.can.words }}</span>
+          <div class="cn-text"><b>{{ target.name }}</b><span class="dim">{{ s.tool.can.name }}{{ s.tool.can.tips ? ' · pouring out' : '' }}</span></div>
+          <template v-if="s.tool.can.level != null"><span class="cn-bar"><i :class="'lq-' + (s.tool.can.liquid || 'none')" :style="{ width: pc(s.tool.can.level) }"></i><s v-if="s.tool.can.mark" :style="{ left: pc(s.tool.can.mark) }"></s></span><span class="cn-l">{{ s.tool.can.words }}</span></template>
         </div>
         <template v-if="flow">
           <svg class="cn-way" :class="[flow.way, { off: !flow.ok, busy: flow.busy }]" viewBox="0 0 64 28"><path d="M3 9.500H40V2L61 14 40 26V18.500H3Z" /></svg>
           <div class="cn-side" :class="{ off: !flow.ok }">
             <span class="lq" :class="'lq-' + flow.liquid"><svg viewBox="0 0 24 24"><path :d="LIQUID[flow.liquid]" /></svg></span>
-            <div class="cn-text"><b>{{ flow.name }}</b><span class="dim">{{ flow.of || (flow.way === 'in' ? '' : 'as much as you like') }}</span></div>
+            <div class="cn-text"><b>{{ flow.name }}</b><span class="dim">{{ flow.of || (flow.way === 'in' ? '' : 'unlimited') }}</span></div>
           </div>
         </template>
       </div>
       <div v-if="flow && flow.why" class="cn-why">{{ flow.why }}</div>
       <div v-if="!s.tool.can" class="bt-head">
-        <b>{{ target.name }}</b><span class="dim">{{ target.detail }}</span><span v-if="target.wanted" class="aim-want">{{ target.wanted }}</span>
+        <b>{{ target.name }}</b><span v-if="target.level != null" class="bf-wear"><i :style="wear(target.level)"></i></span><span v-if="target.detail" class="dim">{{ target.detail }}</span><span v-if="target.dots" class="bf-nuts"><i v-for="n in target.dots.of" :key="n" :class="{ on: n <= target.dots.n }"></i></span><span v-if="target.wanted" class="aim-want">{{ target.wanted }}</span>
         <b v-if="s.tool.hot" class="bt-hot">{{ s.tool.hot }}</b>
         <span v-if="s.tool.out != null" class="bt-track"><i :style="{ width: Math.round(100 * s.tool.out) + '%' }" :class="{ done: s.tool.out >= 1 }"></i></span>
       </div>
@@ -187,7 +188,7 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
         <span class="fl-name">{{ r.name }}</span>
         <span class="fl-much">{{ r.detail }}</span>
         <span v-if="r.value != null" class="fl-bar"><i :class="'lq-' + r.icon" :style="{ width: pc(r.value) }"></i>
-          <i v-if="r.from != null" class="fl-new" :class="r.way" :style="{ left: pc(Math.min(r.from, r.value)), width: pc(Math.abs(r.value - r.from)) }"></i></span>
+          <i v-if="r.from != null" class="fl-new" :class="r.way" :style="{ left: pc(Math.min(r.from, r.value)), width: pc(Math.abs(r.value - r.from)) }"></i><s v-if="r.mark" :style="{ left: pc(r.mark) }"></s></span>
         <span v-if="r.say" class="fl-say">{{ r.say }}</span>
       </div>
     </div></Teleport>
@@ -211,6 +212,12 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
         <span v-if="g.text" class="tg-text">{{ g.text }}</span>
       </span>
     </div>
+    <!-- stuck, or the world put something in your way (trip/wayout.lua): what it is, and the key that's the way out -->
+    <Teleport to="body"><div v-if="s.way" class="tg-way" :class="{ world: s.way.world }">
+      <b>{{ s.way.text }}</b><span v-if="s.way.sub">{{ s.way.sub }}</span>
+      <span class="key"><BngBinding :action="s.way.key" show-unassigned />{{ s.way.keyText }}</span>
+      <i v-if="s.way.left != null" :style="{ width: Math.round(100 * s.way.left) + '%' }"></i>
+    </div></Teleport>
     <Teleport to="body"><div v-if="s.build" class="tg-build">{{ s.build }}</div></Teleport>
     <Teleport to="body"><div v-if="s.panel && !s.panel.car" class="tg-panel">
       <div class="tg-title">{{ s.panel.title }}</div>
@@ -259,8 +266,8 @@ Data: 'BeamNGFishingHud' from lua/ge/extensions/beamngFishing/core.lua. -->
     </div>
     <div class="under">
       <template v-if="s.rest">
-        <span class="dim">{{ s.rest.rod }} in its rest<template v-if="s.rest.dist != null"> · {{ s.rest.dist }} m</template></span>
-        <span class="key"><BngBinding action="beamngFishing_grab" />take the rod<template v-if="s.rest.bell === 'ringing'"> - strike!</template></span>
+        <span class="dim">{{ s.rest.rod }} on the bank stick<template v-if="s.rest.dist != null"> · {{ s.rest.dist }} m</template></span>
+        <span class="key"><BngBinding action="beamngFishing_grab" />take rod<template v-if="s.rest.bell === 'ringing'"> · strike!</template></span>
       </template>
       <template v-else>
         <span v-if="s.phase !== 'off' && !s.hanging" class="dim">{{ s.rodName }} · {{ s.reelName }} · {{ s.baitName }}</span>
@@ -333,9 +340,13 @@ const LIQUID = {
   engine: "M8 4.500h7v2h-2.500v2h3L18 11h1.500V9.500H22v8h-2.500V16H18l-2 3.500H9.500L7 17H5v-2.500H3.500V17H1.500V9.500h2V12H5V9.500h2.500l1-1H10v-2H8Z",
   pan: "M3 6h18v5h-2.500L16.500 16H12L9.500 13.500H3ZM12 17.500c1 1.400 1.500 2.200 1.500 3a1.500 1.500 0 0 1-3 0c0-.8.5-1.600 1.500-3Z",
   radiator: "M3 4h18v16H3ZM5.500 6.500v11H7v-11ZM9 6.500v11h1.500v-11ZM13 6.500v11h1.500v-11ZM17 6.500v11h1.500v-11Z",
+  tyre: "M12 1.500a10.500 10.500 0 1 0 0 21 10.500 10.500 0 0 0 0-21ZM12 6.500a5.500 5.500 0 1 1 0 11 5.500 5.500 0 0 1 0-11ZM12 8.300a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400ZM12 10.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3Z",
+  pump: "M2 19h20v2.500H2ZM4 17 5.500 8.500 18.500 3.500 19.500 5.800 8 10.400 7 17ZM10.500 11.500 14 10 16.500 17H12.500ZM19 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM19 10.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z",
   can: "M7 3h5v2.500h4L19 9v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8l2-2.500ZM8.500 11 11 14l-2.500 3h1.900l1.600-2 1.600 2h1.900L13 14l2.500-3h-1.900L12 13l-1.600-2Z",
 }
 const pc = x => 100 * Math.max(0, Math.min(1, x || 0)) + "%"
+// how worn a part is: a bar, from green to red, the inventory's own (TackleBox.vue's barOf)
+const wear = x => ({ width: 100 * Math.max(x > 0 ? 0.04 : 0, Math.min(1, x)) + "%", background: `hsl(${Math.round(115 * Math.max(0, Math.min(1, x)))}, 60%, 48%)` })
 const flow = computed(() => (s.value && s.value.tool && s.value.tool.flow) || null)
 const gauges = computed(() => list(s.value && s.value.gauges))
 const chips = computed(() => gauges.value.filter(g => CHIPS[g.icon]))
@@ -361,10 +372,10 @@ const lineKeys = computed(() => {
   if (!v) return []
   const menus = [...(v.seated ? [{ a: F + "stand", t: "stand up" }] : []), { a: F + "menu", t: "backpack" }, { a: F + "phone", t: "phone" }, ...(v.dark ? [{ a: F + "lamp", t: v.lamp ? "lamp off" : "lamp" }] : [])]
   if (v.phase === "off") {
-    return v.boat ? [{ a: F + "toggleRod", t: "rod" }, { a: "parkingbrake_toggle", t: "anchor" }, { a: F + "boatOut", t: "step out" }, ...menus]
+    return v.boat ? [{ a: F + "toggleRod", t: "rod" }, { a: "parkingbrake_toggle", t: "anchor" }, { a: F + "boatOut", t: "get out" }, ...menus]
       : [{ a: F + "toggleRod", t: "rod" }, ...menus]
   }
-  if (v.hanging) return [{ a: F + "grab", t: "hold: take it off the hook" }, { a: F + "cancel", t: "let it go" }]
+  if (v.hanging) return [{ a: F + "grab", t: "take off hook" }, { a: F + "cancel", t: "release" }]
   const out = [{ a: F + "use", t: actionText.value }]
   if (v.phase === "hooked") {
     if (v.drag != null) out.push({ a: F + "wheel", t: `drag ${Math.round(v.drag * 100)} %` })
@@ -382,14 +393,14 @@ const statusText = computed(() => {
     case "ready": return v.aim === false ? "No water ahead" : ""
     case "flying": return ""
     case "waiting":
-      if (v.rest) return "In its rest: listen for the bell"
-      if (v.trolling) return "Trolling: keep it slow"
-      if (v.tackle === "lure") return v.retrieving ? "Working the lure" : v.stopGo > 0 ? "Pause..." : "The lure sinks: wind it in"
+      if (v.rest) return "On the bank stick: wait for the bell"
+      if (v.trolling) return "Trolling: go slowly"
+      if (v.tackle === "lure") return v.retrieving ? "Reeling the lure" : v.stopGo > 0 ? "Pause..." : "Lure sinking: reel"
       if (v.tackle === "sinker") return "On the bottom: watch the rod tip"
       return "Waiting for a bite"
     case "nibble":
-      if (v.rest) return "The bell tinged"
-      return v.tackle === "sinker" ? "A knock on the tip" : "Something's nibbling"
+      if (v.rest) return "Bell: a nibble"
+      return v.tackle === "sinker" ? "Nibble on the rod tip" : "Nibble"
     case "result": return v.result || ""
     default: return ""
   }
@@ -399,11 +410,11 @@ const actionText = computed(() => {
   const v = s.value
   if (!v) return ""
   if (v.phase === "hooked") return "reel"
-  if (v.phase === "waiting" || v.phase === "nibble") return v.tackle === "lure" ? "work the lure" : "wind in"
+  if (v.phase === "waiting" || v.phase === "nibble") return v.tackle === "lure" ? "reel the lure" : "reel slowly"
   return "cast"
 })
 // a float on a river: carried by the current, or why it stopped; the light on the water at night
-const HELD = { line: "on a tight line", bank: "caught at the bank", far: "drifted as far as it goes" }
+const HELD = { line: "line tight", bank: "stuck at the bank", far: "end of the drift" }
 const driftText = computed(() => {
   const d = s.value && s.value.drift
   if (!d) return ""
@@ -411,7 +422,7 @@ const driftText = computed(() => {
 })
 const lightText = computed(() => {
   const by = s.value && s.value.light && s.value.light.by
-  return by === "lanterns" ? "your lantern" : by || "a light"
+  return by === "lanterns" ? "lantern" : by || "light"
 })
 // the scale's dial: a fraction (0 .. 1) along its 240-degree sweep (from the lower left, over the top, to the lower right)
 // at radius r round its middle
@@ -465,11 +476,11 @@ const call = computed(() => {
   if (v.phase === "bite") return { text: "Strike!", sub: v.rest ? "look at the rod" : "", tone: "run", mouse: "click" }
   if (v.phase === "charging") return { text: "Swing", sub: "let go to cast", tone: "", mouse: "hold" }
   if (v.phase !== "hooked") return null
-  if (v.tension > 0.85) return { text: "Ease off!", sub: v.reeling ? "let go of the reel" : "it's near breaking", tone: "hot", mouse: "let" }
+  if (v.tension > 0.85) return { text: "Ease off!", sub: v.reeling ? "stop reeling" : "line about to snap", tone: "hot", mouse: "let" }
   if (v.running) return { text: "Let it run", sub: v.runSide ? (v.runSide > 0 ? "rod to the left" : "rod to the right") : "", tone: "run", mouse: "let" }
-  if (v.junk) return { text: "Wind it in", sub: "a dead weight", tone: "", mouse: "hold" }
+  if (v.junk) return { text: "Reel in", sub: "no fight", tone: "", mouse: "hold" }
   const x = v.stamina || 0
-  return { text: x > 0.03 ? "Reel" : "Bring it in", sub: v.heavy && x > 0.03 ? "too strong for this tackle: take your time" : x > 0.66 ? "full of fight" : x > 0.25 ? "tiring" : x > 0.03 ? "nearly beaten" : "it's beaten", tone: "go", mouse: "hold" }
+  return { text: x > 0.03 ? "Reel" : "Reel in", sub: v.heavy && x > 0.03 ? "too heavy for this tackle: go slowly" : "", tone: "go", mouse: "hold" }
 })
 
 // the scale hangs at the hotbar's left end, wherever that is
@@ -549,6 +560,9 @@ $head: Overpass, var(--fnt-defs);
 .aim-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem 0.2rem; }
 .aim-name { font-weight: 700; }
 .aim-sub { font-size: 0.85rem; color: $muted; }
+.bf-wear { flex: none; width: 4.5rem; height: 0.4rem; border-radius: 0.2rem; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 1px rgba(var(--bng-off-white-rgb), 0.16); overflow: hidden; i { display: block; height: 100%; } }
+/* a part's bolts, the tight ones lit (as a market's orders are, MarketApp.vue) */
+.bf-nuts { display: inline-flex; gap: 0.28rem; i { width: 0.6rem; height: 0.6rem; box-sizing: border-box; border-radius: 50%; border: 0.125rem solid rgba(var(--bng-off-white-rgb), 0.45); &.on { background: $accent; border-color: $accent; } } }
 .aim-row { display: flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.4rem 0.1rem 0.1rem;
   &.extra { font-size: 0.85rem; color: $muted; } &.tip { padding: 0.1rem 0.5rem 0.2rem; } }
 .aim-key { min-width: 2rem; box-sizing: border-box; text-align: center; padding-right: 0.25rem; border-right: 1px solid rgba(var(--bng-off-white-rgb), 0.2); }
@@ -570,14 +584,15 @@ $head: Overpass, var(--fnt-defs);
 .lq { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.9rem; height: 1.9rem; border-radius: var(--bng-corners-1); svg { width: 1.45rem; height: 1.45rem; }
   path { fill: #14181b; fill-rule: evenodd; } }
 .lq-fuel { background: #d9a53c; } .lq-oil { background: #8a5a2b; path { fill: #fff3e2; } } .lq-coolant { background: #46c871; } .lq-water { background: #9cc4de; }
-.lq-battery, .lq-engine, .lq-pan, .lq-radiator { background: #c3cad0; } .lq-none { background: rgba(var(--bng-off-white-rgb), 0.16); path { fill: rgba(var(--bng-off-white-rgb), 0.75); } }
+.lq-battery, .lq-engine, .lq-pan, .lq-radiator, .lq-tyre, .lq-pump { background: #c3cad0; } .lq-none { background: rgba(var(--bng-off-white-rgb), 0.16); path { fill: rgba(var(--bng-off-white-rgb), 0.75); } }
 
 /* the can in your hands: it, the arrow, what it's held to */
 .bt-strip.solid { background: #15191c; padding: 0.45rem 1.1rem 0.5rem; .cn-text b { font-size: 1.05rem; } .bt-keys { margin-top: 0.15rem; } }
 .cn { display: flex; align-items: center; gap: 1rem; white-space: nowrap; padding: 0.15rem 0; }
 .cn-side { display: flex; align-items: center; gap: 0.6rem; &.off { opacity: 0.45; } }
 .cn-text { display: flex; flex-direction: column; line-height: 1.2; .dim { font-size: 0.85rem; } }
-.cn-bar { width: 7rem; height: 0.55rem; border-radius: 0.3rem; background: rgba(var(--bng-off-white-rgb), 0.18); overflow: hidden; i { display: block; height: 100%; } }
+.cn-bar { position: relative; width: 7rem; height: 0.55rem; border-radius: 0.3rem; background: rgba(var(--bng-off-white-rgb), 0.18); overflow: hidden; i { display: block; height: 100%; } }
+.cn-bar s, .fl-bar s { position: absolute; top: 0; bottom: 0; width: 0.16rem; margin-left: -0.08rem; background: $accent; }      /* (the right pressure) */
 .cn-l { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 5.4rem; }
 .cn-way { width: 4rem; height: 1.75rem; path { fill: $accent; } &.out { transform: scaleX(-1); } &.off path { fill: rgba(var(--bng-off-white-rgb), 0.28); }
   &.busy { animation: charging 0.7s ease-in-out infinite; } }
@@ -605,6 +620,10 @@ $head: Overpass, var(--fnt-defs);
 .tg-track { display: inline-block; width: 4.5rem; height: 0.35rem; border-radius: 0.2rem; background: rgba(var(--bng-off-white-rgb), 0.18); overflow: hidden;
   i { display: block; height: 100%; background: var(--bng-off-white); transition: width 0.3s linear; } }
 .good .tg-track i { background: $green; } .low .tg-track i { background: $accent; } .bad .tg-track i { background: $red; } .bad .tg-text, .bad .tg-detail { color: $red; }
+.tg-way { position: fixed; left: 50%; top: 16%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.9rem; padding: 0.55rem 1rem; pointer-events: none; z-index: 1;
+  font-family: var(--fnt-defs); color: $text; background: $panel; border-left: 3px solid $accent; border-radius: var(--bng-corners-1); white-space: nowrap; overflow: hidden;
+  b { font-weight: 700; } > span:not(.key) { color: $muted; } .key { display: inline-flex; align-items: center; gap: 0.35rem; }
+  > i { position: absolute; left: 0; bottom: 0; height: 2px; background: $accent; } }
 .tg-panel { position: fixed; right: 2.5rem; top: 38%; width: 17rem; padding: 0.5rem 0.8rem 0.6rem; pointer-events: none; z-index: 1; font-family: var(--fnt-defs); color: $text;
   background: $panel; border-radius: var(--bng-corners-2); }
 .tg-build { position: fixed; left: 50%; top: 0.4rem; transform: translateX(-50%); padding: 0.1rem 0.7rem; pointer-events: none; z-index: 1; font: 600 0.8rem var(--fnt-defs); color: $text;

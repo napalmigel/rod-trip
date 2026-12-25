@@ -6,9 +6,9 @@ local director = require('beamngFishing/trip/director')
 local M = {}
 
 M.STATIONS = {
-  { id = 'guitar', at = '88.3', name = 'a guitar, and nobody says whose', file = 'radio_guitar', loud = 1 },
-  { id = 'dance', at = '95.0', name = 'the dance band, live from somewhere empty', file = 'radio_dance', loud = 0.8 },
-  { id = 'voice', at = '104.1', name = 'the announcer', file = 'radio_voice', loud = 0.85, talks = true },
+  { id = 'guitar', at = '88.3', name = 'Guitar', file = 'radio_guitar', loud = 1 },
+  { id = 'dance', at = '95.0', name = 'Dance band', file = 'radio_dance', loud = 0.8 },
+  { id = 'voice', at = '104.1', name = 'News', file = 'radio_voice', loud = 0.85, talks = true },
 }
 M.LOUD = 0.5                -- how loud it plays, of the effects' volume
 M.STATIC = 0.22             -- ... and pure static
@@ -27,7 +27,7 @@ M.WORDS = {
     'At the tone it will be #time#. The tone is out of order.' },
   weather = { '#deg# degrees and nobody to complain about it.', 'The weather: #deg# degrees, sky all the way up.', '#deg# degrees in #place#. We have not been to #place#. We assume.',
     'It is #deg# degrees. Tomorrow will be a day as well.' },
-  roads = { 'Traffic: one car. Drive carefully.', 'The roads are clear. All of them.', 'A reminder to the car near #place#: your indicator is still on.', 'No delays on any road. No arrivals either.',
+  roads = { 'Traffic: one car. Drive carefully.', 'The roads are clear. All of them.', 'A reminder to the car near #place#: your turn signal is still on.', 'No delays on any road. No arrivals either.',
     'Roadworks at #place# have been finished by the weather.' },
   lost = { 'Lost and found: a glove, a cassette, everybody.', 'Found: one lunchbox. If it is yours, it was yours.', 'Somebody asked us to play something for Unit #unit#. This is for Unit #unit#.',
     'A birthday today: ours. Eleven years on the air without a complaint.' },
@@ -100,7 +100,7 @@ end
 function M.key()
   local rec, vid = near()
   if not rec then return end
-  if not current(vid) then cx.banner('The radio stays dark: no current', 'fail') return end
+  if not current(vid) then cx.banner('Radio: battery flat', 'fail') return end
   rec.radio = M.turn(rec.radio)
   cx.sfx.play('radioTune', 0.8)
   local s = M.STATIONS[rec.radio]
@@ -150,7 +150,7 @@ function M.update(dt, camPos)
         local fl = cx.area('fluids')
         if fl and fl.draw and fl.draw(vid, 1 / M.FULL_S, dt) == false and not current(vid) then
           rec.radio = nil
-          if cx.player() and (vec3(o:getPosition()) - camPos):length() < 12 then cx.banner('The radio fades away. So does the battery', 'fail') end
+          if cx.player() and (vec3(o:getPosition()) - camPos):length() < 12 then cx.banner('Radio off: battery flat', 'fail') end
         end
       end
       local d = o and rec.radio and (vec3(o:getPosition()) - camPos):length()

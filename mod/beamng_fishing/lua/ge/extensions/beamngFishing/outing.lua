@@ -327,8 +327,14 @@ local function reachable(car, comps)
   for _, c in ipairs(comps) do if open[c.id] then out[#out + 1] = c end end
   return out
 end
-M.SHUT = 'It is shut: open a door or a lid first'
+M.SHUT = 'Closed: open a door or lid first'
 M.WORKS = { unbolter = true, stitcher = true, jack = true, part = true }      -- what's held at a car to work on it, not to pack it
+
+-- A car not to put anything in, nor to take anything out of: one that's for sale (carshop.lua's fn(id)); nil: there's none such.
+M.notFor = nil
+local function shutTo(id) return M.notFor ~= nil and M.notFor(id) == true end
+M.shutTo = shutTo
+M.shutTo = shutTo
 
 -- Is one of your cars where you look, within reach?
 function M.carAhead(camPos, camFwd) return trunk.lookAt(camPos, camFwd) ~= nil end
@@ -352,18 +358,18 @@ function M.noRoom(own, comps, t, want)
   end
   local name = stow.name(p, t)
   if not c then
-    if not big then return name .. ': it does not go there' end
+    if not big then return name .. ": doesn't go there" end
     return string.format('%s: too %s for the %s', name, big[2] == 'high' and 'high' or 'big', #comps == 1 and big[1].name:lower() or want and big[1].name:lower() or 'car')
   end
   local where = #comps == 1 and c.name:lower() or want and c.name:lower() or 'car'
   local function low(s) return s:sub(1, 1):lower() .. s:sub(2) end
   local way = places.inTheWay(own, c)
-  if way.by and way.share >= 0.7 and where ~= 'car' then return string.format('The %s takes the whole floor of the %s', low(stow.name(p, way.by)), where) end
+  if way.by and way.share >= 0.7 and where ~= 'car' then return string.format('No room: the %s fills the %s', low(stow.name(p, way.by)), where) end
   local on = {}
   for _, q in ipairs(comps) do if not (want and want.c) or want.c == q.id then on[#on + 1] = q end end
   local by = places.hinders(own, on, t)
   if by then return string.format('%s: the %s is in the way', name, low(stow.name(p, by))) end
-  return string.format('%s: the %s is full', name, where)
+  return string.format('%s: no room in the %s', name, where)
 end
 
 -- A big thing goes from its place in a car to another one: seen on its way.
@@ -396,7 +402,7 @@ end
 function M.shift(car, i, want)
   local o, own = be:getObjectByID(car.id), (cx.P().cars or {})[car.key]
   local t = own and own.things[tonumber(i) or 0]
-  if not (o and t) then return false, 'It is not there any more' end
+  if not (o and t) then return false, 'Not there any more' end
   if not places.big(t) then
     if want.c == grids.CAR then t.slot = grids.inCar(own, t, want) end
     return true
@@ -429,7 +435,7 @@ function M.store(car, thing, want)
   local p = cx.P()
   if thing.rec then thing.rec.lit = nil end            -- (a lantern in a boot is out)
   local o = be:getObjectByID(car.id)
-  if not o then return false, 'It is not there any more' end
+  if not o then return false, 'Not there any more' end
   local comps = reachable(car, M.compartments(o))
   if #comps == 0 then return false, M.SHUT end
   arrange(car.key, o)
@@ -543,10 +549,9 @@ local function putIn(id, car, want)
   local o = be:getObjectByID(car.id)
   comesToLie(thing, id, car.key, o)
   local up = o and thing.at and propLid(car.key, p.cars[car.key], o) or 0
-  cx.st().unhookHeld = false
   cx.save()
   banner(box and string.format('%s in the %s, in the %s', name, profile.boxSpec(p, box).name:lower(), car.name)
-    or string.format('%s in the %s%s', name, car.name, up > 0 and thing.slot.c == 'boot' and ". The lid won't shut over it: it stays ajar" or ''), 'thud')
+    or string.format('%s in the %s%s', name, car.name, up > 0 and thing.slot.c == 'boot' and ' · lid stays ajar' or ''), 'thud')
   M.note(containers.isBox(thing.kind) and 'stow' or nil)
   if box == 'cooler' then M.note('cooler') end
   return true
@@ -595,6 +600,14 @@ function M.dropBeside(id)
   return true
 end
 
+-- The name of the car a click would put it in (letGo), what's in your hands: there's an open boot, a bed, a seat of yours by it, and room (full: or not). Or nil.
+function M.intoCar(id, full)
+  local it = items.get(id)
+  if not it or it.promised or it.kind == 'fire' and it.data.lit or it.kind == 'tentup' then return nil end
+  local car = over(id, it.air or places.big(M.thingOf(it)))
+  return car and (full or not M.wont(car, id)) and car.name or nil
+end
+
 -- A thing (stow.lua's) in the world again, at a point; its item id, or nil.
 local function spawnThing(t, at, dir)
   local p = cx.P()
@@ -636,7 +649,7 @@ function M.fitReel(id, rodId)
   if not (it and on and it.kind == 'reel' and on.kind == 'rod') then return false end
   local p, rod, reel = cx.P(), on.data, it.data
   local was, name = items.reelOf(rod), gear.reel(reel.id).name
-  if was == reel.id then banner('It has one like it already', 'fail') return true end
+  if was == reel.id then banner('Same reel already on the rod', 'fail') return true end
   local f = items.frame(rodId)
   local dir = f.y and vec3(f.y.x, f.y.y, 0) or vec3(0, 1, 0)
   p.mounted[rod.id], rod.reel, reel.id = reel.id, reel.id, was
@@ -656,7 +669,7 @@ local function takeOut(car)
   if n == 0 then return end
   local t = stow.things(p, car.key)[i]
   if containers.isBox(t.kind) and not containers.liftable(profile.boxMass(p, t.kind)) then
-    banner('Too heavy to lift: empty it first', 'fail')
+    banner('Too heavy to lift: empty first', 'fail')
     return
   end
   if not items.canSpawn() then return end
@@ -668,7 +681,7 @@ local function takeOut(car)
     items.pickUp(id, core_camera.getForward())
   elseif not M.intoHands(t) then
     stow.put(p, car.key, car.name, t, math.huge)
-    banner('It can not be taken out here', 'fail')
+    banner("Can't be taken out here", 'fail')
     return
   end
   pickAt[car.key] = nil
@@ -912,6 +925,7 @@ end
 function M.sees(camPos, camFwd)
   if items.carried() then return false end
   local car = trunk.lookAt(camPos, camFwd)
+  if car and shutTo(car.id) then return false end
   local things = car and stow.things(cx.P(), car.key) or {}
   local o = things[1] and be:getObjectByID(car.id)
   if not o then return false end
@@ -1035,8 +1049,8 @@ function M.carsView(pos)
   for _, car in ipairs(stow.list(p)) do
     local veh, d, v = trunk.find(car.key, pos)
     local e = { key = car.key, name = car.name, things = {}, out = veh == nil,
-      where = veh and (d < locate.HERE_M and 'right here' or (cx.distText(d) .. ' away, to the ' .. locate.compass(v.x, v.y)))
-        or 'not on this map now' }
+      where = veh and (d < locate.HERE_M and 'right here' or (cx.distText(d) .. ' ' .. locate.compass(v.x, v.y)))
+        or 'not on this map' }
     for i, t in ipairs(car.things) do
       e.things[i] = { index = i, name = stow.name(p, t), detail = detail(p, t),
         icon = stow.icon(t) }
@@ -1068,13 +1082,13 @@ end
 -- The tackle box's "Set it down" for a thing in a car that isn't here: true, or false and why.
 function M.carOut(key, i)
   local p, pl = cx.P(), cx.player()
-  if not (pl and pl.walking and not pl.boat) then return false, 'Walk first (F) to set it down' end
-  if trunk.find(key, pl.pos) then return false, 'That car is on this map: take it out there' end
+  if not (pl and pl.walking and not pl.boat) then return false, 'On foot only: get out (F)' end
+  if trunk.find(key, pl.pos) then return false, 'The car is on this map: take it out there' end
   local t = stow.take(p, key, i)
   if not t then return false, 'Nothing there' end
   if not M.setDown(t, pl.pos) then
     stow.put(p, key, key, t, math.huge)
-    return false, 'It can not be set down here'
+    return false, "Can't be put down here"
   end
   return true
 end
@@ -1132,10 +1146,10 @@ end
 function M.inflate(id)
   local pl = cx.player()
   if not pl or boat.working() then return end
-  if boat.out() then banner('Your boat is out already', 'fail') return end
+  if boat.out() then banner('Boat already out', 'fail') return end
   local fwd = core_camera.getForward()
   if not boat.canLaunch(pl.pos, fwd) then
-    banner('Carry it to the water first: within a few steps', 'fail')
+    banner('Too far from the water', 'fail')
     return
   end
   if items.carried() == id then items.drop() end
@@ -1143,11 +1157,11 @@ function M.inflate(id)
   boat.start('pump', vec3(pl.pos), function()
     local it, now = items.get(id), cx.player()
     local at = it and now and boat.canLaunch(now.pos, core_camera.getForward())
-    if not at then banner('Carry it to the water first: within a few steps', 'fail') return end
-    if not boat.launch(it.data, at) then banner('It can not be put in here', 'fail') return end
+    if not at then banner('Too far from the water', 'fail') return end
+    if not boat.launch(it.data, at) then banner("Can't launch the boat here", 'fail') return end
     items.remove(id)
-    banner('Your boat is in the water: F to get in', 'splash')
-    cx.hint('shownBoatHint', 'Hold the left mouse on the boat to pull it about. Anything you let go of over it stays aboard.')
+    banner('Boat in the water · F: get in', 'splash')
+    cx.hint('shownBoatHint', 'Left mouse on the boat: pull it along, click again to let go. Items you put down in it stay aboard.')
   end)
 end
 
@@ -1155,24 +1169,25 @@ end
 function M.packUp()
   local pl = cx.player()
   if not pl or boat.working() or not boat.out() then return end
+  if cx.st().hauling then M.haul(false) end
   local _, n = aboard()
-  if n > 0 then banner('Take your things out of it first', 'fail') return end
+  if n > 0 then banner('Take your items out first', 'fail') return end
   sfx.play('cast', 0.6, 0.8)
   boat.start('pack', vec3(pl.pos), function()
     local rec = boat.remove()
     if rec then cx.drop(rec) end
-    banner('Your boat is in its bag', 'thud')
+    banner('Boat packed', 'thud')
   end)
 end
 
 -- The boat left far behind, back in its bag at your feet for a fee: true, or false and why.
 function M.recoverBoat()
   local p, pl, o = cx.P(), cx.player(), boat.out()
-  if not o then return false, 'It is not out' end
-  if not (pl and pl.walking and not pl.boat) then return false, 'Walk first (F) to set it down' end
-  if (vec3(o:getPosition()) - pl.pos):length() <= locate.RECOVER_M then return false, 'Your boat is close: walk over to it' end
+  if not o then return false, 'Nothing to recover' end
+  if not (pl and pl.walking and not pl.boat) then return false, 'On foot only: get out (F)' end
+  if (vec3(o:getPosition()) - pl.pos):length() <= locate.RECOVER_M then return false, 'Boat nearby: walk to it' end
   if p.money < locate.RECOVER_PRICE then return false, 'Not enough money' end
-  if select(2, aboard()) > 0 then return false, 'Your things are still in it: go and fetch them' end
+  if select(2, aboard()) > 0 then return false, 'Items still in the boat: take them out first' end
   local rec = boat.remove()
   p.money = p.money - locate.RECOVER_PRICE
   if rec then cx.drop(rec) end
@@ -1183,10 +1198,10 @@ function M.boatView(pos)
   local o = boat.out()
   if not o then return nil end
   local v = vec3(o:getPosition()) - pos
-  return { where = locate.where('Your boat', v.x, v.y, cx.imperial()), recover = v:length() > locate.RECOVER_M }
+  return { where = locate.where('Boat', v.x, v.y, cx.imperial()), recover = v:length() > locate.RECOVER_M }
 end
 
--- The left mouse on the boat, held: hauled after you; let go.
+-- The left mouse on the boat: hauled after you; the next click: let go.
 function M.haul(on)
   local st = cx.st()
   if on and not (st.lookBoat and boat.out()) then return false end
@@ -1202,7 +1217,7 @@ function M.stepOut()
   if pl.speed > M.STEP_OUT_SPEED then banner('Slow down first', 'fail') return end
   local f = core_camera.getForward()
   local at = boat.exitPoint(f)
-  if not at then banner('Too deep to step out: steer for the bank', 'fail') return end
+  if not at then banner('Too deep to get out: steer to the bank', 'fail') return end
   if items.carried() then items.drop() end
   local flat = vec3(f.x, f.y, 0)
   gameplay_walk.setWalkingMode(true, at, quatFromDir(flat:length() > 1e-3 and flat:normalized() or vec3(0, 1, 0), vec3(0, 0, 1)), true)
@@ -1226,7 +1241,7 @@ function M.seated(on)
   if core_camera.setByName then pcall(core_camera.setByName, 0, 'onboard.driver') end
   M.hush = 0.1                                         -- (the game says which camera that is, a frame later, by a
                                                        -- name it has no words for: that message is cleared)
-  cx.hint('shownHelmHint', 'Drive it as you drive your car. The parking brake is the anchor. F steps out at the bank.')
+  cx.hint('shownHelmHint', 'Same controls as your car. Parking brake: anchor. F: get out at the bank.')
 end
 
 -- A session starts: what an older save has done already is paid for, and a boat left in the world by a Lua reload is
@@ -1258,10 +1273,11 @@ function M.look(pl, camPos, camFwd, free, laden)
     onBoat = not items.carried() and boat.out() and boat.lookAt(camPos, camFwd) or nil
     if not onBoat then
       car = trunk.lookAt(camPos, camFwd)
+      if car and shutTo(car.id) then car = nil end
       if car and not items.carried() and #stow.things(cx.P(), car.key) == 0 then car = nil end
     end
   end
-  if st.hauling then onBoat = true end                 -- (the button down: still in your hands)
+  if st.hauling then onBoat = true end                 -- (still in your hands, wherever you look)
   local changed = (car and car.id) ~= (st.lookCar and st.lookCar.id) or (onBoat or false) ~= (st.lookBoat or false)
   -- (the thing the eyes come to rest on is the one E takes; the wheel still goes through them all)
   local at = car and not items.carried() and seen(car, camPos, camFwd) or nil
@@ -1314,7 +1330,7 @@ function M.update(dtReal, dt, pl)
     boat.hold(seated and st.phase == 'hooked')
   end
   local w = pl and boat.stepWork(dt, pl.pos)
-  if w == 'stroke' then sfx.play('cast', 0.6, M.PUMP_PITCH) elseif w == 'moved' then banner('You walked off: it lies there half done', 'fail') end
+  if w == 'stroke' then sfx.play('cast', 0.6, M.PUMP_PITCH) elseif w == 'moved' then banner('Stopped: you walked away', 'fail') end
   if w or boat.working() then cx.send() end
   if st.hauling then
     if not (pl and pl.walking and not seated and boat.out()) then M.haul(false)
@@ -1325,7 +1341,7 @@ function M.update(dtReal, dt, pl)
       local p = pl.pos + flat * M.HAUL_M + vec3(0, 0, M.HAUL_Z)
       if (vec3(boat.out():getPosition()) - p):length() > boat.DRAG_M then
         M.haul(false)
-        banner('It slipped out of your hands')
+        banner('Too far: boat let go')
       else boat.drag(p) end
     end
   end
@@ -1339,8 +1355,8 @@ function M.hud(s, pl)
   if work then
     s.dig = math.min(1, work.t / work.of)
     s.look = 'Inflatable boat'
-    s.target = { name = 'Inflatable boat', detail = string.format('%s %d %%', work.kind == 'pump' and 'Pumping it up...'
-      or 'Letting it down...', math.floor(100 * s.dig)) }
+    s.target = { name = 'Inflatable boat', detail = string.format('%s %d %%', work.kind == 'pump' and 'Inflating...'
+      or 'Packing...', math.floor(100 * s.dig)) }
     s.itemKeys = nil                                   -- (an empty table would reach the HUD as an object)
     return
   end
@@ -1357,10 +1373,10 @@ function M.hud(s, pl)
         for k = #s.itemKeys, 1, -1 do if s.itemKeys[k].key == 'E' then table.remove(s.itemKeys, k) end end
         -- (not with a tool for the car's outside in hand: it has something to say of its own)
         local it = items.get(id)
-        if not (it and M.WORKS[it.kind]) then table.insert(s.itemKeys, 2, { key = '', text = 'The ' .. car.name .. ' is shut: open a door or a lid' }) end
+        if not (it and M.WORKS[it.kind]) then table.insert(s.itemKeys, 2, { key = '', text = car.name .. ' closed: open a door or lid' }) end
       else
         local all = #stow.things(p, car.key)
-        s.look, s.target, s.itemKeys = car.name, { name = car.name, detail = all > 0 and string.format('%d thing%s in it · shut', all, all == 1 and '' or 's') or 'Shut' }, nil
+        s.look, s.target, s.itemKeys = car.name, { name = car.name, detail = all > 0 and string.format('%d item%s · closed', all, all == 1 and '' or 's') or 'Closed' }, nil
       end
     elseif id then
       -- (what's in your hands: its card stays, with the car's key)
@@ -1368,8 +1384,10 @@ function M.hud(s, pl)
       -- (one that has something of its own for E, a book to read: that comes first, and it goes in by being let go of)
       if not (s.itemKeys[1] and s.itemKeys[1].key == 'E') then
         local why = M.wont(car, id)
-        table.insert(s.itemKeys, 2, why and { key = '', text = why } or { key = 'E', text = 'Into the ' .. car.name })
-        for k = #s.itemKeys, 3, -1 do if s.itemKeys[k].key == 'E' then table.remove(s.itemKeys, k) end end
+        for k = #s.itemKeys, 1, -1 do if s.itemKeys[k].key == 'E' then table.remove(s.itemKeys, k) end end
+        -- (the click over its open boot says so itself, and E does the same: said once)
+        if why then table.insert(s.itemKeys, math.min(2, #s.itemKeys + 1), { key = '', text = why })
+        elseif not ((s.itemKeys[1] or {}).key == 'LMB' and M.intoCar(id)) then table.insert(s.itemKeys, math.min(2, #s.itemKeys + 1), { key = 'E', text = 'Put in the ' .. car.name }) end
       end
     elseif n > 0 then
       local t = stow.things(p, car.key)[i]
@@ -1377,18 +1395,19 @@ function M.hud(s, pl)
       s.look = car.name
       -- (your eyes on a thing: that one, by its name; on the floor beside them, or the seats: all there is, and the one the wheel stands at)
       if M.seenAt == i then s.target = { name = stow.name(p, t), detail = (d and d .. ' · ' or '') .. 'in the ' .. car.name }
-      else s.target = { name = car.name, detail = string.format('%d thing%s · %s', n, n == 1 and '' or 's', M.kgText(M.carKg(car.key))) } end
-      s.itemKeys = { { key = 'E', act = 'beamngFishing_carUse', text = M.seenAt == i and 'Take it out' or 'Take out: ' .. stow.name(p, t) .. (d and (' (' .. d .. ')') or '') } }
-      if M.seenAt == i then s.itemKeys[2] = { key = 'LMB', act = 'beamngFishing_grab', text = 'Hold: carry', extra = true } end
-      if n > 1 then s.itemKeys[#s.itemKeys + 1] = { key = 'MW', act = 'beamngFishing_carPick', text = string.format('choose (%d of %d)', at, n), extra = true } end
-      s.itemKeys[#s.itemKeys + 1] = { key = 'I', act = 'beamngFishing_menu', text = 'All that is in it', extra = true }
+      else s.target = { name = car.name, detail = string.format('%d item%s · %s', n, n == 1 and '' or 's', M.kgText(M.carKg(car.key))) } end
+      -- (your eyes on it: a click, as off the ground, and E does the same)
+      s.itemKeys = { M.seenAt == i and { key = 'LMB', act = 'beamngFishing_grab', text = 'Take out' }
+        or { key = 'E', act = 'beamngFishing_carUse', text = 'Take out: ' .. stow.name(p, t) .. (d and (' (' .. d .. ')') or '') } }
+      if n > 1 then s.itemKeys[#s.itemKeys + 1] = { key = 'MW', act = 'beamngFishing_carPick', text = string.format('Choose (%d of %d)', at, n), extra = true } end
+      s.itemKeys[#s.itemKeys + 1] = { key = 'I', act = 'beamngFishing_menu', text = 'Show all items', extra = true }
     end
   elseif st.lookBoat then
     local _, n = aboard()
     s.look = 'Inflatable boat'
-    s.target = { name = 'Inflatable boat', detail = n > 0 and string.format('%d thing%s aboard', n, n == 1 and '' or 's') or nil }
-    s.itemKeys = { { key = 'LMB', text = st.hauling and 'Let go' or 'Hold: haul it' }, { key = 'F', text = 'Get in' } }
-    if n == 0 and not st.hauling then s.itemKeys[3] = { key = 'E', text = 'Pack it up' } end
+    s.target = { name = 'Inflatable boat', detail = n > 0 and string.format('%d item%s aboard', n, n == 1 and '' or 's') or nil }
+    s.itemKeys = { { key = 'LMB', text = st.hauling and 'Let go' or 'Pull' }, { key = 'F', text = 'Get in' } }
+    if n == 0 and not st.hauling then s.itemKeys[3] = { key = 'E', text = 'Pack up' } end
   end
 end
 

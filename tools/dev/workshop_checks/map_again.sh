@@ -1,0 +1,1 @@
+python g.py -c "freeroam_freeroam.startFreeroam('/levels/${1:-utah}/info.json') return 1" >/dev/null; sleep 4; for i in $(seq 60); do sleep 1.5; r=$(python g.py start_window.lua 2>/dev/null | tr -d '\n '); case "$r" in *beamngFishingStart*) break;; *'"on":true'*) break;; esac; done; echo "$i $r"

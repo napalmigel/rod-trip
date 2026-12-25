@@ -620,6 +620,27 @@
   ],
   "doubleSided": false
  },
+ "bfish_camp_cut": {
+  "name": "bfish_camp_cut",
+  "mapTo": "bfish_camp_cut",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "244f267a-f713-5683-a7c8-873a22fa83bc",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.85,
+    "baseColorMap": "/art/shapes/beamngFishing/camp/cut.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
  "bfish_camp_ember": {
   "name": "bfish_camp_ember",
   "mapTo": "bfish_camp_ember",
@@ -685,6 +706,46 @@
     "metallicFactor": 0.0,
     "roughnessFactor": 0.6,
     "baseColorMap": "/art/shapes/beamngFishing/trip/can_bands.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_can_rubber": {
+  "name": "bfish_can_rubber",
+  "mapTo": "bfish_can_rubber",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "eea316a3-c348-5cd8-8da8-97cd053df877",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.007,
+     0.007,
+     0.007,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_can_steel": {
+  "name": "bfish_can_steel",
+  "mapTo": "bfish_can_steel",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "1b04a353-742c-51d0-ae5d-21bb9b2b779c",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.2664,
+     0.2789,
+     0.2874,
+     1.0
+    ],
+    "metallicFactor": 0.9,
+    "roughnessFactor": 0.35
    }
   ],
   "doubleSided": false
@@ -2827,6 +2888,86 @@
     "metallicFactor": 0.55,
     "roughnessFactor": 0.45,
     "baseColorMap": "/art/shapes/beamngFishing/fish/pollock_gold_fin.color.png"
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pump_dial": {
+  "name": "bfish_pump_dial",
+  "mapTo": "bfish_pump_dial",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "a9e962a6-e7a4-5fa4-9695-1425e48a260c",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8632,
+     0.8388,
+     0.7605,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pump_needle": {
+  "name": "bfish_pump_needle",
+  "mapTo": "bfish_pump_needle",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "4d0036ed-ce17-5aac-8692-ce93d6a0e51e",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.6867,
+     0.0648,
+     0.0116,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pump_red": {
+  "name": "bfish_pump_red",
+  "mapTo": "bfish_pump_red",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "d5ef063f-afe0-55fb-a273-ba6e1a47fb64",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3916,
+     0.0168,
+     0.0116,
+     1.0
+    ],
+    "metallicFactor": 0.35,
+    "roughnessFactor": 0.42
+   }
+  ],
+  "doubleSided": false
+ },
+ "bfish_pump_rod": {
+  "name": "bfish_pump_rod",
+  "mapTo": "bfish_pump_rod",
+  "class": "Material",
+  "version": 1.5,
+  "persistentId": "599eb8ca-a6f2-5f6b-b032-9a901235f564",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.5457,
+     0.5711,
+     0.5906,
+     1.0
+    ],
+    "metallicFactor": 0.95,
+    "roughnessFactor": 0.2
    }
   ],
   "doubleSided": false

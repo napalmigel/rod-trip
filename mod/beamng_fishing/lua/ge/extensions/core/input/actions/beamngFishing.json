@@ -6,8 +6,8 @@
   "onDown": "if beamngFishing_core then beamngFishing_core.grabDown() end",
   "onUp": "if beamngFishing_core then beamngFishing_core.grabUp() end",
   "actionMap": "BeamNGFishingGrab",
-  "title": "Fishing: carry an item",
-  "desc": "Looking at a fish, the cooler or other fishing item: hold to carry it, let go to drop it; at your boat: hold to haul it after you (left mouse)."
+  "title": "Fishing: take / put down",
+  "desc": "Takes the item you look at. Click again: puts it down where you look. With a tool: hold to work. At the boat: pulls it along, lets it go (left mouse)."
  },
  "beamngFishing_throw": {
   "cat": "gameplay",
@@ -15,8 +15,8 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.throw() end",
   "actionMap": "BeamNGFishingThrow",
-  "title": "Fishing: throw the item",
-  "desc": "Carrying a fishing item: throw it (right mouse)."
+  "title": "Fishing: throw item",
+  "desc": "Throws the item in your hands. A tool is put down instead (right mouse)."
  },
  "beamngFishing_take": {
   "cat": "gameplay",
@@ -24,8 +24,8 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.take() end",
   "actionMap": "BeamNGFishingGrab",
-  "title": "Fishing: take / open / use",
-  "desc": "Looking at a rod, a bait pack or a bag of ice: take it; the cooler or the freezer: open it; the keepnet or the livewell: take a fish out; a bank stick: set your rod in it or take it out; a lantern: light it or put it out; a minnow trap: take the minnows out; the boat in its bag, by the water: pump it up; the boat: pack it up. Carrying something, looking at a car: put it in (E)."
+  "title": "Fishing: open / use / put away",
+  "desc": "Opens, uses or puts away what you look at: cooler, lantern, minnow trap, bank stick, boat. Carrying an item at a car: puts it in the car (E)."
  },
  "beamngFishing_away": {
   "cat": "gameplay",
@@ -34,7 +34,7 @@
   "onDown": "if beamngFishing_core then beamngFishing_core.putAway() end",
   "actionMap": "BeamNGFishingWalk",
   "title": "Fishing: put away",
-  "desc": "On foot: puts what's in your hands back on its hotbar slot, or into your backpack; the rod too (Z)."
+  "desc": "On foot: puts the item in your hands, or the rod, back on its slot or in the backpack (Z)."
  },
  "beamngFishing_carUse": {
   "cat": "gameplay",
@@ -42,8 +42,8 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.carUse() end",
   "actionMap": "BeamNGFishingCar",
-  "title": "Fishing: take a thing out of the car",
-  "desc": "Hands empty, looking at a car with your things in it: takes the one shown out, into your hands (E)."
+  "title": "Fishing: take item out of a car",
+  "desc": "At a car, with empty hands: takes out the item shown (E)."
  },
  "beamngFishing_carPick": {
   "cat": "gameplay",
@@ -52,8 +52,8 @@
   "onChange": "if beamngFishing_core then beamngFishing_core.carPick(VALUE) end",
   "isCentered": true,
   "actionMap": "BeamNGFishingCar",
-  "title": "Fishing: choose a thing in the car",
-  "desc": "Looking at a car with your things in it: the next or previous one (mouse wheel)."
+  "title": "Fishing: choose item in a car",
+  "desc": "At a car with your items in it: next or previous item (mouse wheel)."
  },
  "beamngFishing_boatOut": {
   "cat": "gameplay",
@@ -61,8 +61,8 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.boatOut() end",
   "actionMap": "BeamNGFishingBoat",
-  "title": "Fishing: step out of the boat",
-  "desc": "In the inflatable boat: steps out onto the bank or into the shallows, when they are near enough (F)."
+  "title": "Fishing: get out of the boat",
+  "desc": "In the boat: gets out onto the bank or into shallow water, if it is close enough (F)."
  },
  "beamngFishing_stand": {
   "cat": "gameplay",
@@ -71,7 +71,7 @@
   "onDown": "if beamngFishing_core then beamngFishing_core.stand() end",
   "actionMap": "BeamNGFishingSeat",
   "title": "Fishing: stand up",
-  "desc": "Sitting in the folding chair: stands up (Space, or a step with W)."
+  "desc": "In the folding chair: stands up (Space or W)."
  },
  "beamngFishing_dig": {
   "cat": "gameplay",
@@ -81,7 +81,7 @@
   "onUp": "if beamngFishing_core then beamngFishing_core.digUp() end",
   "actionMap": "BeamNGFishingDig",
   "title": "Fishing: dig for worms",
-  "desc": "Hands empty, looking at soft ground by the water: hold to dig for worms (left mouse)."
+  "desc": "With empty hands, looking at soft ground by the water: hold to dig (left mouse)."
  },
  "beamngFishing_rotate": {
   "cat": "gameplay",
@@ -90,8 +90,8 @@
   "onDown": "if beamngFishing_core then beamngFishing_core.rotateMode(true) end",
   "onUp": "if beamngFishing_core then beamngFishing_core.rotateMode(false) end",
   "actionMap": "BeamNGFishingGrab",
-  "title": "Fishing: turn the item in your hands",
-  "desc": "Carrying an item: hold and move the mouse to turn it; the view stays still (R)."
+  "title": "Fishing: turn item",
+  "desc": "Carrying an item: hold and move the mouse to turn it (R)."
  },
  "beamngFishing_turnX": {
   "cat": "gameplay",
@@ -100,8 +100,8 @@
   "onRelative": "if beamngFishing_core then beamngFishing_core.turnBy(VALUE, 0) end",
   "isCentered": true,
   "actionMap": "BeamNGFishingRotate",
-  "title": "Fishing: turn the item (sideways)",
-  "desc": "While turning an item in your hands: the mouse left and right."
+  "title": "Fishing: turn item (left / right)",
+  "desc": "While turning an item in your hands: mouse left and right."
  },
  "beamngFishing_turnY": {
   "cat": "gameplay",
@@ -110,8 +110,8 @@
   "onRelative": "if beamngFishing_core then beamngFishing_core.turnBy(0, VALUE) end",
   "isCentered": true,
   "actionMap": "BeamNGFishingRotate",
-  "title": "Fishing: turn the item (up and down)",
-  "desc": "While turning an item in your hands: the mouse up and down."
+  "title": "Fishing: turn item (up / down)",
+  "desc": "While turning an item in your hands: mouse up and down."
  },
  "beamngFishing_reach": {
   "cat": "gameplay",
@@ -120,8 +120,8 @@
   "onChange": "if beamngFishing_core then beamngFishing_core.holdReach(VALUE) end",
   "isCentered": true,
   "actionMap": "BeamNGFishingGrab",
-  "title": "Fishing: hold the item nearer or farther",
-  "desc": "Carrying an item: brings it nearer or holds it farther out (mouse wheel)."
+  "title": "Fishing: move item nearer / farther",
+  "desc": "Carrying an item: moves it nearer or farther (mouse wheel)."
  },
  "beamngFishing_use": {
   "cat": "gameplay",
@@ -129,7 +129,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.actionDown() end",
   "title": "Fishing: cast / strike / reel",
-  "desc": "With the rod out: hold to swing and let go to cast; press when the float goes under; hold to reel, let go when the fish runs (left mouse).",
+  "desc": "With the rod out: hold to swing, let go to cast. Press when the float goes under. Hold to reel, let go when the fish runs (left mouse).",
   "onUp": "if beamngFishing_core then beamngFishing_core.actionUp() end",
   "actionMap": "BeamNGFishingRod"
  },
@@ -139,8 +139,8 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.cancel() end",
   "actionMap": "BeamNGFishingRod",
-  "title": "Fishing: reel back in",
-  "desc": "With the rod out: calls off a swing, or brings the line back in (Q)."
+  "title": "Fishing: reel in",
+  "desc": "With the rod out: cancels a cast, or reels the line in (Q)."
  },
  "beamngFishing_wheel": {
   "cat": "gameplay",
@@ -149,8 +149,8 @@
   "onChange": "if beamngFishing_core then beamngFishing_core.wheel(VALUE) end",
   "isCentered": true,
   "actionMap": "BeamNGFishingRod",
-  "title": "Fishing: change bait / set the drag",
-  "desc": "With the rod out and the line in: the next or previous bait you have. With a fish on: the reel's drag, up tighter, down looser (mouse wheel)."
+  "title": "Fishing: change bait / set drag",
+  "desc": "With the line in: next or previous bait. With a fish on: drag tighter or looser (mouse wheel)."
  },
  "beamngFishing_slot1": {
   "cat": "gameplay",
@@ -158,7 +158,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.slot(1) end",
   "title": "Fishing: hotbar slot 1",
-  "desc": "On foot: takes out rod 1 (again: puts it away) (1).",
+  "desc": "On foot: takes out the item on slot 1. Press again to put it away (1).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_slot2": {
@@ -167,7 +167,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.slot(2) end",
   "title": "Fishing: hotbar slot 2",
-  "desc": "On foot: takes out rod 2 (again: puts it away) (2).",
+  "desc": "On foot: takes out the item on slot 2. Press again to put it away (2).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_slot3": {
@@ -176,7 +176,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.slot(3) end",
   "title": "Fishing: hotbar slot 3",
-  "desc": "On foot: takes out rod 3 (again: puts it away) (3).",
+  "desc": "On foot: takes out the item on slot 3. Press again to put it away (3).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_slot4": {
@@ -185,7 +185,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.slot(4) end",
   "title": "Fishing: hotbar slot 4",
-  "desc": "On foot: puts the bait in slot 4 on the hook (4).",
+  "desc": "On foot: takes out the item on slot 4. Press again to put it away (4).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_slot5": {
@@ -194,7 +194,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.slot(5) end",
   "title": "Fishing: hotbar slot 5",
-  "desc": "On foot: puts the bait in slot 5 on the hook (5).",
+  "desc": "On foot: takes out the item on slot 5. Press again to put it away (5).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_slot6": {
@@ -203,7 +203,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.slot(6) end",
   "title": "Fishing: hotbar slot 6",
-  "desc": "On foot: puts the bait in slot 6 on the hook (6).",
+  "desc": "On foot: takes out the item on slot 6. Press again to put it away (6).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_slot7": {
@@ -212,7 +212,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.slot(7) end",
   "title": "Fishing: hotbar slot 7",
-  "desc": "On foot: puts the bait in slot 7 on the hook (7).",
+  "desc": "On foot: takes out the item on slot 7. Press again to put it away (7).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_slot8": {
@@ -221,7 +221,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.slot(8) end",
   "title": "Fishing: hotbar slot 8",
-  "desc": "On foot: puts the bait in slot 8 on the hook (8).",
+  "desc": "On foot: takes out the item on slot 8. Press again to put it away (8).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_toggleRod": {
@@ -229,8 +229,8 @@
   "order": 96,
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.toggleRod() end",
-  "title": "Fishing: rod away / out",
-  "desc": "On foot: puts the rod away, or takes the last one out again (H).",
+  "title": "Fishing: rod out / away",
+  "desc": "On foot: takes out the last rod, or puts it away (H).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_drop": {
@@ -238,8 +238,8 @@
   "order": 96.2,
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.dropGear() end",
-  "title": "Fishing: drop gear",
-  "desc": "On foot: sets down the rod in your hand, or else the bait on the hook (its whole pack) (G).",
+  "title": "Fishing: drop rod or bait",
+  "desc": "On foot: puts down the rod in your hand, or the bait on the hook (G).",
   "actionMap": "BeamNGFishingWalk"
  },
  "beamngFishing_menu": {
@@ -248,7 +248,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.toggleMenu() end",
   "title": "Fishing: backpack",
-  "desc": "Opens your backpack beside what you stand at: the cooler, the car, the ground, a market's trader (I).",
+  "desc": "Opens your backpack and what is near you: containers, cars, the ground, a market (I).",
   "actionMap": "BeamNGFishingBag"
  },
  "beamngFishing_phone": {
@@ -257,7 +257,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.togglePhone() end",
   "title": "Fishing: phone",
-  "desc": "On foot or in the boat: your phone, with the markets and their orders, a depth chart of the water round you, when the fish bite, your goals, the species guide and the settings (K).",
+  "desc": "Opens your phone: map, market, forecast, spots, events, species, goals and settings (K).",
   "actionMap": "BeamNGFishingBag"
  },
  "beamngFishing_plug": {
@@ -267,8 +267,8 @@
   "onDown": "if beamngFishing_core then beamngFishing_core.trip.key('robot', 'plug', true) end",
   "onUp": "if beamngFishing_core then beamngFishing_core.trip.key('robot', 'plug', false) end",
   "actionMap": "BeamNGFishingTrip",
-  "title": "Fishing: plug yourself in",
-  "desc": "On the road, sitting in a car or standing by one: your cord into its cigarette lighter, and out again; by the bioreactor: into its socket; by your car with a flat battery: some of your own charge into it. Held, sitting in a car that stands: doze till dawn or dusk (U)."
+  "title": "Fishing: plug in",
+  "desc": "Life on the road: plugs you into a car lighter, the reactor or a charging post, and out again. At a car with a flat battery: jump-starts it. Hold in a parked car: sleep until dawn or dusk (U)."
  },
  "beamngFishing_lamp": {
   "cat": "gameplay",
@@ -276,8 +276,8 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.lamp() end",
   "actionMap": "BeamNGFishingWalk",
-  "title": "Fishing: your lamp",
-  "desc": "On foot: the lamp you have in you, on and off (N, the headlights' key in a car)."
+  "title": "Fishing: lamp",
+  "desc": "On foot: turns your lamp on or off (N)."
  },
  "beamngFishing_radio": {
   "cat": "gameplay",
@@ -285,8 +285,8 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.trip.key('career', 'radio') end",
   "actionMap": "BeamNGFishingTrip",
-  "title": "Fishing, life on the road: the car's radio",
-  "desc": "Sitting in your car or standing at it: the next station on its radio, and off after the last one (O)."
+  "title": "Fishing: car radio",
+  "desc": "Life on the road: next radio station of your car, then off (O)."
  },
  "beamngFishing_door": {
   "cat": "gameplay",
@@ -294,8 +294,8 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.trip.key('fluids', 'door') end",
   "actionMap": "BeamNGFishingTrip",
-  "title": "Fishing: the door beside you",
-  "desc": "On the road, sitting in a car: opens the door beside you, or shuts it (Y). From outside: the left mouse on its handle, or E anywhere on it."
+  "title": "Fishing: car door",
+  "desc": "Life on the road, in a car: opens or closes the door next to you (Y). From outside: left mouse on the handle, or E on the door."
  },
  "beamngFishing_lookX": {
   "cat": "gameplay",
@@ -304,8 +304,8 @@
   "onRelative": "if beamngFishing_core then beamngFishing_core.lookX(VALUE, PLAYER) end",
   "isCentered": true,
   "actionMap": "BeamNGFishingLook",
-  "title": "Fishing: look left / right (mouse, on foot)",
-  "desc": "On foot, the mouse turns the view through the fishing mod, which undoes the engine's over-counting of a fast-polling mouse."
+  "title": "Fishing: look left / right (on foot)",
+  "desc": "Mouse look on foot. Corrects the too fast turning of mice with a high polling rate."
  },
  "beamngFishing_lookY": {
   "cat": "gameplay",
@@ -314,8 +314,8 @@
   "onRelative": "if beamngFishing_core then beamngFishing_core.lookY(VALUE, PLAYER) end",
   "isCentered": true,
   "actionMap": "BeamNGFishingLook",
-  "title": "Fishing: look up / down (mouse, on foot)",
-  "desc": "On foot, the mouse turns the view through the fishing mod, which undoes the engine's over-counting of a fast-polling mouse."
+  "title": "Fishing: look up / down (on foot)",
+  "desc": "Mouse look on foot. Corrects the too fast turning of mice with a high polling rate."
  },
  "beamngFishing_bait": {
   "cat": "gameplay",
@@ -323,7 +323,7 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.cycleBait() end",
   "title": "Fishing: next bait",
-  "desc": "Puts the next bait you have on the hook. Unbound by default."
+  "desc": "Puts your next bait on the hook. Not bound by default."
  },
  "beamngFishing_difficulty": {
   "cat": "gameplay",
@@ -331,6 +331,6 @@
   "ctx": "tlua",
   "onDown": "if beamngFishing_core then beamngFishing_core.cycleDifficulty() end",
   "title": "Fishing: change difficulty",
-  "desc": "Cycles relaxed / normal / hard: how long the fish take to bite and how quick you must strike. Unbound by default."
+  "desc": "Switches between relaxed, normal and hard: how long fish take to bite and how fast you must strike. Not bound by default."
  }
 }

@@ -100,7 +100,7 @@ function T.theFreezerKeepsEverything()
   p.money = 5000
   h.eq(profile.buy(p, 'box', 'freezer'), true, 'bought')
   h.eq(p.money, 5000 - gear.box('freezer').price, 'paid for')
-  h.eq(select(2, profile.buy(p, 'box', 'freezer')), 'Already yours', 'only one')
+  h.eq(select(2, profile.buy(p, 'box', 'freezer')), 'Already owned', 'only one')
   local c = fresh.start(fish('cod', 12))
   h.eq(profile.storeCatch(p, c, 'freezer'), true, 'a 12 kg cod in the freezer')
   h.eq(c.alive, 0, 'frozen: no longer alive')

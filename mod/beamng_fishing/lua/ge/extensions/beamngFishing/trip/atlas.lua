@@ -127,7 +127,7 @@ function M.plan(start, places, legs, rand, ask, done)
   end
   local function step()
     local road = M.chain(start, places, legs, rand, known, dice, bad)
-    if not road then return done(nil, 'No towns known round here yet: drive a little, then try again') end
+    if not road then return done(nil, 'No towns found nearby: drive on, then try again') end
     local points, open = { start }, nil
     for i, s in ipairs(road.stops) do
       points[i + 1] = s
@@ -311,8 +311,8 @@ function M.here() return rawget(_G, 'getCurrentLevelIdentifier') and getCurrentL
 -- Can a road be asked for? true, or false and why.
 function M.can()
   local a = api()
-  if not (a and a.has('towns') and a.has('transform')) then return false, 'This BeamNG.Earth is too old for the road' end
-  if not a.ready() then return false, 'The world is still loading' end
+  if not (a and a.has('towns') and a.has('transform')) then return false, 'Update BeamNG.Earth: this version is too old' end
+  if not a.ready() then return false, 'World still loading' end
   return true
 end
 
@@ -389,9 +389,9 @@ end
 function M.ask(legs, rand, done, from)
   local a = api()
   local p = a and a.pose()
-  if not p then return done(nil, 'The world is still loading') end
+  if not p then return done(nil, 'World still loading') end
   local place = not from and a.has('place') and a.place()
-  local start = from or { lat = p.lat, lon = p.lon, h = p.alt, x = p.x, y = p.y, z = p.z, name = type(place) == 'table' and (place.town or place.name or place.city) or nil }
+  local start = from or { lat = p.lat, lon = p.lon, h = p.alt, x = p.x, y = p.y, z = p.z, name = type(place) == 'table' and (place.place or place.town or place.name) or nil }
   local places, had, complete = {}, {}, true
   local function add(l) for _, t in ipairs(l) do if tonumber(t.lat) and not had[same(t)] then had[same(t)] = true places[#places + 1] = t end end end
   local function planned()
@@ -411,7 +411,7 @@ function M.ask(legs, rand, done, from)
       if i == 2 then complete = r ~= nil and r.complete == true end        -- (the widest is hardly ever whole)
       ring(i + 1)
     end)
-    if not ok then if #places > 0 then planned() else done(nil, err or 'The map does not answer') end end
+    if not ok then if #places > 0 then planned() else done(nil, err or 'Map data not available') end end
   end
   ring(1)
 end
@@ -462,7 +462,7 @@ end
 -- A shop's name as one would write it: 'EWEN'S GARAGE LTD' isn't shouted. Pure.
 function M.plain(name)
   name = tostring(name or ''):gsub('^%s+', ''):gsub('%s+$', '')
-  if name == '' then return 'Petrol station' end
+  if name == '' then return 'Gas station' end
   if name:find('%l') or #name < 5 then return name end
   return (name:lower():gsub('(%a)([%w\']*)', function(a, b) return a:upper() .. b end))
 end
@@ -485,12 +485,34 @@ function M.pumps(electric)
   return out
 end
 
+-- The real ones that sell cars, round you: { { id, name, lat, lon } ... }, as far as they're known; asked for anew when you've come DEALERS_M farther.
+M.DEALERS, M.DEALERS_M = { 'car_dealer', 'used_car_dealer', 'auto_dealer' }, 4000
+local dealers, dealersAt = {}, nil
+function M.dealers(pos)
+  local a = api()
+  if not (a and a.has('places') and pos) then return dealers end
+  if dealersAt and (dealersAt.x - pos.x) ^ 2 + (dealersAt.y - pos.y) ^ 2 < M.DEALERS_M ^ 2 then return dealers end
+  dealersAt = { x = pos.x, y = pos.y }
+  local lat, lon = a.toGeo(pos.x, pos.y, pos.z)
+  if not lat then return dealers end
+  pcall(a.places, lat, lon, { radius = 3 * M.DEALERS_M, categories = M.DEALERS, limit = 30 }, function(q)
+    if q and q.pending and not (q.places and q.places[1]) then return end
+    local l = {}
+    for _, p in ipairs(q and q.places or {}) do
+      if p.lat and p.name and p.name ~= '' and tostring(p.category):find('dealer') then l[#l + 1] = { id = 'dealer:' .. tostring(p.id or p.name), name = M.plain(p.name), lat = p.lat, lon = p.lon } end
+    end
+    if #l > 0 then dealers = l end
+  end)
+  return dealers
+end
+function M.dealersMoved() dealersAt = nil end
+
 function M.toGeo(x, y, z) local a = api() if a then return a.toGeo(x, y, z) end end
 function M.toGame(lat, lon, h) local a = api() if a then return a.toGame(lat, lon, h) end end
 function M.fromOld(x, y, z) local a = api() if a and a.fromOldFrame then return a.fromOldFrame(x, y, z) end end
 -- You (in what you sit in) to a place far off, as its map's Go does it: true, or false and why. You're set down there some seconds later (onBeamNGEarthTeleported).
-function M.go(p) local a = api() if a and a.has('teleport') and p.lat then return a.teleport(p.lat, p.lon, p.name) end return false, 'No way there' end
-function M.gps(p) local a = api() if a and a.has('gps') and p.lat then return a.gpsSet(p.lat, p.lon, p.name) end return false, 'No GPS' end
+function M.go(p) local a = api() if a and a.has('teleport') and p.lat then return a.teleport(p.lat, p.lon, p.name) end return false, "Can't travel there" end
+function M.gps(p) local a = api() if a and a.has('gps') and p.lat then return a.gpsSet(p.lat, p.lon, p.name) end return false, 'No GPS here' end
 function M.gpsOff() local a = api() if a and a.has('gps') and a.gpsClear then return a.gpsClear() end return false end
 
 return M

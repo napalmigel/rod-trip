@@ -67,7 +67,7 @@ local function world(o)
     return c.partsTree
   end
   w.shop = { COND = 0.6, nameOf = function() return 'Ibishu Covet' end, listOf = function() return units.list(w.t, 'car') end, claim = function() if w.busy then return false end w.busy = true return true end,
-    release = function() w.busy = false smalls.forget(7) end, shut = function() return not w.bonnet and 'Open the bonnet first' or nil end, written = function() end, boxOf = function() return { at = { 0, -1.4, 0.4 }, half = { 0.4, 0.3, 0.3 } } end,
+    release = function() w.busy = false smalls.forget(7) end, shut = function() return not w.bonnet and 'Open the hood first' or nil end, written = function() end, boxOf = function() return { at = { 0, -1.4, 0.4 }, half = { 0.4, 0.3, 0.3 } } end,
     partOf = function(_, u) return { unit = u.id, name = u.name } end, jack = { lifted = function() return false end, height = function() return 0 end },
     besides = function() return {} end,
     lay = function(r) w.laid[#w.laid + 1] = r return 100 + #w.laid, r end,
@@ -85,18 +85,18 @@ function T.an_ecu_comes_off_in_its_box()
   local all = smalls.through(7, 'engine', nil, nil, { 'exhaust' })
   h.eq(ids(all), 'engine ecu intake exhaust')
   w.bonnet = false
-  h.eq(smalls.stuck(7, 'ecu'), 'Open the bonnet first')
+  h.eq(smalls.stuck(7, 'ecu'), 'Open the hood first')
   local why
-  h.eq(smalls.takeOff(7, 'ecu', function(_, x) why = x end), false) h.eq(why, 'Open the bonnet first') h.eq(#w.rebuilt, 0)
+  h.eq(smalls.takeOff(7, 'ecu', function(_, x) why = x end), false) h.eq(why, 'Open the hood first') h.eq(#w.rebuilt, 0)
   w.bonnet = true
   local got, item
   h.eq(smalls.takeOff(7, 'ecu', function(r, i) got, item = r, i end), true)
   h.eq(w.rebuilt[1].parts[E .. 'car_ecu/'], '')
-  h.eq(smalls.takeOff(7, 'intake', function(_, x) why = x end), false) h.eq(why, 'One thing at a time')
+  h.eq(smalls.takeOff(7, 'intake', function(_, x) why = x end), false) h.eq(why, 'Please wait')
   local t = tree() t.children.car.children.car_engine.children.car_ecu.chosenPartName = ''
   w.finish(true, {}, t)
   h.eq(got.piece, 'ecu') h.eq(got.part, 'car_ecu') h.eq(item, 101) h.eq(got.cond, 0.7) h.eq(smalls.boxed(got), true) h.eq(w.rec.units.ecu, nil) h.eq(w.emitted[1], 'unitOff ecu')
-  h.eq(smalls.lacks(7), 'No ECU on the engine: it will not start')
+  h.eq(smalls.lacks(7), "No ECU: the engine won't start")
   w.on.carRebuilt(7) h.eq(w.said[#w.said], 'bfishShop.dead()')
   h.eq(ids(smalls.through(7, 'engine', nil, nil, {})), 'engine intake', 'nothing to unbolt where it was')
   -- it goes back: onto the engine, in its box
@@ -127,14 +127,14 @@ end
 
 function T.nothing_comes_off_a_lent_car()
   local w = world({ owner = 'lent' })
-  assert(smalls.stuck(7, 'spoiler'):find('lent')) h.eq(smalls.takeOff(7, 'spoiler', function() end), false)
+  assert(smalls.stuck(7, 'spoiler'):find('Loaner')) h.eq(smalls.takeOff(7, 'spoiler', function() end), false)
   w.back()
 end
 
 function T.a_long_block_goes_in_on_the_bench()
   local w = world()
   local at, why = smalls.place(7, { piece = 'block', part = 'car_internals', model = 'car' })
-  h.eq(at, nil) h.eq(why, 'It goes into an engine that is out, on the ground')
+  h.eq(at, nil) h.eq(why, 'Needs: the engine out, on the ground')
   w.back()
   h.eq(smalls.nuts('ecu'), 2) h.eq(smalls.nuts('intake'), 3) h.eq(smalls.nuts('cage'), 6)
 end

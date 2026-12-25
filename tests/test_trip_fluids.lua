@@ -16,7 +16,7 @@ function T.aCanHoldsOneThing()
   local can = R.can('water', 4)
   h.eq(can.id, 'jerrycan') h.near(can.kg, R.CAN_KG + 4, 1e-9)
   local j, why = R.job(can, 'pump', nil, nil, 1.6)
-  h.eq(j, nil) h.eq(why, 'There is water in the can')
+  h.eq(j, nil) h.eq(why, 'Can already holds water')
   h.eq(R.inside({ of = 'beer', l = 3 }), nil, 'nothing it knows')
   h.eq(R.inside({ of = 'oil', l = 0.001 }), nil, 'dregs')
   local _, l = R.inside({ of = 'fuel', l = 25 })
@@ -32,7 +32,7 @@ function T.filledAtAPondAndPouredIn()
   s = 0
   while R.job(can, 'bay', d) do R.go(can, R.job(can, 'bay', d), d, 0.02) s = s + 0.02 end
   local _, why = R.job(can, 'bay', d)
-  h.eq(why, 'It is full') h.near(d.coolant, 1, 0.01) h.near(can.l, R.CAN_L - 3.6, 0.05)
+  h.eq(why, 'Coolant full') h.near(d.coolant, 1, 0.01) h.near(can.l, R.CAN_L - 3.6, 0.05)
   assert(d.water > 0.7 and d.water < 1, 'mostly water now: ' .. d.water)
   assert(s > 2 and s < 8, 'it takes seconds: ' .. s)
 end
@@ -66,13 +66,13 @@ end
 function T.whatGoesWhere()
   local d = car()
   local function why(can, spot, dd, c) local j, w = R.job(can, spot, dd or d, c) h.eq(j, nil) return w end
-  h.eq(why(R.can('oil', 2), 'filler'), 'Only fuel goes in here')
+  h.eq(why(R.can('oil', 2), 'filler'), 'Only for fuel')
   h.eq(why(R.can('fuel', 2), 'bay'), 'Fuel goes in at the back')
-  h.eq(why(R.can('water', 2), 'bay', car({ engine = { tempC = 118 } })), 'Too hot: it spits. Let it cool')
-  h.eq(why(R.can('water', 2), 'bay', { air = true, cap = { oil = 3 }, oil = 1, engine = {} }), 'Cooled by air: it has no radiator')
-  h.eq(why(R.can('water', 2), 'bay', { cap = { oil = 3 }, oil = 1, engine = {} }), 'There is no radiator in it')
-  h.eq(why(R.can('oil', 2), 'bay', { electric = true, cap = {}, engine = {} }), 'It runs on electricity: nothing to pour in')
-  h.eq(why(R.can('fuel', 2), 'filler', { electric = true, cap = {}, engine = {} }), 'It runs on electricity')
+  h.eq(why(R.can('water', 2), 'bay', car({ engine = { tempC = 118 } })), 'Too hot: let it cool first')
+  h.eq(why(R.can('water', 2), 'bay', { air = true, cap = { oil = 3 }, oil = 1, engine = {} }), 'Air-cooled: no radiator')
+  h.eq(why(R.can('water', 2), 'bay', { cap = { oil = 3 }, oil = 1, engine = {} }), 'No radiator')
+  h.eq(why(R.can('oil', 2), 'bay', { electric = true, cap = {}, engine = {} }), 'Electric car: nothing to fill here')
+  h.eq(why(R.can('fuel', 2), 'filler', { electric = true, cap = {}, engine = {} }), 'Electric car: no fuel tank')
   h.eq(R.job(R.can('oil', 2), 'bay', d).what, 'oil')
   h.eq(R.job(R.can('coolant', 2), 'bay', d).what, 'coolant')
 end
@@ -80,15 +80,15 @@ end
 function T.takenOutOfACar()
   local can, d = R.can(), car({ water = 0.8 })
   local j, no = R.job(can, 'filler', d, 'in')
-  h.eq(j, nil) h.eq(no, 'The can is empty', 'it never turns over by itself')
+  h.eq(j, nil) h.eq(no, 'Can empty', 'it never turns over by itself')
   j = R.job(can, 'filler', d, 'out')
   h.eq(j.way, 'out') h.eq(j.of, 'fuel')
   for _ = 1, 100 do R.go(can, R.job(can, 'filler', d, 'out'), d, 0.05) end
   h.near(d.fuel * 40 + can.l, 10, 0.01, 'no litre lost')
   h.eq(R.job(can, 'filler', d, 'in').way, 'in') h.eq(R.job(can, 'filler', d, 'out').way, 'out')
   h.eq(R.job(R.can(), 'bay', d, 'out').of, 'water', 'what was in the radiator was mostly water')
-  h.eq(R.job(R.can(), 'bay', d, 'out', 'oil').of, 'oil') h.eq(select(2, R.job(R.can(), 'bay', d, 'in', 'oil')), 'The can is empty')
-  h.eq(select(2, R.job(R.can('fuel', 1), 'bay', d, 'out')), 'There is fuel in the can')
+  h.eq(R.job(R.can(), 'bay', d, 'out', 'oil').of, 'oil') h.eq(select(2, R.job(R.can(), 'bay', d, 'in', 'oil')), 'Can empty')
+  h.eq(select(2, R.job(R.can('fuel', 1), 'bay', d, 'out')), 'Can already holds fuel')
   -- a choice of the two only while it's empty and takes out; what its card is about, can or can't
   h.eq(R.either(R.can(), 'bay', d, 'out'), true) h.eq(R.either(R.can(), 'bay', d, 'in'), false) h.eq(R.either(R.can('oil', 1), 'bay', d, 'out'), false) h.eq(R.either(R.can(), 'filler', d, 'out'), false)
   local function about(...) return table.concat({ R.about(...) }, ' ') end
@@ -97,7 +97,7 @@ function T.takenOutOfACar()
   h.eq(R.badge(R.can('oil', 4)).liquid, 'oil') h.near(R.badge(R.can('oil', 4)).level, 0.4, 1e-9) h.eq(R.badge(R.can()).liquid, nil) h.eq(R.badge({ id = 'mug' }), nil)
   local dry = car({ fuel = 0 })
   local _, why = R.job(R.can(), 'filler', dry, 'out')
-  h.eq(why, 'Its tank is dry')
+  h.eq(why, 'Fuel tank empty')
 end
 
 function T.mending()
@@ -105,7 +105,7 @@ function T.mending()
   h.eq(R.fixes(e), 'gasket') e.gasket = false h.eq(R.fixes(e), 'rings') e.rings = false h.eq(R.fixes(e), 'wear')
   e.km = 77000
   local f, why = R.fixes(e)
-  h.eq(f, nil) h.eq(why, 'There is nothing to mend')
+  h.eq(f, nil) h.eq(why, 'Nothing to repair')
   e.harm = { damageFrictionCoef = 2 } h.eq(R.fixes(e), 'wear', 'it ran dry once')
   f, why = R.fixes({ gasket = true, tempC = 95 })
   h.eq(f, nil) assert(why:find('cool'), why)
@@ -116,9 +116,9 @@ function T.mending()
   h.eq(R.fixes({ rings = true, pan = 0.2, tempC = 20 }), 'pan', 'what runs out first') h.eq(R.fixes({ rings = true, pan = 0.002, tempC = 20 }), 'rings')
   h.eq(R.stops(car({ leak = 0.2 })), true)
   local _, no = R.stops(car({ leak = 12 }))
-  assert(no:find('hole'), no)
+  assert(no:find('another radiator'), no)
   _, no = R.stops(car())
-  h.eq(no, 'It does not leak')
+  h.eq(no, 'No leak')
   h.eq(R.leakOf(0.9), 0) h.eq(R.leakOf(nil), 0) assert(R.leakOf(0.1) > R.leakOf(0.4) and R.leakOf(0.4) > 0)
 end
 
@@ -309,7 +309,7 @@ function T.oneThatDrownedCanBeSaved()
     c.e.lockUp()
     local d = c.told()
     h.eq(d.engine.drowned, true) h.eq(d.engine.dead, false) h.eq(d.engine.wet, true)
-    h.eq(select(2, R.fixes(d.engine)), 'It still stands in the water: get it out first')
+    h.eq(select(2, R.fixes(d.engine)), 'Get the car out of the water first')
     c.e.sunk = false
     d = c.told() h.eq(R.fixes(d.engine), 'water', 'cold or not')
     h.eq((R.engineWords(d.engine)), 'water in it') h.near(R.life(d.engine), 0.6 * 0.4, 1e-9)
@@ -330,7 +330,7 @@ function T.oneThatDrownedCanBeSaved()
     c.V.set({ engine = { km = 90000 } }) h.eq(c.told().engine.drowned, false) h.eq(c.e.isDisabled, false)
     -- one that seized stays so
     c.e.lockUp() d = c.told() h.eq(d.engine.dead, true) h.eq(d.engine.drowned, false)
-    c.V.dry(R.soaked(0), 0.05) h.eq(c.e.isDisabled, true) h.eq(select(2, R.fixes(d.engine)), 'It seized: it needs another engine')
+    c.V.dry(R.soaked(0), 0.05) h.eq(c.e.isDisabled, true) h.eq(select(2, R.fixes(d.engine)), 'Engine seized: needs another engine')
   end)
   c.V.onExtensionUnloaded() c.off()
   assert(ok, err)
@@ -468,20 +468,20 @@ function T.theWayIsYoursToChoose()
       R.change(rec, 'coolant', 1 - (rec.l or 0)) said() banners = {}
       run(0.3, fps)
       local s = hud()
-      h.eq(s.tool.flow.way, 'in') h.eq(s.tool.flow.ok, true) h.eq(s.tool.flow.liquid, 'coolant') h.eq(s.panel.car, true) assert(words():find('R Take out instead') and not words():find('MW'), words())
+      h.eq(s.tool.flow.way, 'in') h.eq(s.tool.flow.ok, true) h.eq(s.tool.flow.liquid, 'coolant') h.eq(s.panel.car, true) assert(words():find('R Drain instead') and not words():find('MW'), words())
       tool.press() run(0.8, fps)
       s = hud() h.eq(s.tool.flow.busy, true)
       for _, r in ipairs(s.panel.rows) do if r.sel then down = r end end
       h.eq(down.id, 'coolant') h.near(down.from, 0.1, 1e-9) assert(down.value > 0.15, 'it rises: ' .. down.value)
       -- held on and on: the can runs dry, and that's that
       run(3, fps)
-      h.eq(table.concat(banners, '|'), 'The can is empty') h.near(said(), 1, R.DREGS + 1e-3, 'all of it in the car, at ' .. fps) h.eq(rec.l, 0)
-      s = hud() h.eq(s.tool.flow.way, 'in', 'it did not turn round') h.eq(s.tool.flow.ok, false) h.eq(s.tool.flow.why, 'The can is empty')
+      h.eq(table.concat(banners, '|'), 'Can empty') h.near(said(), 1, R.DREGS + 1e-3, 'all of it in the car, at ' .. fps) h.eq(rec.l, 0)
+      s = hud() h.eq(s.tool.flow.way, 'in', 'it did not turn round') h.eq(s.tool.flow.ok, false) h.eq(s.tool.flow.why, 'Can empty')
       tool.release() tool.press() run(2, fps) tool.release()
       h.near(said(), 0, 1e-9, 'pressed again: nothing is drained, at ' .. fps) h.eq(rec.l, 0) h.eq(#banners, 2)
       -- R: out of the car; and round again
       tool.reload()
-      s = hud() h.eq(s.tool.flow.way, 'out') h.eq(s.tool.flow.ok, true) assert(words():find('R Pour in instead') and words():find('MW the oil'), words())
+      s = hud() h.eq(s.tool.flow.way, 'out') h.eq(s.tool.flow.ok, true) assert(words():find('R Pour in instead') and words():find('MW Switch to oil'), words())
       tool.press() run(1.25, fps) tool.release()
       h.near(rec.l, R.SUCK, 0.05, 'in the can at ' .. fps) h.near(said(), -rec.l, 1e-3, 'and out of the car')
       h.eq(hud().tool.flow.way, 'out', 'with something in it, still out')
@@ -492,6 +492,17 @@ function T.theWayIsYoursToChoose()
       tool.resize(1) R.change(rec, 'coolant', -5) tool.reload() h.eq(hud().tool.flow.liquid, 'coolant') tool.resize(1) h.eq(hud().tool.flow.liquid, 'oil')
       tool.press() run(1, fps) tool.release() h.eq(rec.of, 'oil') tool.reload() R.change(rec, 'oil', -5) carried = nil run(0.2, fps) carried = 1
     end
+    -- one that's for sale: nothing in, nothing out, its battery stays
+    local outing = require('beamngFishing/outing')
+    outing.notFor = function(id) return id == 7 end
+    said() run(0.3, 60)
+    h.eq(hud().tool.flow.ok, false) h.eq(hud().tool.flow.why, 'For sale: buy first')
+    tool.press() run(1, 60) tool.release() h.eq(said(), 0)
+    carried = nil
+    local card = looker.look(eyes, ahead, nil)
+    assert(card.detail:find('for sale', 1, true), card.detail) h.eq(card.grab, nil) for _, k in ipairs(card.keys) do h.eq(k.key, 'E') end
+    outing.notFor = nil
+    assert(looker.look(eyes, ahead, nil).grab, 'yours: it comes out')
     -- the pump, no can: litres and dollars, at any frame rate
     carried = nil
     for _, fps in ipairs({ 20, 30, 60, 100, 240 }) do
@@ -500,7 +511,7 @@ function T.theWayIsYoursToChoose()
       F.says(7, car({ fuel = 0.25, at = { engine = { x = 0, y = 0, z = 1.2 } } })) cmds = {}
       local at = vec3(0, 0, 1.2)
       local s = looker.look(at, vec3(0, 1, -0.35):normalized(), nil)
-      h.eq(s.name, 'Petrol pump') s.grab(true)
+      h.eq(s.name, 'Gas pump') s.grab(true)
       for _ = 1, fps * 2 do tool.update(1 / fps, at, ahead) end
       s.grab(false)
       local l = 0

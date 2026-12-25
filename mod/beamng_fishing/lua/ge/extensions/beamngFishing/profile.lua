@@ -140,10 +140,10 @@ end
 -- false and why.
 function M.mountReel(p, reelId, rodId)
   rodId = rodId or p.rod
-  if not (gear.rod(rodId) and p.rods[rodId]) then return false, 'That rod is not in your bag' end
-  if not gear.reel(reelId) or (p.reels[reelId] or 0) <= 0 then return false, 'That reel is not in your bag' end
+  if not (gear.rod(rodId) and p.rods[rodId]) then return false, 'Rod not in the backpack' end
+  if not gear.reel(reelId) or (p.reels[reelId] or 0) <= 0 then return false, 'Reel not in the backpack' end
   local was = M.reelOn(p, rodId)
-  if was == reelId then return false, 'It has one like it already' end
+  if was == reelId then return false, 'Same reel already on the rod' end
   p.reels[reelId] = p.reels[reelId] > 1 and p.reels[reelId] - 1 or nil
   p.reels[was] = (p.reels[was] or 0) + 1
   p.mounted[rodId] = reelId
@@ -214,7 +214,7 @@ function M.setSlot(p, n, kind, id)
   local from = M.slotOf(p, kind, id)
   if from then p.hotbar[n], p.hotbar[from] = p.hotbar[from], p.hotbar[n] return true end
   if not gearExists(kind, id) then return false, 'No such item' end
-  if not has(p, kind, id) then return false, 'Not in your bag' end
+  if not has(p, kind, id) then return false, 'Not in the backpack' end
   local was = p.hotbar[n]
   p.hotbar[n] = { kind = kind, id = id }
   for i = 1, was and M.SLOTS or 0 do
@@ -284,12 +284,12 @@ function M.drop(p, kind, id, n)
     for _, r in ipairs(gear.RODS) do
       if r.id ~= id and p.rods[r.id] and not other then other = r.id end
     end
-    if not other then return nil, 'Your last rod stays with you' end
+    if not other then return nil, "Can't put down your last rod" end
     p.rods[id] = nil
     if p.rod == id then p.rod = other end
     return record(p, 'rod', id)
   elseif kind == 'reel' then
-    if (p.reels[id] or 0) <= 0 then return nil, 'Not in your bag' end
+    if (p.reels[id] or 0) <= 0 then return nil, 'Not in the backpack' end
     p.reels[id] = p.reels[id] > 1 and p.reels[id] - 1 or nil
     return record(p, 'reel', id)
   elseif kind == 'bait' then
@@ -299,7 +299,7 @@ function M.drop(p, kind, id, n)
     p.baits[id] = all - n
     return record(p, 'bait', id, n)
   elseif kind == 'ice' then
-    if (p.ice or 0) <= 0 then return nil, 'No ice in your bag' end
+    if (p.ice or 0) <= 0 then return nil, 'No ice in the backpack' end
     p.ice = p.ice - 1
     return record(p, 'ice', 'ice', 1)
   end
@@ -534,7 +534,7 @@ function M.buy(p, kind, id, toWorld)
   if kind == 'rod' then
     local r = gear.rod(id)
     if not r then return false, 'No such rod' end
-    if p.rods[id] or lying(p, 'rod', id) then return false, 'Already yours' end
+    if p.rods[id] or lying(p, 'rod', id) then return false, 'Already owned' end
     price, give = r.price, function()
       p.mounted[id] = nil                              -- (with the reel it's sold with)
       if toWorld then return record(p, 'rod', id) end
@@ -560,12 +560,12 @@ function M.buy(p, kind, id, toWorld)
     local lvl = tonumber(id)
     local c = lvl and gear.COOLERS[lvl]
     if not c then return false, 'No such cooler' end
-    if lvl ~= p.coolerLevel + 1 then return false, lvl <= p.coolerLevel and 'Already yours' or 'Get the one before first' end
+    if lvl ~= p.coolerLevel + 1 then return false, lvl <= p.coolerLevel and 'Already owned' or 'Buy the smaller one first' end
     price, give = c.price, function() p.coolerLevel = lvl end
   elseif kind == 'box' then
     local b = gear.box(id)
     if not b then return false, 'Not for sale' end
-    if M.owns(p, id) then return false, 'Already yours' end
+    if M.owns(p, id) then return false, 'Already owned' end
     price, give = b.price, function() p.boxes[id].owned = true end
   elseif kind == 'ice' then
     price, give = gear.ICE.price, function()

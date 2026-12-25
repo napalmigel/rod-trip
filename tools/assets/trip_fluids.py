@@ -38,6 +38,10 @@ JARLID = mat('bfish_mustard_lid', '#8e1b14', 0.35, 0.35)
 JARLABEL = _tex('bfish_mustard_label', 'mustard', 0.0, 0.75)
 WEBBING = _tex('bfish_webbing', 'webbing', 0.0, 0.9, True)
 HOOK = mat('bfish_hook', '#6f7072', 0.85, 0.45)
+PUMPRED = mat('bfish_pump_red', '#a8231c', 0.35, 0.42)
+PUMPROD = mat('bfish_pump_rod', '#c3c7ca', 0.95, 0.2)
+DIAL = mat('bfish_pump_dial', '#efece2', 0.0, 0.5)
+NEEDLE = mat('bfish_pump_needle', '#d8481c', 0.0, 0.5)
 
 # the can: half its thickness (x), half its width (y), its body's height, the corners' radius
 CX, CY, CH, CR = 0.066, 0.135, 0.315, 0.026
@@ -223,15 +227,121 @@ def hook_piece():
     return m
 
 
+# the foot pump: its base lies along +y; the pedal is hinged at its back, the barrel at its front (trip/tyres.lua's M.draw has the same numbers)
+HINGE, FOOT = (0.0, -0.125, 0.030), (0.0, 0.105, 0.045)
+ROD_AT, BARREL, ROD = 0.150, 0.078, 0.080         # m along the pedal to the rod's pin; the barrel's length, the rod's
+FOLDED = 0.16                                     # rad the pedal stands up, strapped down
+
+
+def pump_base():
+    """A frame of pressed steel on two feet, the bearings of its pedal and its barrel, the gauge at its front."""
+    m = Mesh('pump_base')
+    for s in (-1, 1):
+        box(m, (s * 0.052 - 0.004, -0.150, 0.006), (s * 0.052 + 0.004, 0.128, 0.024), PUMPRED)
+        lip = sorted((s * 0.056, s * 0.040))
+        box(m, (lip[0], -0.150, 0.006), (lip[1], 0.128, 0.0095), PUMPRED)
+        box(m, (s * 0.044 - 0.004, -0.142, 0.010), (s * 0.044 + 0.004, -0.108, 0.044), PUMPRED)      # the pedal's bearings
+        box(m, (s * 0.032 - 0.004, 0.088, 0.010), (s * 0.032 + 0.004, 0.122, 0.060), PUMPRED)        # the barrel's
+    for y0, y1, wide in ((-0.150, -0.118, 0.074), (0.092, 0.128, 0.074)):                            # the two feet, wider than the frame, rubber under them
+        box(m, (-wide, y0, 0.0065), (wide, y1, 0.0100), PUMPRED)
+        for s in (-1, 1):
+            e = sorted((s * (wide + 0.002), s * (wide - 0.020)))
+            box(m, (e[0], y0 - 0.002, 0.0), (e[1], y1 + 0.002, 0.0110), RUBBER)
+    pipe(m, [(-0.050, HINGE[1], HINGE[2]), (0.050, HINGE[1], HINGE[2])], 0.0052, STEEL, 10)
+    pipe(m, [(-0.040, FOOT[1], FOOT[2]), (0.040, FOOT[1], FOOT[2])], 0.0052, STEEL, 10)
+    # the gauge on its stalk, leaning back to be read from above
+    pipe(m, [(0.0, 0.112, 0.030), (0.0, 0.140, 0.034), (0.0, 0.150, 0.052)], 0.0055, STEEL, 8)
+    tilt = 0.5
+    turn = lambda p: (p[0], 0.150 + p[1] * math.cos(tilt) - p[2] * math.sin(tilt), 0.062 + p[1] * math.sin(tilt) + p[2] * math.cos(tilt))  # noqa: E731
+    g = Mesh('gauge')
+    lathe(g, (0.0, 0.0, 0.0), [(-0.010, 0.0200), (-0.007, 0.0240), (0.006, 0.0240), (0.008, 0.0225)], RUBBER, 26, axis='z', cap0=True)
+    lathe(g, (0.0, 0.0, 0.0), [(0.0062, 0.0222), (0.0064, 0.0220)], DIAL, 26, axis='z', cap1=True)
+    for k in range(9):
+        a = math.radians(225 - 270 * k / 8)
+        c, s = math.cos(a), math.sin(a)
+        q = [(0.0150 * c - 0.0007 * s, 0.0150 * s + 0.0007 * c), (0.0150 * c + 0.0007 * s, 0.0150 * s - 0.0007 * c), (0.0200 * c + 0.0007 * s, 0.0200 * s - 0.0007 * c), (0.0200 * c - 0.0007 * s, 0.0200 * s + 0.0007 * c)]
+        g.face([g.v((x, y, 0.0068)) for x, y in q], NEEDLE if k == 5 else RUBBER, away_from=(0, 0, 0))
+    a = math.radians(140)
+    g.face([g.v((x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a), 0.0072)) for x, y in ((-0.004, -0.0012), (0.0165, -0.0004), (0.0165, 0.0004), (-0.004, 0.0012))], NEEDLE, away_from=(0, 0, 0))
+    m.merge(g.transform(turn))
+    return m
+
+
+def pump_pedal():
+    """The pedal from its hinge along +y, 21 cm: a channel open below, the barrel folds up into it; its tread on top."""
+    m = Mesh('pump_pedal')
+    top = 0.0275
+    box(m, (-0.035, 0.020, top), (0.035, 0.210, top + 0.0032), PUMPRED)
+    for s in (-1, 1):
+        ring = [(-0.011, -0.010), (0.200, -0.006), (0.210, 0.004), (0.210, top + 0.0032), (0.020, top + 0.0032), (-0.011, 0.010)]
+        inner, outer = [m.v((s * 0.0312, y, z)) for y, z in ring], [m.v((s * 0.0350, y, z)) for y, z in ring]
+        mid = (s * 0.0331, 0.10, 0.012)
+        m.face(list(inner), PUMPRED, away_from=mid)
+        m.face(list(outer), PUMPRED, away_from=mid)
+        for k in range(6):
+            m.face([inner[k], inner[(k + 1) % 6], outer[(k + 1) % 6], outer[k]], PUMPRED, away_from=mid)
+    pipe(m, [(-0.038, 0.0, 0.0), (0.038, 0.0, 0.0)], 0.0080, STEEL, 10)
+    pipe(m, [(-0.038, ROD_AT, 0.0), (0.038, ROD_AT, 0.0)], 0.0045, STEEL, 8)
+    box(m, (-0.037, 0.112, top + 0.0032), (0.037, 0.214, top + 0.0078), RUBBER)
+    for k in range(6):
+        y = 0.118 + 0.0162 * k
+        box(m, (-0.035, y, top + 0.0078), (0.035, y + 0.0075, top + 0.0102), RUBBER)
+    return m
+
+
+def pump_barrel():
+    """The barrel from its bearing along +y."""
+    m, o = Mesh('pump_barrel'), (0.0, 0.0, 0.0)
+    pipe(m, [(-0.028, 0.0, 0.0), (0.028, 0.0, 0.0)], 0.0095, STEEL, 12)
+    lathe(m, o, [(-0.006, 0.0180), (0.004, 0.0240), (0.010, 0.0255), (BARREL - 0.012, 0.0255)], PUMPROD, 26, axis='y', cap0=True)
+    lathe(m, o, [(BARREL - 0.012, 0.0255), (BARREL - 0.011, 0.0275), (BARREL - 0.002, 0.0275), (BARREL, 0.0255), (BARREL, 0.0070)], RUBBER, 26, axis='y')
+    return m
+
+
+def pump_rod():
+    """The rod from its pin on the pedal along +y, into the barrel."""
+    m = Mesh('pump_rod')
+    pipe(m, [(-0.012, 0.0, 0.0), (0.012, 0.0, 0.0)], 0.0085, STEEL, 12)
+    pipe(m, [(0.0, 0.0, 0.0), (0.0, ROD, 0.0)], 0.0055, PUMPROD, 12)
+    return m
+
+
+def tyrepump():
+    """All of it as one carries it: the pedal strapped down, the hose laid round it."""
+    m = pump_base()
+    m.name = 'tyrepump'
+
+    def along(at, a, back=False):
+        s, c = math.sin(a), math.cos(a)
+        return lambda p: (at[0] + (-p[0] if back else p[0]), at[1] + (-p[1] if back else p[1]) * c - p[2] * s, at[2] + (-p[1] if back else p[1]) * s + p[2] * c)
+    m.merge(pump_pedal().transform(along(HINGE, FOLDED)))
+    head = (0.0, HINGE[1] + ROD_AT * math.cos(FOLDED), HINGE[2] + ROD_AT * math.sin(FOLDED))
+    d = (head[1] - FOOT[1], head[2] - FOOT[2])
+    a = math.atan2(d[1], -d[0])                      # (the barrel leans back over the frame)
+    m.merge(pump_barrel().transform(lambda p: (-p[0], FOOT[1] - p[1] * math.cos(a) + p[2] * math.sin(a), FOOT[2] + p[1] * math.sin(a) + p[2] * math.cos(a))))
+    m.merge(pump_rod().transform(lambda p: (p[0], head[1] + p[1] * math.cos(a) + p[2] * math.sin(a), head[2] - p[1] * math.sin(a) + p[2] * math.cos(a))))
+    # the hose: out of the front, twice round, its brass end stuck under
+    pts = [(0.012, 0.126, 0.020), (0.050, 0.136, 0.020)]
+    for k in range(1, 25):
+        t = 2 * math.pi * k / 12
+        pts.append((0.071 * math.cos(math.pi / 2 - t) * (1.0 if k < 13 else 1.06), -0.010 + 0.150 * math.sin(math.pi / 2 - t) * (1.0 if k < 13 else 1.05), 0.021 + 0.0006 * k))
+    pipe(m, pts, 0.0052, RUBBER, 8)
+    e = pts[-1]
+    pipe(m, [e, (e[0] - 0.010, e[1] + 0.001, e[2]), (e[0] - 0.040, e[1] + 0.002, e[2] + 0.001)], 0.0068, HOOK, 10)
+    return m
+
+
 ITEMS = {
     'jerrycan': {'mesh': jerrycan, 'mass': 1.6, 'title': 'Jerry can', 'cage_args': (0.0, 0.03)},
     'carbattery': {'mesh': carbattery, 'mass': 13.0, 'title': 'Car battery'},
     'gasket': {'mesh': gasket, 'mass': 1.8, 'title': 'Engine kit', 'cage_args': (0.0, 0.02)},
     'mustard': {'mesh': mustard, 'mass': 0.4, 'title': 'Jar of mustard', 'cage_args': (0.0, 0.03)},
     'towrope': {'mesh': towrope, 'mass': 1.2, 'title': 'Tow rope', 'cage_args': (0.0, 0.02)},
+    'tyrepump': {'mesh': tyrepump, 'mass': 2.0, 'title': 'Tyre pump', 'cage_args': (0.0, 0.02)},
 }
 EXTRA = {f'can_band_{b}': (lambda i=i: band(i)) for i, b in enumerate(BAND)}
 EXTRA['rope_strap'], EXTRA['rope_hook'] = strap_piece, hook_piece
+EXTRA.update(pump_base=pump_base, pump_pedal=pump_pedal, pump_barrel=pump_barrel, pump_rod=pump_rod)
 
 
 # ----------------------------------------------------------------------------------------------------------------------

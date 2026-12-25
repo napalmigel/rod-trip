@@ -34,8 +34,8 @@ M.WORDS = { { 'ultra high performance', 'racing' }, { 'high performance', 'uprat
   { 'racing', 'racing' }, { 'roadsport', 'roadsport' }, { 'rally', 'rally' }, { 'off%-road', 'off-road' }, { '%f[%a]custom%f[%A]', 'hand-made' }, { '%f[%a]tuned%f[%A]', 'tuned' }, { '%f[%a]sport%f[%A]', 'sport' }, { 'scooped', 'scooped' },
   { 'vented', 'vented' }, { 'turbo', 'turbo' }, { '%f[%a]side%f[%A]', 'side' }, { 'forged', 'forged' }, { 'titanium', 'titanium' } }
 M.ADJ = { rally = 'rally', race = 'racing', drift = 'drift', custom = 'tuned', sport = 'sport', strong = 'stronger', turbo = 'turbo', offroad = 'off-road' }
-M.NOUN = { engine = 'engine', gearbox = 'gearbox', exhaust = 'exhaust', radiator = 'radiator', susp_F = 'front axle', susp_R = 'rear axle', bonnet = 'bonnet', boot = 'boot lid', bumper_F = 'front bumper', bumper_R = 'rear bumper',
-  seat_FL = 'seat', seat_FR = 'seat', wing_L = 'wing', wing_R = 'wing' }
+M.NOUN = { engine = 'engine', gearbox = 'transmission', exhaust = 'exhaust', radiator = 'radiator', susp_F = 'front axle', susp_R = 'rear axle', bonnet = 'hood', boot = 'trunk lid', bumper_F = 'front bumper', bumper_R = 'rear bumper',
+  seat_FL = 'seat', seat_FR = 'seat', wing_L = 'fender', wing_R = 'fender' }
 M.COLOURS = { 'green', 'blue', 'red', 'white', 'black', 'silver', 'yellow', 'orange', 'grey', 'gray', 'purple', 'brown', 'gold', 'cream', 'pink' }
 
 ------------------------------------------------------------------------------------------
@@ -46,13 +46,13 @@ local function hit(s, list) for _, p in ipairs(list) do if s:find(p) then return
 -- What one calls a colour from afar: by its name if that says it, else by the look of it (r, g, b).
 function M.colour(c, name)
   name = tostring(name or ''):lower()
-  for _, w in ipairs(M.COLOURS) do if name:find(w, 1, true) then return w == 'gray' and 'grey' or w end end
+  for _, w in ipairs(M.COLOURS) do if name:find(w, 1, true) then return w == 'grey' and 'gray' or w end end
   if not c then return nil end
   local r, g, b = math.max(0, math.min(1, c[1])) ^ 0.4545, math.max(0, math.min(1, c[2])) ^ 0.4545, math.max(0, math.min(1, c[3])) ^ 0.4545
   local hi, lo = math.max(r, g, b), math.min(r, g, b)
   local light, d = (hi + lo) / 2, hi - lo
   local s = d < 1e-6 and 0 or d / (1 - math.abs(2 * light - 1) + 1e-6)
-  if s < 0.13 or light < 0.16 or light > 0.93 then return light < 0.3 and 'black' or light < 0.72 and 'grey' or 'white' end
+  if s < 0.13 or light < 0.16 or light > 0.93 then return light < 0.3 and 'black' or light < 0.72 and 'gray' or 'white' end
   local h = hi == r and (g - b) / d % 6 or hi == g and (b - r) / d + 2 or (r - g) / d + 4
   h = h * 60
   if h > 15 and h < 45 and light < 0.36 then return 'brown' end
@@ -156,8 +156,9 @@ end
 function M.word(name, kind, unit)
   if unit:find('^wheel_') then return M.ADJ[kind] .. ' wheel' end
   name = name:lower()
-  for _, w in ipairs(M.WORDS) do if name:find(w[1]) then return w[2] .. ' ' .. M.NOUN[unit] end end
-  return M.ADJ[kind] .. ' ' .. M.NOUN[unit]
+  local noun = unit == 'boot' and (name:find('tailgate') or name:find('hatch')) and 'tailgate' or M.NOUN[unit]
+  for _, w in ipairs(M.WORDS) do if name:find(w[1]) then return w[2] .. ' ' .. noun end end
+  return M.ADJ[kind] .. ' ' .. noun
 end
 
 -- What's special on a version: { [unit] = a note's word for it }, or false: nothing much. tree: its parts tree, plain: { the ordinary ones' trees }, part: fn(name) -> the part as the game's file has it.

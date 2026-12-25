@@ -455,7 +455,7 @@ end
 local function order(g)
   local state, how = get()
   local car = reading.car
-  if not car.id then return false, 'You have no such car' end
+  if not car.id then return false, 'No such car' end
   local n = g.needs and cat.find(reading.goods, g.needs.id)
   local o, why = cat.order(state, { good = g, car = { id = car.id, name = shop.short(car.name, ''), model = car.model, config = car.config, parts = car.parts }, to = reading.to, now = cx.clock(), money = cx.P().money,
     prices = how and how.prices or 1 })
@@ -465,7 +465,7 @@ local function order(g)
   return true, o, n
 end
 
-local function called(list) return #list <= 2 and table.concat(list, ' and ') or #list .. ' things' end
+local function called(list) return #list <= 2 and table.concat(list, ' and ') or #list .. ' items' end
 
 local ACTS = {
   place = function(arg) reading.sel, reading.from = { place = arg }, 1 cx.sfx.play('zip', 0.25, 1.5) end,
@@ -478,7 +478,7 @@ local ACTS = {
     if not ok then return end
     cx.sfx.play('tick', 0.7, 1.3)
     cx.saveProfile()
-    if #out > 0 then return 'Crossed out with it: ' .. called(out) end
+    if #out > 0 then return 'Also removed: ' .. called(out) end
   end,
   order = function(arg)
     local g = cat.find(reading.goods, arg)
@@ -488,7 +488,7 @@ local ACTS = {
     cx.sfx.play('buy')
     cx.saveProfile()
     cx.save()
-    return string.format('Ordered. %s', cat.line(o, cx.clock(), get().log.days))
+    return string.format('Ordered · %s', cat.line(o, cx.clock(), get().log.days))
   end,
   orderAll = function()
     local n, sum, why = 0, 0, nil
@@ -502,7 +502,7 @@ local ACTS = {
     cx.saveProfile()
     cx.save()
     if n == 0 then return why end
-    return string.format('%d ordered for $%d%s', n, sum, why and '. ' .. why or '. Fetch it at ' .. reading.to.name)
+    return string.format('%d ordered for $%d%s', n, sum, why and ' · ' .. why or ' · pick up at ' .. reading.to.name)
   end,
   want = function(arg)
     local g = cat.find(reading.goods, arg)
@@ -514,7 +514,7 @@ local ACTS = {
     end
     local ok, why = wanted.add(wanted.from(g, { model = reading.car.model, name = shop.short(reading.car.name, '') ~= '' and shop.short(reading.car.name, '') or nil, config = reading.car.config }))
     cx.sfx.play(ok and 'tick' or 'fail', 0.7, 1.2)
-    return ok and 'You keep an eye out for it now' or why
+    return ok and 'Added to wanted parts' or why
   end,
   wantAll = function()
     local n, why = 0, nil
@@ -526,17 +526,17 @@ local ACTS = {
       end
     end
     cx.sfx.play(n > 0 and 'tick' or 'fail', 0.7, 1.2)
-    return why or n > 0 and 'You keep an eye out for ' .. (n == 1 and 'it' or 'all ' .. n) or 'You are looking for all of it already'
+    return why or n > 0 and 'Added to wanted parts: ' .. n or 'Already on the list'
   end,
   off = function(arg)
     local state = get()
     local sum, o = cat.off(state, tonumber(arg), owned)
-    if not sum then return 'It is not on its way any more' end
+    if not sum then return 'Order already closed' end
     cx.P().money = cx.P().money + sum
     cx.saveProfile()
     cx.save()
     cx.sfx.play('sell')
-    return string.format('%s called off · +$%d', o.name, sum)
+    return string.format('%s called off · $%d refunded', o.name, sum)
   end,
 }
 
@@ -558,7 +558,7 @@ end
 function M.open(rec)
   if not (get() and get().mine) or type(rec) ~= 'table' or not rec.model then return false end
   if not cat.there(rec.model) then                         -- (its mod was taken out)
-    shop.say('A catalogue of a car nobody has ever seen. Good paper, though')
+    shop.say('Catalog of a car that is not installed')
     return false
   end
   if not reading or reading.rec ~= rec then reading = { rec = rec } end
@@ -599,7 +599,7 @@ function M.update(dt)
 end
 
 local posed = nil           -- the one that's held the right way up: once, you may turn it
-local tool = { kinds = { [M.KIND] = true },
+local tool = { kinds = { [M.KIND] = true }, carry = true,
   update = function()
     local id = cx.hands.held(M.tool)
     if id and id ~= posed then
@@ -616,13 +616,13 @@ local tool = { kinds = { [M.KIND] = true },
   keys = function(id, carrying)
     local it = carrying and cx.items.get(id)
     if not (it and it.kind == M.KIND and it.data.model) then return nil end
-    return { { key = 'E', text = 'Read it' }, { key = 'Z', text = 'Put it away' }, { key = 'RMB', text = 'Put it down' } }
+    return { { key = 'E', text = 'Read' } }
   end,
   card = function(id)
     local it = cx.items.get(id)
     if not (it and it.kind == M.KIND) then return nil end
     local name = M.title((modelInfo(it.data.model) or {}).model, it.data.model)
-    return { name = 'Parts catalogue', detail = name }
+    return { name = 'Parts catalog', detail = name }
   end }
 
 M.tool = tool

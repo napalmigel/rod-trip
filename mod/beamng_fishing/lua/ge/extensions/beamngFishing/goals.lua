@@ -24,57 +24,57 @@ local function total(key) return function(p) return tonumber(p.totals and p.tota
 
 -- pay: $ once; count(p) and of: done when the count reaches it; event: done when it was noted `of` times (1 if nil)
 M.LIST = {
-  { id = 'first', pay = 15, title = 'Catch a fish', text = 'Take the rod out (1), face the water, hold and let go.',
+  { id = 'first', pay = 15, title = 'Catch a fish', text = 'Take out the rod (1), face the water. Hold the left mouse, let go to cast.',
     count = total('fish'), of = 1 },
-  { id = 'cold', pay = 10, title = 'Put a fish in the cooler', text = 'Drag it onto the cooler in your backpack (I).',
+  { id = 'cold', pay = 10, title = 'Put a fish in the cooler', text = 'Hold the fish, look at the cooler and click.',
     event = 'cooler' },
-  { id = 'stow', pay = 15, title = 'Pack the car', text = 'Carry the cooler to your car, look at the car and press E.',
+  { id = 'stow', pay = 15, title = 'Pack the car', text = 'Carry the cooler to your car, look at the car, press E.',
     event = 'stow' },
   { id = 'sell', pay = 20, title = 'Sell a catch', text = 'Drive to a market with the cooler in the car.',
     event = 'sold' },
-  { id = 'dig', pay = 10, title = 'Dig for worms', text = 'Hands empty, look at the soft bank by the water and hold '
+  { id = 'dig', pay = 10, title = 'Dig for worms', text = 'With empty hands, look at soft ground by the water and hold '
     .. 'the left mouse.', event = 'dug' },
-  { id = 'five', pay = 25, title = 'Catch 5 species', text = 'Other baits and other water bring other fish.',
+  { id = 'five', pay = 25, title = 'Catch 5 species', text = 'Try different baits and different waters.',
     count = species, of = 5 },
-  { id = 'ice', pay = 15, title = 'Keep the catch on ice', text = 'A cool box keeps cold with a bag of ice in it.',
+  { id = 'ice', pay = 15, title = 'Keep the catch on ice', text = 'Put a bag of ice in a cool box.',
     event = 'ice' },
-  { id = 'lure', pay = 30, title = 'Catch one on a lure', text = 'Cast a spinner and wind it in: stop and go.',
+  { id = 'lure', pay = 30, title = 'Catch a fish on a lure', text = 'Cast a spinner and reel it in, with pauses.',
     event = 'lure' },
-  { id = 'rest', pay = 30, title = 'Catch one from a bank stick', text = 'Set the rod in the stick (E), go and sit '
-    .. 'down. The bell calls you.', event = 'rest' },
-  { id = 'sit', pay = 15, title = 'Take a seat', text = 'A folding chair by the water (E). They bite sooner '
-    .. 'when you sit still.', event = 'sit' },
-  { id = 'cook', pay = 30, title = 'Cook your catch', text = 'A fire bowl and firewood. Light it, lay a fish on the '
+  { id = 'rest', pay = 30, title = 'Catch a fish on a bank stick', text = 'Place the rod on the stick (E) and wait. '
+    .. 'The bell rings at a bite.', event = 'rest' },
+  { id = 'sit', pay = 15, title = 'Sit by the water', text = 'Sit in a folding chair (E): fish bite '
+    .. 'sooner.', event = 'sit' },
+  { id = 'cook', pay = 30, title = 'Cook your catch', text = 'Light a fire bowl with firewood, put a fish on the '
     .. 'grate, turn it halfway.', event = 'cook' },
-  { id = 'sleep', pay = 30, title = 'Sleep by the water', text = 'Pitch a tent and sleep till dawn or dusk: the best '
+  { id = 'sleep', pay = 30, title = 'Sleep by the water', text = 'Pitch a tent and sleep until dawn or dusk, the best '
     .. 'hours to fish.', event = 'sleep' },
-  { id = 'order', pay = 30, title = "Fill a market's order", text = 'Each market asks for some fish every day and pays '
+  { id = 'order', pay = 30, title = "Fill a market's order", text = 'Every day each market wants certain fish and pays '
     .. 'more for them.', event = 'order' },
-  { id = 'five_kg', pay = 40, title = 'Land a 5 kg fish', text = 'Loosen the drag when it runs, pull the rod against '
-    .. 'it.', count = best, of = 5 },
-  { id = 'night', pay = 40, title = 'Catch one at night', text = 'Zander, wels and conger feed after dark. A lit '
-    .. 'lantern draws them.', event = 'night' },
-  { id = 'minnow', pay = 25, title = 'Trap live bait', text = 'Throw a minnow trap in, leave it, pull it out.',
+  { id = 'five_kg', pay = 40, title = 'Catch a 5 kg fish', text = 'Loosen the drag when it runs, pull the rod the other '
+    .. 'way.', count = best, of = 5 },
+  { id = 'night', pay = 40, title = 'Catch a fish at night', text = 'Zander, wels and conger feed after dark. A lit '
+    .. 'lantern attracts them.', event = 'night' },
+  { id = 'minnow', pay = 25, title = 'Trap live bait', text = 'Throw a minnow trap in the water, wait, pull it out.',
     event = 'minnow' },
-  { id = 'far', pay = 50, title = 'Sell far from home', text = 'Fish sold over 5 km from where they were caught fetch '
-    .. 'more.', event = 'far' },
+  { id = 'far', pay = 50, title = 'Sell far away', text = 'Fish sold more than 5 km from where you caught them '
+    .. 'pay more.', event = 'far' },
   { id = 'alive', pay = 40, title = 'Sell a live fish', text = 'A keepnet in the water or a livewell in the car keeps '
-    .. 'them alive.', event = 'alive' },
-  { id = 'afloat', pay = 60, title = 'Catch one from the boat', text = 'The deep water holds the big ones.',
+    .. 'fish alive.', event = 'alive' },
+  { id = 'afloat', pay = 60, title = 'Catch a fish from the boat', text = 'Big fish live in deep water.',
     event = 'afloat' },
-  { id = 'troll', pay = 60, title = 'Catch one trolling', text = 'A spinner out behind the boat, slow ahead.',
+  { id = 'troll', pay = 60, title = 'Catch a fish trolling', text = 'Pull a spinner slowly behind the boat.',
     event = 'troll' },
-  { id = 'event', pay = 50, title = 'Fish an event', text = 'The phone (K) lists what is on, near you and round the '
+  { id = 'event', pay = 50, title = 'Fish at an event', text = 'See Events on the phone (K): near you and around the '
     .. 'world.', event = 'event' },
-  { id = 'podium', pay = 100, title = 'Win prize money', text = 'Check in for a contest, and finish in the first three.',
+  { id = 'podium', pay = 100, title = 'Win prize money', text = 'Finish in the top three of a contest.',
     event = 'podium' },
-  { id = 'ten', pay = 100, title = 'Catch 10 species', text = 'Rivers, lakes and the sea each have their own.',
+  { id = 'ten', pay = 100, title = 'Catch 10 species', text = 'Rivers, lakes and the sea have different fish.',
     count = species, of = 10 },
-  { id = 'trophy', pay = 120, title = 'Catch a trophy', text = 'The heaviest of its kind: the journal says how heavy.',
+  { id = 'trophy', pay = 120, title = 'Catch a trophy', text = 'A very heavy fish of its species. Species on the phone shows the weight.',
     count = total('trophy'), of = 1 },
-  { id = 'golden', pay = 100, title = 'Catch a golden fish', text = 'Three in a hundred. Keep at it.',
+  { id = 'golden', pay = 100, title = 'Catch a golden fish', text = 'About 3 in 100 fish are golden.',
     count = total('gold'), of = 1 },
-  { id = 'twenty', pay = 300, title = 'Catch 20 species', text = 'Nearly all there are.', count = species, of = 20 },
+  { id = 'twenty', pay = 300, title = 'Catch 20 species', text = 'Almost every species there is.', count = species, of = 20 },
 }
 M.SHOW = 3                  -- how many are shown as the next ones
 local byId = {}

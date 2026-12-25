@@ -141,7 +141,7 @@ function T.habits()
   assert(habits.of('mine5', true), 'your first car has one')
   local rec = { name = 'Ibishu Covet', habit = 'honks' }
   h.eq(habits.known(rec), nil) h.eq(habits.seen(rec, 'honks'), nil) h.eq(habits.seen(rec, 'winks'), nil, 'not its own') h.eq(habits.seen(rec, 'honks'), nil)
-  assert(habits.seen(rec, 'honks'):find('the Covet honks', 1, true)) h.eq(habits.seen(rec, 'honks'), nil, 'said once') h.eq(habits.known(rec), habits.byId.honks.short)
+  assert(habits.seen(rec, 'honks'):find('The Covet honks', 1, true)) h.eq(habits.seen(rec, 'honks'), nil, 'said once') h.eq(habits.known(rec), habits.byId.honks.short)
 end
 
 function T.everythingInTheFirstBootExists()
@@ -164,6 +164,16 @@ function T.goalsPayLittleOnTheRoad()
   -- an older road's purse gets the same
   p.goalShare = nil
   h.eq(career.oldPurse(p).goalShare, career.GOALS)
+end
+
+-- A car moved: its bumper that still hangs on goes along, a wheel lost up the road stays, and what's its own body is no second piece
+function T.whatHangsOnGoesAlong()
+  local nodes = { [0] = { 0, 0, 0, 0 }, { 0.5, 1, 0.2, 0 }, { 0.6, 2.2, -0.1, 199 }, { -0.6, 2.2, -0.1, 199 }, { 1, 40, 0, 7 }, { 2.6, 0, 0, 8 } }
+  local o = { getNodeCount = function() return 6 end, getNodePosition = function(_, i) return vec3(nodes[i][1], nodes[i][2], nodes[i][3]) end, getNodeClusterId = function(_, i) return nodes[i][4] end }
+  local same = setmetatable({}, { __mul = function(_, v) return v end })
+  local out = career.hangsOn(o, 0, same)
+  h.eq(#out, 1) h.eq(out[1].node, 2) h.near(out[1].off.y, 2.2, 1e-9)
+  o.getNodeClusterId = nil h.eq(#career.hangsOn(o, 0, same), 0, 'an older game')
 end
 
 return T

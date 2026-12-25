@@ -18,6 +18,7 @@ local hands = require('beamngFishing/hands')
 local trunk = require('beamngFishing/trunk')
 local places = require('beamngFishing/places')
 local sfx = require('beamngFishing/sfx')
+local grip = require('beamngFishing/grip')
 
 local M = {}
 
@@ -27,7 +28,7 @@ M.ARM = 2.6                 -- m the unbolter reaches
 M.ARMS_M = 1.0              -- m from your eyes its socket is, at most, at nuts that are out of sight
 M.BEHIND_M = 0.15           -- m behind the metal you see: out of sight
 M.FAR_M = 4                 -- m: a car you look at from so far says that the part goes on it ...
-M.CLOSER = 'It goes on this car: go closer'
+M.CLOSER = 'Fits this car: go closer'
 M.ASK_S = 0.12              -- s between looks
 M.WEAR_S = 2.5              -- s between looks at a car's damage
 M.REST = { 0.26, 0.74, -0.25 }  -- m to the right, ahead, up: where a tool is held when it isn't working
@@ -106,7 +107,8 @@ M.seats = {}
 local seats = M.seats       -- vehicle id .. unit .. other -> true or false
 function M.stuck(id, unit)
   local list = listOf(id)
-  if (cars.of(id) or {}).owner == 'lent' then return "It's only lent to you: leave it whole" end
+  if (cars.of(id) or {}).owner == 'lent' then return "Loaner: parts can't be taken off" end
+  if (cars.of(id) or {}).owner == 'sale' then return 'For sale: buy first' end
   return units.stuck(list, unit, jack.lifted(id), function(other)
     local key = id .. unit .. other
     if seats[key] == nil then seats[key] = parts.joints(core_vehicle_manager.getVehicleData(id).vdata, list[unit], list[other]) >= 2 end
@@ -160,27 +162,28 @@ local function hurtOf(id, u)
 end
 
 -- "34 %, tired · torn": how it is, 0..1, and in words.
+-- How worn a unit of a car is: 0..1; in words, for the catalogue; and what's wrong with it besides (nil: nothing), for a card, which has a bar for the rest.
 function M.how(id, u)
   local e, flat = hurtOf(id, u)
   if u.wheel then e = nil end
   local cond, hurt = M.state(condOf(id, u.id), e)
-  if flat then cond = math.min(cond, 0.15) end
-  local words = { units.percent(cond) .. ', ' .. units.word(cond) }
-  if flat then words[#words + 1] = 'flat' end
-  if e and e[2] > 3 then words[#words + 1] = 'torn' elseif hurt > 0.15 then words[#words + 1] = 'bent' end
-  return cond, table.concat(words, ' · ')
+  local hurts = {}
+  if flat then hurts[#hurts + 1] = 'flat' end
+  if e and e[2] > 3 then hurts[#hurts + 1] = 'torn' elseif hurt > 0.15 then hurts[#hurts + 1] = 'bent' end
+  hurts = hurts[1] and table.concat(hurts, ' · ') or nil
+  return cond, units.percent(cond) .. ', ' .. units.word(cond) .. (hurts and ' · ' .. hurts or ''), hurts
 end
 
 -- What a unit is as a thing: its record, from the car it's on.
 function M.partOf(id, u, without)
   local v = core_vehicle_manager.getVehicleData(id)
   local o = obj(id)
-  local cond, how = M.how(id, u)
+  local cond, _, hurts = M.how(id, u)
   local _, known = condOf(id, u.id)
   local rec = parts.make(v.vdata, u, o:getJBeamFilename(), { cond = cond, km = known and known.km or (cars.of(id) or {}).km,
     from = known and known.from or trunk.car(o).name, paints = v.config.paints and deepcopy(v.config.paints) or nil,
     without = without })
-  if rec then rec.how = how:match('· (.+)$') end
+  if rec then rec.how = hurts end
   return rec
 end
 
@@ -336,7 +339,7 @@ function M.takeOff(id, unit, done)
   local u = list[unit]
   local why = M.stuck(id, unit)
   if why then done(nil, why) return false end
-  if busy or cars.busy(id) then done(nil, 'One thing at a time') return false end
+  if busy or cars.busy(id) then done(nil, 'Please wait') return false end
   -- (what hangs on it comes along, but for what's a thing of its own: an engine's gearbox, exhaust, radiator. One with nothing to take hold of stays on it)
   local without, more, cut = {}, {}, { path = u.path, wheel = u.wheel }
   for _, o in ipairs(units.drops(list, unit)) do
@@ -349,7 +352,7 @@ function M.takeOff(id, unit, done)
     end
   end
   local part = M.partOf(id, u, without)
-  if not part then done(nil, 'There is nothing to take hold of') return false end
+  if not part then done(nil, "Can't be taken off") return false end
   busy = true
   local function came(ok, a)
     busy = false
@@ -438,8 +441,8 @@ M.brings = brings
 function M.fit(id, part, at, item, done)
   done = done or function() end
   local d = units.byId[at.id]
-  if d.jack and not jack.lifted(id) then done(false, 'The car stands there: jack it up first') return false end
-  if busy or cars.busy(id) then done(false, 'One thing at a time') return false end
+  if d.jack and not jack.lifted(id) then done(false, 'Jack up the car first') return false end
+  if busy or cars.busy(id) then done(false, 'Please wait') return false end
   busy = true
   local change = { lift = jack.height(id), add = { brings(part, at) }, ease = d.heavy }
   if at.tree then change.parts = { [at.path] = at.tree } end
@@ -616,8 +619,8 @@ local function off(at)
     sfx.play('clunk')
     local names = {}
     for i, x in ipairs(more or {}) do names[i] = x.name:lower() end
-    say(string.format('%s off · %s, %s%s', part.name, weight(part.kg), units.word(part.cond), #names > 0 and ' · with it: ' .. table.concat(names, ', ') or ''))
-    once('partOff', 'It lies beside the car. The left mouse picks it up, heavy as it is; at its place on a car E sets it in.')
+    say(string.format('%s off · %s, %s%s', part.name, weight(part.kg), units.word(part.cond), #names > 0 and ' · with ' .. table.concat(names, ', ') or ''))
+    once('partOff', 'The part is beside the car. Click: take it. Click at its place on a car: put it in place.')
   end)
 end
 
@@ -653,7 +656,7 @@ function gun.update(dt, camPos, camFwd)
       rattles(0.3, l.n)
     elseif down and not l.fitting and not busy and not cars.busy(l.vid) then
       if not M.spend('gun', dt) then
-        if not told then told = true say('No charge left in you for it: by hand it goes too, the unbolter away', 'fail') end
+        if not told then told = true say('Charge too low · put away the unbolter and bolt on by hand', 'fail') end
       else
         running = true
         local on, nut = setin.work(l, dt)
@@ -706,7 +709,7 @@ function gun.update(dt, camPos, camFwd)
       if told ~= at.unit.id then told = at.unit.id say(why, 'fail') end
       work = nil
     elseif not M.spend('gun', dt) then
-      if not told then told = true say('No charge left in you for it', 'fail') end
+      if not told then told = true say('Charge too low', 'fail') end
     else
       local key = at.id .. at.unit.id
       if not work or work.key ~= key then work = { key = key, t = 0, of = small(at.unit) and at.unit.bolts or units.byId[at.unit.id].bolts } end
@@ -728,37 +731,44 @@ end
 -- (as it reads in the middle of a line: 'ECU' stays)
 function M.lower(s) return (s:gsub('%f[%w](%u%l)', string.lower)) end
 
+-- A card's line: what there is of n things to say.
+local function line(n, ...)
+  local out = {}
+  for i = 1, n do out[#out + 1] = (select(i, ...)) end
+  return out[1] and table.concat(out, ' · ') or nil
+end
+
 function gun.info()
   local l = gun.loose
-  if l then return { name = l.rec.name, detail = l.fitting and 'in it goes ...' or setin.words(l) } end
-  if not bolted then return { name = 'Unbolter', detail = busy and 'Off it comes...' or 'Aim it at what should come off' } end
+  if l then return { name = l.rec.name, detail = l.fitting and 'Fitting...' or setin.words(l), dots = not l.fitting and setin.dots(l) or nil } end
+  if not bolted then return { name = 'Unbolter', detail = busy and 'Taking off...' or 'Aim at a part' } end
   if bolted.theirs then return { name = bolted.name, detail = 'Not your car' } end
   local u = bolted.unit
-  if not u then return { name = bolted.name, detail = 'The body: nothing to unbolt here' } end
-  if u.lies then return { name = u.name, detail = 'The wheel goes through what is in it' } end
+  if not u then return { name = bolted.name, detail = 'Nothing to unbolt here' } end
+  if u.lies then return { name = u.name, detail = 'Mouse wheel: parts inside' } end
   if u.part == '' then return { name = u.name, detail = 'Gone' } end
-  local _, how
-  if small(u) then how = smalls.word(bolted.id, u) else _, how = M.how(bolted.id, u) end
+  local what, cond, _, hurts
+  if small(u) then what, cond = smalls.word(bolted.id, u) else cond, _, hurts = M.how(bolted.id, u) end
   local v = parts.TELLS[u.id] and core_vehicle_manager.getVehicleData(bolted.id)
-  local what = v and parts.told(parts.tells(v.vdata, u))
-  return { name = u.name, detail = (what and what .. ' · ' or '') .. how .. (bolted.far > M.ARM and ' · step closer' or '') }
+  what = v and parts.told(parts.tells(v.vdata, u)) or what
+  return { name = u.name, detail = line(4, what, cond and units.scrap(cond), hurts, bolted.far > M.ARM and 'step closer' or nil), level = cond }
 end
 
 function gun.keys(id, carrying)
   local it = items.get(id)
   if not (it and it.kind == 'unbolter') then return nil end
-  if not carrying then return { { key = 'LMB', text = 'Pick it up' }, { key = 'E', text = 'Take' } } end
+  if not carrying then return grip.lying() end
   local keys = {}
-  if gun.loose then keys[1] = { key = 'LMB', text = 'hold: bolt it on' }
+  if gun.loose then keys[1] = { key = 'LMB', text = 'Hold: bolt on' }
   elseif reachable() then
     local why = whyNot(bolted.id, bolted.unit)
-    keys[1] = why and { key = '', text = why } or { key = 'LMB', text = work and 'keep holding' or 'hold: take it off' }
+    keys[1] = why and { key = '', text = why } or { key = 'LMB', text = work and 'Keep holding' or 'Hold: take off' }
   end
   local next, first = nextOf()
-  if next then keys[#keys + 1] = { key = 'MW', text = (first and '' or small(next) and 'on it: ' or 'behind it: ') .. M.lower(next.name) } end
+  if next then keys[#keys + 1] = { key = 'MW', text = (first and '' or small(next) and 'Small part: ' or 'Behind: ') .. M.lower(next.name) } end
   local more = keys[1] ~= nil
-  keys[#keys + 1] = { key = 'RMB', text = 'Put it down', extra = more }
-  keys[#keys + 1] = { key = 'Z', text = 'Put it away', extra = more }
+  keys[#keys + 1] = { key = 'RMB', text = 'Put down', extra = more }
+  keys[#keys + 1] = { key = 'Z', text = 'Put away', extra = more }
   return keys
 end
 
@@ -854,7 +864,7 @@ local function toLoad(car, e, way, c, half, grey)
   return into ~= nil and into(car) ~= nil and setin.loaded(e, way, c, half, grey)
 end
 -- (the two reasons for which its place is there, only not yet)
-local hangs = { ['The engine goes in first'] = true, ['Bolt the engine on first'] = true }
+local hangs = { ['Put in the engine first'] = true, ['Bolt on the engine first'] = true }
 -- A small part's: where it belongs, or the big thing it belongs to.
 local function smallPlace(rec, car, camPos, camFwd)
   local id = car.id
@@ -862,7 +872,7 @@ local function smallPlace(rec, car, camPos, camFwd)
   if not f then return nil end
   local out = { vid = id, name = car.name, f = f, bench = car.bench }
   local at, why = smalls.place(id, rec)
-  if at and set[at.id] then at, why = nil, 'One is set in there already' end
+  if at and set[at.id] then at, why = nil, 'Another one is already in place' end
   if not at then out.why = why return out end
   local c, h = at.where, rec.half
   if not c then return out end
@@ -936,12 +946,7 @@ local function findPlace(rec, camPos, camFwd)
   return out
 end
 
-function hold.press()
-  if place and place.id and not place.grey then say('E sets it in place') end
-end
-function hold.release() end
-
--- E: set in. It sits there loose, your hands are free.
+-- A click where it shows that it fits, or E: set in. It sits there loose, your hands are free.
 local function setIn()
   local id, it = hands.held(hold)
   local at = place
@@ -950,10 +955,17 @@ local function setIn()
   if not setin.set(id, at, at.vid) then return end
   hold.forget()
   sfx.play('clunk', 0.7, 0.9)
-  say(name .. ' set in, loose')
-  once('setIn', 'Now bolt it on: the unbolter, or hold the left mouse on it. Till then it falls out when the car moves.')
+  say(name .. ' in place · not bolted on')
+  once('setIn', 'Now bolt it on: use the unbolter or hold the left mouse. Not bolted on, it falls out when the car moves.')
   ctx.send()
 end
+
+-- (anywhere else the click puts it down, and the right mouse throws it, as any thing: grip.lua)
+function hold.press()
+  if not (place and place.id and not place.grey) then return false end
+  setIn()
+end
+function hold.carry() return not M.atPlace() end
 
 function M.atPlace() return place ~= nil and place.pos == true and hands.held(hold) ~= nil end
 
@@ -962,13 +974,14 @@ function M.placing(id)
   local it = items.get(id)
   -- (the gun on a loose one: E is no way to have it in your hands by mistake, nor the gun in the car's boot)
   if it and gun.kinds[it.kind] and gun.loose then
-    return { name = gun.loose.rec.name, detail = gun.info().detail, keys = {}, use = function() say('With empty hands E takes it out again') end }
+    local i = gun.info()
+    return { name = i.name, detail = i.detail, dots = i.dots, keys = {}, use = function() say('To take it out: empty hands, E') end }
   end
   if not (it and it.kind == 'part' and place and place.pos) then return nil end
   if place.grey then return { name = it.data.name, detail = place.why, keys = {} } end
   -- (a small one: which big thing it belongs to, and that another one comes out for it)
   local big = place.big and listOf(place.vid)[place.big]
-  return { name = it.data.name, detail = 'Goes on the ' .. (big and M.lower(big.name) .. ' of the ' or '') .. place.name .. (place.out and ', the old one comes out' or ''), keys = { { key = 'E', text = 'Set it in place' } }, use = setIn }
+  return { name = it.data.name, detail = 'Fits the ' .. (big and M.lower(big.name) .. ' of the ' or '') .. place.name .. (place.out and ' · replaces the old one' or ''), keys = { { key = 'LMB', text = 'Put in place' } }, use = setIn }
 end
 
 function hold.update(dt, camPos, camFwd)
@@ -1021,7 +1034,7 @@ end
 
 local function offA(r)
   local n = r.from or 'car'
-  return ' · off ' .. (n:find('^[AEIOU]') and 'an ' or 'a ') .. n
+  return 'from ' .. (n:find('^[AEIOU]') and 'an ' or 'a ') .. n
 end
 
 function hold.info()
@@ -1029,8 +1042,7 @@ function hold.info()
   if not it then return nil end
   local r = it.data
   if place and place.why then return { name = r.name, detail = place.why } end
-  local what = parts.told(r.what, r.hp)
-  return { name = r.name, detail = (what and what .. ' · ' or '') .. weight(r.kg or 0) .. ' · ' .. units.word(r.cond or 1) .. (r.how and ', ' .. r.how or '') .. offA(r) }
+  return { name = r.name, detail = line(5, parts.told(r.what, r.hp), weight(r.kg or 0), units.scrap(r.cond or 1), r.how, offA(r)), level = r.cond or 1 }
 end
 
 -- (one lying there, looked at)
@@ -1038,23 +1050,22 @@ function hold.card(id)
   local it = items.get(id)
   if not (it and it.kind == 'part') then return nil end
   local r = it.data
-  local what = parts.told(r.what, r.hp)
-  return { name = r.name, detail = (what and what .. ' · ' or '') .. weight(r.kg or 0) .. ' · ' .. units.word(r.cond or 1) .. offA(r) }
+  return { name = r.name, detail = line(4, parts.told(r.what, r.hp), weight(r.kg or 0), units.scrap(r.cond or 1), offA(r)), level = r.cond or 1 }
 end
 
 function hold.keys(id, carrying)
   local it = items.get(id)
   if not (it and it.kind == 'part') then return nil end
   if not carrying then
-    local keys = { { key = 'LMB', text = 'Pick it up' } }
-    if not it.data.big then keys[2] = { key = 'E', text = 'Take' } end
+    local keys = grip.lying()
+    if it.data.big then keys[2] = nil end
     return keys
   end
-  local more = place ~= nil and place.pos ~= nil
-  local keys = { { key = 'RMB', text = 'Put it down', extra = more } }
-  if ctx.st().lookCar and not more then keys[#keys + 1] = { key = 'E', text = 'Into the car' } end
-  if not it.data.big then keys[#keys + 1] = { key = 'Z', text = 'Put it away', extra = more } end
-  return keys
+  -- (at its place: a click sets it in, that's said there, or puts it down while something is in the way)
+  if M.atPlace() then
+    return { { key = place.grey and 'LMB' or 'RMB', text = grip.DOWN, extra = not place.grey or nil }, not it.data.big and { key = 'Z', text = 'Put away', extra = true } or nil }
+  end
+  return ctx.st().lookCar and { { key = 'E', text = 'Put in car' } } or {}
 end
 
 function hold.hud(s) if hands.held(hold) then s.tool = {} end end

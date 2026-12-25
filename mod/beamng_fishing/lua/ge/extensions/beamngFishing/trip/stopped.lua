@@ -59,14 +59,14 @@ M.CARD = {
 }
 M.SPOTS = {                 -- where the case is, by the kind of place
   barn = { 'in the shed', 'under the roof there, at the back', 'in the barn, by the wall' }, yard = { 'at the workshop', 'in the yard, behind the cars', 'by the garage wall' },
-  station = { 'at the petrol station, by the wall', 'behind the petrol station' }, camp = { 'at the picnic place', 'by the tables', 'at the camp' }, ['end'] = { 'where the track ends' },
+  station = { 'at the gas station, by the wall', 'behind the gas station' }, camp = { 'at the picnic place', 'by the tables', 'at the camp' }, ['end'] = { 'where the track ends' },
 }
 M.WAKE = {
   start = { '#hello# #ask# #bye#', '#hello# #tell# #bye#', '#hello# #tell# #ask#' },
   hello = { 'Oh. Hello.', 'Is it evening?', 'You are not #friend#.', '#pct# percent. That is generous.', 'Hm. Still here.', 'I was not asleep. I was buffering.', 'Did I miss the bus?', 'One moment. Finding my hands.' },
   ask = { 'Did they come back?', 'Is the water still there?', 'What year is it? No, do not tell me.', 'Is that your car? I am sorry.', 'Do the lamps still come on at six?', 'Did you see #friend# on the road?', 'Is it far to #goal#? It was always far to #goal#.' },
-  tell = { 'I dreamed of a car park. It was full.', 'I was on my way to #goal#. Tell them I am nearly there.', 'The card is yours, if you did not take it already. You did. Good.', 'I sat down for five minutes. It has a good view.',
-    '#friend.cap# said it would only be round the corner.', 'I can feel the sun on my left side. The right one is a guess.' },
+  tell = { 'I dreamed of a parking lot. It was full.', 'I was on my way to #goal#. Tell them I am nearly there.', 'The card is yours, if you did not take it already. You did. Good.', 'I sat down for five minutes. It has a good view.',
+    '#friend.cap# said it would only be around the corner.', 'I can feel the sun on my left side. The right one is a guess.' },
   bye = { 'Good road.', 'Mind your fuse.', 'You can let go now. It was good to boot once more.', 'Do not wait. I will run down by myself, it does not hurt.', 'If you catch a big one, tell me. I will not hear it. Tell me anyway.', 'Keep to the right side.' },
 }
 
@@ -272,8 +272,8 @@ local function readCard(u)
   local seed = cx.trip().seed
   u.card = M.card(u, seed)
   cx.sfx.play('click', 1)
-  show('Unit ' .. u.n .. ', its memory card', u.card, 22)
-  if u.case then cx.message('The place is in your phone (K), Road.', 6) end
+  show('Unit ' .. u.n .. ' · memory card', u.card, 22)
+  if u.case then cx.message('Location saved: phone (K), Road.', 6) end
   cx.save()
 end
 
@@ -305,7 +305,7 @@ local function openCase(u)
   local p = cx.P()
   p.money = p.money + cash
   cx.sfx.play('zip', 0.8, 0.6)
-  cx.banner('$' .. cash .. ' in it, and what Unit ' .. u.n .. ' could not carry', 'open')
+  cx.banner('$' .. cash .. ' and items from Unit ' .. u.n, 'open')
   cx.save()
 end
 
@@ -320,21 +320,21 @@ local function look(camPos, camFwd)
   for _, u in ipairs(state and state.units or {}) do
     if near(camPos, camFwd, u.x, u.y, u.z + 0.45, 0.42) then
       local keys, r = {}, robot()
-      if not u.card then keys[1] = { key = 'E', text = 'Read its memory card' } end
+      if not u.card then keys[1] = { key = 'E', text = 'Read memory card' } end
       local can = r and r.charge > M.GIVE + M.KEEP
-      if not u.woken then keys[#keys + 1] = { key = 'LMB', text = giving and 'keep holding' or string.format('Hold: give it %d %% of your charge', math.floor(M.GIVE * 100 + 0.5)) } end
-      return { name = 'Unit ' .. u.n, detail = awake[u.n] and 'Awake, for a moment' or u.woken and 'Asleep again' or 'It stopped here', keys = keys,
+      if not u.woken then keys[#keys + 1] = { key = 'LMB', text = giving and 'Keep holding' or string.format('Hold: give %d %% of your charge', math.floor(M.GIVE * 100 + 0.5)) } end
+      return { name = 'Unit ' .. u.n, detail = awake[u.n] and 'Awake' or u.woken and 'Shut down' or 'Out of charge', keys = keys,
         use = not u.card and function() readCard(u) end or nil,
         grab = not u.woken and function(down)
           if not down then giving = nil return end
-          if not can then cx.banner('You need it yourself', 'fail') return end
+          if not can then cx.banner('Your charge is too low', 'fail') return end
           giving = { u = u, t = 0 }
           cx.sfx.play('tick', 0.8, 0.7)
         end or nil }
     end
     local c = u.case
     if c and not c.open and near(camPos, camFwd, c.x, c.y, c.z + 0.12, 0.3) then
-      return { name = 'A tool case', detail = u.card and 'What Unit ' .. u.n .. ' could not carry' or string.format('%d on it, in marker pen', u.n), keys = { { key = 'E', text = 'Open it' } }, use = function() openCase(u) end }
+      return { name = 'Tool case', detail = u.card and 'From Unit ' .. u.n or string.format('Marked: %d', u.n), keys = { { key = 'E', text = 'Open' } }, use = function() openCase(u) end }
     end
   end
 end
@@ -400,7 +400,7 @@ function M.update(dt)
 end
 
 function M.hud(s)
-  if giving then s.gauges[#s.gauges + 1] = { id = 'give', label = 'Lending', value = math.min(1, giving.t / M.GIVE_S), text = '' } end
+  if giving then s.gauges[#s.gauges + 1] = { id = 'give', label = 'Giving charge', value = math.min(1, giving.t / M.GIVE_S), text = '' } end
   if shown and not s.panel then s.panel = { title = shown.title, rows = { { name = shown.text } } } end
 end
 

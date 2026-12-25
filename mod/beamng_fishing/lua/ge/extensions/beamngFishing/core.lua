@@ -10,8 +10,8 @@
 --   Mouse wheel with a fish on: the reel's drag (up: tighter); the view (the rod) held off to the side against a run:
 --                         side strain
 --   Q (rod out): the line back in, or a swing called off
---   Looking at an item (a landed fish, the cooler, ...): hold the left mouse to carry it, let go to drop it, right mouse
---   to throw it (BeamNGFishingGrab, pushed only then: it comes before the rod's map)
+--   Looking at an item (a landed fish, the cooler, ...): a click takes it, the next puts it down, the right mouse throws it
+--   (grip.lua; BeamNGFishingGrab, pushed only then: it comes before the rod's map)
 -- With the rod out the mouse looks round without a button (as career mode's walking does): the engine's own
 -- Canvas:hideAndLockCursor, the lock the right button uses. (Not client/canvas hideCursor = lockMouse: the camera then
 -- gets the cursor's moves with Windows' acceleration on them and the view jumps.) The lock is taken only on the
@@ -70,7 +70,8 @@ local bag = require('beamngFishing/bag')
 M.events = require('beamngFishing/happenings')         -- (the fishing events; not a local: Lua allows 200)
 M.angler = require('beamngFishing/angler')           -- (your hands, the reel at work, the fish on the line)
 M.campsite = require('beamngFishing/campsite')       -- (the chair, the fire bowl and its grate, the tent)
-M.hands = require('beamngFishing/hands')             -- (the tools that stay in the hands, what else can be looked at)
+M.grip = require('beamngFishing/grip')               -- (one way to hold things: a click takes, a click puts down)
+M.hands = require('beamngFishing/hands')             -- (the tools, what else can be looked at)
 M.bodywork = require('beamngFishing/bodywork')       -- (the debender: a bent car pulled straight)
 M.hands.register(M.bodywork)
 M.sight = require('beamngFishing/sight')               -- (nothing is had through a car's panels, in a trip)
@@ -142,12 +143,13 @@ M.DIFFICULTY = {
 }
 M.DIFFICULTY_ORDER = { 'relaxed', 'normal', 'hard' }
 
--- road: life on the road (docs/trip/design.md), the whole of it; roadHard: easy, fair, hard; chosen: how to play was asked and answered (first.lua: no road before that).
+-- road: life on the road (docs/trip/design.md), the whole of it; roadHard: easy, fair, hard; chosen: how to play was asked and answered (first.lua: no road before that);
+-- each: asked anew at every start; riding: the map a road is on in, while it is (first.lua tells the Lua loaded anew from a map entered by it).
 -- modCars: cars of the player's mods stand about as wrecks, now and then (trip/world.lua).
 -- remoteShop: sell and buy in the tackle box anywhere, as before the markets (off: at a market's stall only); share: what others
 -- on a server may do with what you put down (gift.LEVELS)
 local cfg = { difficulty = 'normal', hints = true, sounds = true, mouseLook = true, hudAdded = {}, carries = 0,
-  remoteShop = false, detector = true, share = 'fish and camp', road = true, roadHard = 'fair', modCars = true }
+  remoteShop = false, detector = true, share = 'fish and camp', road = true, roadHard = 'fair', modCars = true, each = true }
 M.LEARN_CARRIES = 5         -- the first carries also show a tip at the crosshair (the cooler), then not
 local st = { phase = 'off', t = 0 }
 local anim = { pitch = 0.55, pitchV = 0, heading = nil }
@@ -403,6 +405,20 @@ local function setBlocked(on)
   pcall(f.addAction, 0, M.BLOCKED_GROUP, on == true)
 end
 
+-- The handles of the game's doors and lids (their dot, their prompt, the left mouse): off with full hands, else on.
+function M.handles(full)
+  local vt = rawget(_G, 'core_vehicleTriggers')
+  if not (vt and vt.state and vt.onMouseLocked) then return end
+  local off = vt.state.mouseLocked == true
+  if full and not off then
+    pcall(vt.onMouseLocked, true)
+    M.handlesOff = true
+  elseif not full and off and (mouseLocked or M.handlesOff) then
+    pcall(vt.onMouseLocked, false)
+    M.handlesOff = nil
+  end
+end
+
 -- The car's camera keys off while walking (M.CAMERA_ACTIONS), back on in a vehicle.
 local function setCamerasBlocked(on)
   on = on == true
@@ -433,6 +449,8 @@ local function applyOptions(values)
   if type(values.detector) == 'boolean' then cfg.detector = values.detector end
   if type(values.road) == 'boolean' then cfg.road = values.road end
   if type(values.chosen) == 'boolean' then cfg.chosen = values.chosen end
+  if type(values.each) == 'boolean' then cfg.each = values.each end
+  if type(values.riding) == 'string' then cfg.riding = values.riding end
   if values.shownHint == true then cfg.shownHint = true end
   if values.roadHard == 'easy' or values.roadHard == 'fair' or values.roadHard == 'hard' then cfg.roadHard = values.roadHard end
   if type(values.share) == 'string' then cfg.share = M.sharing.level(values.share) end
@@ -463,7 +481,7 @@ function M.cycleDifficulty()
 end
 
 function M.setOption(key, value)
-  if key == 'hints' or key == 'sounds' or key == 'detector' or key == 'mouseLook' or key == 'remoteShop' or key == 'modCars' then
+  if key == 'hints' or key == 'sounds' or key == 'detector' or key == 'mouseLook' or key == 'remoteShop' or key == 'modCars' or key == 'each' then
     cfg[key] = value == true
     sfx.enabled = cfg.sounds
     saveSettings()
@@ -551,7 +569,7 @@ end
 -- (a container's name, lower case: the cooler's by its level)
 local function boxName(kind) return profile.boxSpec(P(), kind).name:lower() end
 
--- Where your container of a kind is from pos, in words ('Your cooler is 230 m away, to the north-east'), and its
+-- Where your container of a kind is from pos, in words ('Cooler: 230 m north-east'), and its
 -- distance (m) and compass point; nil if it isn't in the world. In a car: that car's place, and outing.boxInCar's
 -- (no distance when the car isn't on this map).
 local function boxWhere(pos, kind)
@@ -561,11 +579,11 @@ local function boxWhere(pos, kind)
   if not id then
     local c = outing.boxInCar(kind, pos)
     if not c then return nil end
-    if not c.veh then return string.format('Your %s is in the %s, which is not on this map', name, c.name), nil, nil, c end
-    return locate.where(string.format('Your %s is in the %s: it', name, c.name), c.v.x, c.v.y, imperialLength()), c.dist,
+    if not c.veh then return string.format('%s: in the %s, not on this map', name:gsub('^%l', string.upper), c.name), nil, nil, c end
+    return locate.where(string.format('%s, in the %s', name, c.name), c.v.x, c.v.y, imperialLength()), c.dist,
       locate.compass(c.v.x, c.v.y), c
   end
-  return locate.where('Your ' .. name, v.x, v.y, imperialLength()), d, locate.compass(v.x, v.y)
+  return locate.where(name, v.x, v.y, imperialLength()), d, locate.compass(v.x, v.y)
 end
 
 local function coolerWhere(pos) return boxWhere(pos, 'cooler') end
@@ -884,8 +902,8 @@ local function land()
   if st.hangItem then items.get(st.hangItem).hanging = true end
   if not dry then sfx.play('splash', 0.8) end
   sfx.play((fish.gold or fish.trophy) and 'gold' or 'catch')
-  local note = fish.trophy and ' - a trophy!' or (r.best and ' - personal best!' or (r.new and ' - new species!' or ''))
-  local text = fish.junk and string.format('You reeled in... %s %s.', fish.name:find('^[AEIOU]') and 'an' or 'a', fish.name:lower())
+  local note = fish.trophy and ' · trophy' or (r.best and ' · personal best' or (r.new and ' · new species' or ''))
+  local text = fish.junk and string.format('Junk: %s %s', fish.name:find('^[AEIOU]') and 'an' or 'a', fish.name:lower())
     or string.format('%s%s: %s, $%d%s', fish.gold and 'Golden ' or '', fish.name, weightText(fish.kg), st.catch.value,
       note)
   message(text, 5)
@@ -920,8 +938,8 @@ end
 function M.bringBox(kind)
   kind = kind or 'cooler'
   local p = player()
-  if not (p and p.walking) then return nil, 'Walk first (F) to set it down' end
-  if not (containers.isBox(kind) and profile.owns(P(), kind)) then return nil, 'Not yours yet' end
+  if not (p and p.walking) then return nil, 'On foot only: get out (F)' end
+  if not (containers.isBox(kind) and profile.owns(P(), kind)) then return nil, 'Not yours' end
   local where, _, _, car = boxWhere(p.pos, kind)
   if car and not car.veh then                          -- (packed in a car that isn't here: out of it)
     local ok, why = outing.carOut(car.key, car.i)
@@ -930,7 +948,7 @@ function M.bringBox(kind)
   if where then return nil, where end
   local id = boxAtFeet(p, kind)
   if id then pockets.take(P(), kind) end               -- (out of your backpack)
-  return id, not id and 'It can not be set down here' or nil
+  return id, not id and "Can't be put down here" or nil
 end
 
 function M.bringCooler() return M.bringBox('cooler') end
@@ -941,16 +959,16 @@ function M.bringCooler() return M.bringBox('cooler') end
 function M.recoverBox(kind)
   kind = kind or 'cooler'
   local p = player()
-  if not (p and p.walking) then return false, 'Walk first (F) to set it down' end
+  if not (p and p.walking) then return false, 'On foot only: get out (F)' end
   local old, d = nearestBox(p.pos, kind)
   local car = not old and outing.boxInCar(kind, p.pos)
   if car and car.veh then d = car.dist end
-  if not d then return false, 'It is not out: set it down' end
+  if not d then return false, 'Nothing to recover' end
   local pr = P()
   local ok, why = locate.canRecover(d, pr.money)
   if not ok then return false, why end
   if old and items.carried() == old then items.drop() end
-  if not boxAtFeet(p, kind) then return false, 'It can not be set down here' end
+  if not boxAtFeet(p, kind) then return false, "Can't be put down here" end
   if old then items.remove(old) else outing.takeBox(car) end
   pr.money = pr.money - locate.RECOVER_PRICE
   return true
@@ -999,10 +1017,10 @@ end
 -- false: it doesn't fit, it stays).
 -- (why something didn't go into a container)
 function M.storeWord(why, bname)
-  return (why == 'big' and string.format('Too big for the %s: carry it loose', bname))
-    or (why == 'noice' and string.format('The %s keeps no ice', bname))
+  return (why == 'big' and string.format('Too big for the %s', bname))
+    or (why == 'noice' and string.format("Can't put ice in the %s", bname))
     or (why == 'none' and 'Not yours')
-    or string.format('The %s is full', bname)
+    or string.format('No room in the %s', bname)
 end
 
 local function onItemEvent(name, it, where)
@@ -1014,7 +1032,7 @@ local function onItemEvent(name, it, where)
     end
     if type(where) == 'cdata' or type(where) == 'table' then visuals.effect('splash', vec3(where), 0.5) end
     sfx.play('splash', 0.8)
-    st.banner = (c.name or 'The fish') .. (it.released and ' swam off' or ' got back into the water')
+    st.banner = (c.name or 'Fish') .. (it.released and ' released' or ' escaped')
     message(st.banner .. '.', 3)
   elseif name == 'stored' then
     if it.promised then return false end               -- (on its way to somebody else)
@@ -1037,7 +1055,7 @@ local function onItemEvent(name, it, where)
       st.banner = 'Ice in the ' .. bname
     elseif c.junk then
       sfx.play('tick')
-      st.banner = 'Junk in the ' .. bname .. '... it will fetch a dollar or two'
+      st.banner = 'Junk in the ' .. bname .. ' · low value'
     else
       sfx.play('catch', 0.6)
       st.banner = (c.name or 'Fish') .. ' in the ' .. bname
@@ -1059,7 +1077,7 @@ local function strike()
   st.how = { afloat = p ~= nil and p.boat == true, troll = st.trolling == true, lure = profile.bait(pr).lure == true,
     rest = st.fromRest == true, night = species.dayPart(hourNow()) == 'night' }
   profile.useBait(pr)
-  if not st.fish then reelIn('Nothing lives here.') return end
+  if not st.fish then reelIn('No fish here') return end
   local gt = profile.setup(pr)                         -- (the rod and the reel on it)
   st.fight = fight.new(st.fish, math.max(fight.LAND_M + 1, d), rand, { strength = gt.strength * M.campsite.helps().line,
     tire = M.campsite.helps().tire, reelSpeed = gt.speed, stick = gt.stick, give = gt.give,
@@ -1071,7 +1089,7 @@ local function strike()
   setPhase('hooked')
   sfx.play('splash', 0.7)
   visuals.effect('splash', vec3(spot.x, spot.y, spot.z), 0.6)
-  if not hudMounted then message('Fish on! Hold the left mouse button to reel - let go when it runs.', 3) end
+  if not hudMounted then message('Fish on! Hold the left mouse button to reel, let go when the fish runs.', 3) end
 end
 
 local function cast(power)
@@ -1117,7 +1135,7 @@ end
 
 local function rodOut()
   local p = player()
-  if not (p and p.walking) then message('Get out and walk (F) to fish.', 4, true) return end
+  if not (p and p.walking) then message('On foot only: get out (F)', 4, true) return end
   water.scan(clock, true, p.pos)
   P()
   setPhase('ready')
@@ -1129,11 +1147,11 @@ local function rodOut()
   updateMouse()
   sfx.play('tick')
   if water.count() == 0 then
-    hint('Rod out - but this level has no water to fish in.', 5)
+    hint('No water on this map', 5)
   elseif not cfg.shownHint then
     cfg.shownHint = true
     saveSettings()
-    hint('Face the water. Hold the left mouse button to swing, let go to cast. Click when it bites.', 6)
+    hint('Face the water. Hold the left mouse button to swing, let go to cast. Click when a fish bites.', 6)
   end
 end
 
@@ -1156,7 +1174,7 @@ end
 -- (asked for the rod while it's in its rest: where it is)
 local function restBusy()
   local d = restDist(player())
-  st.banner = 'Your rod is in its rest' .. (d and string.format(' (%d m)', math.floor(d + 0.5)) or '')
+  st.banner = 'Rod on the bank stick' .. (d and string.format(' (%d m)', math.floor(d + 0.5)) or '')
   sfx.play('fail')
   if sendHud then sendHud() end
 end
@@ -1167,7 +1185,7 @@ end
 local function restRod(id)
   local it = items.get(id)
   if not (it and it.standing) then
-    st.banner = 'Set the stick down on the ground first'
+    st.banner = 'Put the bank stick on the ground first'
     sfx.play('fail')
     sendHud()
     return
@@ -1178,7 +1196,7 @@ local function restRod(id)
   setMap('BeamNGFishingRod', false)
   setBlocked(false)
   sfx.play('tick')
-  st.banner = 'Rod in the rest - the bell rings at a bite'
+  st.banner = 'Rod on the bank stick · the bell rings at a bite'
   sendHud()
 end
 
@@ -1208,8 +1226,8 @@ end
 local function checkRest()
   local it = items.get(st.rest.id)
   if it and it.standing then return true end
-  stowRod(it and 'Your bank stick was knocked over - the rod is back in your bag.'
-    or 'Your bank stick is gone - the rod is back in your bag.')
+  stowRod(it and 'Bank stick knocked over · rod put away'
+    or 'Bank stick gone · rod put away')
   return false
 end
 
@@ -1286,7 +1304,7 @@ local function lineOut() return st.phase ~= 'off' and st.phase ~= 'ready' end
 -- Why a thing with a state of its own (a can, a part off a car) doesn't go in the backpack, or nil.
 function M.packNo(it)
   if not camp.keeps(it.data) then return nil end
-  if it.data.big then return 'Too big for your backpack' end
+  if it.data.big then return 'Too big for the backpack' end
   local p, kg = P(), items.gearMass(it.data)
   return pockets.full(pockets.load(p) + bag.gearKg(p), kg)
 end
@@ -1337,7 +1355,6 @@ function M.pocket(n, lying)
   M.home()
   if st.lookItem == id then st.lookItem = nil end
   if not lying then
-    st.unhookHeld = false
     setMap('BeamNGFishingRotate', false)
   end
   save()
@@ -1347,8 +1364,8 @@ function M.pocket(n, lying)
   return true
 end
 
--- (where it went: 'Jack and stands: 5', or in the backpack only)
-function M.putWord(name, at) return name .. (at and string.format(': %d', at) or ' in your backpack') end
+-- (where it went: 'Jack and stands: slot 5', or in the backpack only)
+function M.putWord(name, at) return name .. (at and string.format(': slot %d', at) or ' in the backpack') end
 
 -- Z: what's in your hands away, the rod too; E only does and takes.
 function M.putAway()
@@ -1395,8 +1412,9 @@ function M.slot(n)
   end
 end
 
--- (one more thing carried: the keys at the crosshair are learned after a few)
+-- (one more thing carried: both hands are for it, and the keys at the crosshair are learned after a few)
 local function carried()
+  if st.phase == 'ready' then stowRod() end
   if cfg.carries <= M.LEARN_CARRIES then
     cfg.carries = cfg.carries + 1
     saveSettings()
@@ -1409,9 +1427,9 @@ function M.unpocket(n)
   local s = type(n) == 'table' and n or p.hotbar[tonumber(n) or 0]
   local function no(why) st.banner = why sfx.play('fail') sendHud() end
   if not s then return end
-  if not (pl and pl.walking) or pl.boat then return no('Not from in here: on foot') end
+  if not (pl and pl.walking) or pl.boat then return no('On foot only') end
   if lineOut() and not st.rest then return no('Reel in first') end
-  if not items.canSpawn() then return no('It can not be taken out here') end
+  if not items.canSpawn() then return no("Can't be taken out here") end
   if s.kind == 'packed' then
     local e, slot = pockets.get(p, s.id), profile.slotOf(p, 'packed', s.id)
     if not e then return end
@@ -1419,7 +1437,7 @@ function M.unpocket(n)
     pockets.take(p, s.id)
     if not outing.intoHands(e.t) then
       pockets.put(p, slot, e.t)
-      return no('It can not be taken out here')
+      return no("Can't be taken out here")
     end
   else
     local rec, why
@@ -1427,10 +1445,9 @@ function M.unpocket(n)
     if not rec then return no(why) end
     if not outing.intoHands({ kind = 'gear', rec = rec }) then
       profile.take(p, rec.key)
-      return no('It can not be taken out here')
+      return no("Can't be taken out here")
     end
   end
-  if st.phase == 'ready' then stowRod() end            -- (both hands for it)
   M.homeAt(n)
   carried()
   save()
@@ -1439,10 +1456,9 @@ function M.unpocket(n)
   sendHud()
 end
 
--- Let go of what you carry: a fish (or junk, or a bag of ice) with a container under your eyes goes in it, the rest
--- drops where it is.
+-- What you carry put down where you look: a fish (or junk, or a bag of ice) with a container under your eyes goes in it, anything into an open
+-- boot, the rest on the ground.
 local function putDown()
-  st.unhookHeld = false
   local id = items.carried()
   if not id then return end
   local it, target = items.get(id), st.lookItem and items.get(st.lookItem)
@@ -1457,8 +1473,11 @@ local function putDown()
     sendHud()
     return
   end
-  if it and (it.kind == 'fish' or it.kind == 'ice') and target and containers.isBox(target.kind)
-    and onItemEvent('stored', it, st.lookItem) ~= false then
+  local box = it and (it.kind == 'fish' or it.kind == 'ice') and target and containers.isBox(target.kind)
+  if box and profile.wontHold(P(), target.kind, it.kind, it.data) then      -- (the card says why: it goes down beside or on it)
+    it.refusedBy = st.lookItem
+    items.drop()
+  elseif box and onItemEvent('stored', it, st.lookItem) ~= false then
     items.remove(id)
   elseif not outing.letGo(id) then
     items.drop()
@@ -1467,13 +1486,13 @@ local function putDown()
   if sendHud then sendHud() end
 end
 
--- The catch hanging on the line taken off the hook into your hands (the left button pressed on it): carried while
--- the button stays down, across your view, still fighting; let go with your eyes on the cooler and it goes in.
+-- The catch hanging on the line taken off the hook into your hands (a click on it): across your view, still fighting;
+-- put down with your eyes on the cooler it goes in.
 local function unhook()
   local id = freeCatch('hand')
   if not id then return end
   items.pickUp(id, core_camera.getForward(), { x = vec3(0, 1, 0), y = vec3(-1, 0, 0), z = vec3(0, 0, 1) })
-  st.unhookHeld = id
+  M.grip.took(os.clockhp())
   carried()
   stowRod()                                            -- (both hands for the fish: the rod in the bag)
   sfx.play('flap', 0.6)
@@ -1481,62 +1500,77 @@ local function unhook()
   if p and not nearBox(p.pos, 25) then
     local where = coolerWhere(p.pos)
     hint(where and (where .. '.')
-      or 'No cooler here: press its number to take it out, or put the fish in your backpack (Z).', 6)
+      or 'No cooler here. Take it out with its number, or put the fish in your backpack (Z).', 6)
   end
 end
 
--- The left mouse on an item: carry it (held), drop it (let go). The right mouse: throw it. On the bank stick holding
--- the rod: the rod taken out of it (a strike on a bite).
--- (st.press: the item that press is for. Another one that came into your hands meanwhile isn't let go of with it.)
+-- The left mouse on an item: a click takes it, the next one puts it down where you look (grip.lua: the one way for everything). Held, it's work: a tool's,
+-- the jack's. The right mouse: throw it. On the bank stick holding the rod: the rod taken out of it (a strike on a bite).
 function M.grabDown()
   if M.shut() then return end
-  st.press = items.carried()
-  if st.rest and st.lookItem == st.rest.id then takeRod(true) return end
-  if M.hands.press() then sendHud() return end      -- (a tool in hand: at work, not let go of)
+  if st.hauling then outing.haul(false) sendHud() return end
+  local full = items.carried() ~= nil
+  if not full and M.rodOut() then st.forRod = true M.actionDown() return end     -- (the line is out: the button is the reel's, whatever lies there)
+  if not full and st.rest and st.lookItem == st.rest.id then takeRod(true) return end
+  if full and M.grip.soon(os.clockhp()) then return end        -- (a double click)
+  if M.hands.press() then sendHud() return end         -- (a tool in hand: at work, not put down)
   if M.hands.grab(true) then sendHud() return end
-  if items.carried() then return end                   -- (taken out by its number: this press lets it go, on release)
-  if M.sharing.grab() then st.press = true return end  -- (another angler's: asked for; whatever comes of it)
-  if st.lookBoat then                                  -- (the boat: hauled after you while the button's down)
-    if outing.haul(true) and sendHud then sendHud() end
+  if full then
+    if not M.hands.place() then putDown() end
+    sendHud()
+    return
+  end
+  if M.sharing.grab() then return end                  -- (another angler's: asked for; whatever comes of it)
+  if st.lookBoat then                                  -- (the boat: hauled after you till the next click)
+    outing.haul(true)
+    sendHud()
     return
   end
   local look = st.lookItem and items.get(st.lookItem)
   if look and containers.isBox(look.kind) and not containers.liftable(look.mass) then
-    st.banner = string.format('Too heavy to lift (%s): empty it first', weightText(look.mass))
+    st.banner = string.format('Too heavy to lift (%s): empty first', weightText(look.mass))
     sfx.play('fail')
     if sendHud then sendHud() end
     return
   end
   if not look and outing.grab() then                   -- (out of a car's boot, as off the ground)
-    st.press = items.carried()
+    M.grip.took(os.clockhp())
+    st.took = items.carried()
     carried()
     return
   end
   if M.hands.grabThing(st.lookItem) then sendHud() return end
   if st.lookItem and M.campsite.grab(st.lookItem) then return end   -- (a burning bowl, a pitched tent: not lifted)
   if st.lookItem and items.pickUp(st.lookItem) then
-    st.press = st.lookItem
+    M.grip.took(os.clockhp())
+    st.took = st.lookItem
     carried()
     sfx.play('tick', 0.5)
     if sendHud then sendHud() end
   end
 end
 
+-- (the button up: the end of what was held, and never of what's in your hands)
 function M.grabUp()
   M.trip.touched()
+  if st.forRod then st.forRod = nil M.actionUp() return end
   if st.takeHeld then st.takeHeld, st.reeling = nil, false end   -- (the press that took the rod and struck, let go)
-  if st.hauling then outing.haul(false) sendHud() return end
-  if M.hands.grab(false) then sendHud() return end
-  if M.hands.release() then sendHud() return end
-  local id, on = items.carried(), st.press
-  st.press = nil
-  if id and (on == true or on == id or st.unhookHeld == id) then putDown() end
+  if st.took and M.grip.habit(os.clockhp()) and items.carried() == st.took and not cfg.shownHandsHint then
+    cfg.shownHandsHint = true
+    saveSettings()
+    hint('No need to hold the button: click again to put down.', 6)
+  end
+  st.took = nil
+  if M.hands.grab(false) or M.hands.release() then sendHud() end
 end
+
+-- The rod in your hands with the line out: the left button is its own.
+function M.rodOut() return st.phase ~= 'off' and st.phase ~= 'ready' and not st.rest end
 
 function M.throw()
   if not items.carried() then return end
-  if M.hands.held() then putDown() return end       -- (a tool is put down, not thrown)
-  st.unhookHeld = false
+  -- (a tool whose work the left button is: this one puts it down. A part, a tool heaved at an open boot: it's in there, or beside the car, with a word why)
+  if M.hands.works() or M.hands.held() and outing.intoCar(items.carried(), true) then putDown() return end
   items.drop(core_camera.getForward():normalized())
   setMap('BeamNGFishingRotate', false)
   sfx.play('cast', 0.5, 1.2)
@@ -1632,7 +1666,7 @@ local function campUse(id, it)
     return true
   elseif it.kind == 'trap' then
     if it.wet and not carrying then
-      st.banner = 'Pull it out of the water first: hold the left mouse on it'
+      st.banner = 'Pull it out of the water first (left mouse)'
       sfx.play('fail')
       sendHud()
       return true
@@ -1644,7 +1678,7 @@ local function campUse(id, it)
       if profile.bait(pr).id == 'none' then pr.bait = 'minnow' end   -- (a bare hook: baited)
       save()
       sfx.play('flap', 0.5)
-      st.banner = string.format('%d live minnow%s in your bag (%d)', n, n == 1 and '' or 's', pr.baits.minnow)
+      st.banner = string.format('+%d live minnow%s · %d in the backpack', n, n == 1 and '' or 's', pr.baits.minnow)
       outing.note('minnow')
       sendHud()
       return true
@@ -1659,7 +1693,7 @@ end
 function M.takeable(id)
   local it = id and id ~= items.carried() and items.get(id)
   if not it or it.hanging then return false end
-  for _, k in ipairs(M.itemKeys(id, false) or {}) do if k.key == 'E' and k.text == 'Take' then return true end end
+  for _, k in ipairs(M.itemKeys(id, false) or {}) do if k.key == 'E' and k.text == M.grip.PACK then return true end end
   return false
 end
 
@@ -1690,7 +1724,7 @@ function M.take()
   if held then
     if M.takeable(st.lookItem) then M.pocket(nil, st.lookItem) return end      -- (your hands stay as they are)
     if camp.gear(it.kind) and campUse(id, it) then return end
-    hint('Z puts it away.', 3)                         -- (E did that once)
+    hint('Z: put away', 3)                         -- (E did that once)
     return
   end
   if containers.isBox(it.kind) then
@@ -1755,7 +1789,7 @@ function M.actionDown()
     local p = player()
     if not p then return end
     if p.speed > (p.boat and boat.TROLL_MAX or M.MAX_SPEED) then
-      message(p.boat and 'Slow down first.' or 'Stop first.', 2, true)
+      message(p.boat and 'Slow down first' or 'Stop first', 2, true)
       return
     end
     setPhase('charging')
@@ -1784,18 +1818,13 @@ function M.cancel()
   elseif ph == 'landing' then
     local junk = st.catch and st.catch.junk
     freeCatch('release')                               -- let go: back in the water, if over it
-    message(junk and 'You dropped it.' or 'You let it go.', 2, true)
+    message(junk and 'Dropped' or 'Released', 2, true)
   end
 end
 
 function M.actionUp()
   st.takeHeld = nil
   M.trip.touched()
-  if st.unhookHeld then                                -- (the press that took the fish off the hook, let go)
-    if st.unhookHeld == items.carried() then putDown() end
-    st.unhookHeld = nil
-    return
-  end
   if st.phase == 'charging' then
     if menuOpen then setPhase('ready') return end
     cast(st.power or 0)
@@ -1894,7 +1923,7 @@ local function finishDig()
   rememberGeo(s)                                       -- (found again after BeamNG.Earth moves its origin)
   bank = nil
   sfx.play('tick')
-  st.banner = string.format('%d earthworm%s - %d in your bag', n, n == 1 and '' or 's', pr.baits.worm)
+  st.banner = string.format('+%d earthworm%s · %d in the backpack', n, n == 1 and '' or 's', pr.baits.worm)
   outing.note('dug')
   if sendHud then sendHud() end
 end
@@ -1903,7 +1932,7 @@ end
 local function updateDig(dt, p)
   if not dig.active then return end
   if p.speed > 1.0 or not ground or (ground.pos - dig.at):length() > 0.6 then
-    stopDig(dig.kind == 'sticks' and 'You stopped gathering' or 'You stopped digging')
+    stopDig(dig.kind == 'sticks' and 'Gathering stopped' or 'Digging stopped')
     return
   end
   dig.t = dig.t + dt
@@ -1934,9 +1963,9 @@ function M.digUp()
 end
 
 -- Every key and button that's held counts as let go of: a menu came up, you sat down in a car, another window has the keys now, and the
--- release may never be heard. Nothing is dropped, cast or struck by it: what's in your hands stays there.
+-- release may never be heard. Nothing is dropped, cast or struck by it: what's in your hands stays there; the boat isn't hauled any more.
 function M.unpress()
-  st.press, st.unhookHeld, st.takeHeld, st.reeling = nil, nil, nil, false
+  st.forRod, st.took, st.takeHeld, st.reeling = nil, nil, nil, false
   if st.phase == 'charging' then setPhase('ready') end
   if st.hauling then outing.haul(false) end
   if dig.active then stopDig() end
@@ -2106,7 +2135,7 @@ local function openMap(dt)
   if M.mapT > 0 or menuOpen then return end
   M.mapT = nil
   local bm = rawget(_G, 'freeroam_bigMapMode')
-  if not (bm and bm.enterBigMap and pcall(bm.enterBigMap, { instant = true })) then message('No map here.', 3) end
+  if not (bm and bm.enterBigMap and pcall(bm.enterBigMap, { instant = true })) then message('No map here', 3) end
 end
 
 -- The menu tells us it opened / closed (its onMounted / onUnmounted). The game runs on behind it.
@@ -2137,7 +2166,7 @@ local function shutWhy(what)
   if site and mk.dist then
     return string.format('%s at a market: %s, %s', what, site.name, market.where(mk.dist, mk.dx, mk.dy))
   end
-  return what .. (stalls.searching() and ' at a market: looking for one near you' or ' at a market')
+  return what .. (stalls.searching() and ' at a market · searching for one nearby' or ' at a market')
 end
 
 -- Sell the i-th catch in a container (kind; nil: the cooler): at a market's stall, from the container there; or
@@ -2157,7 +2186,7 @@ function M.uiSellItem(id)
   for _, s in ipairs(sellables()) do
     if (s.src == 'item' or s.src == 'car' or s.src == 'pack') and tostring(s.id) == tostring(id) then return after(sellOne(s) ~= nil, 'Nothing to sell', 'sell') end
   end
-  return after(false, 'Bring it to the stall')
+  return after(false, 'Too far from the stall')
 end
 
 -- Sell everything that can be sold here (kind: from that container only; golden ones too unless keepGold).
@@ -2173,7 +2202,7 @@ function M.uiSellAll(keepGold, kind)
   end)
   local n = 0
   for _, s in ipairs(list) do if sellOne(s) then n = n + 1 end end
-  return after(n > 0, mk.at and 'Nothing here to sell: bring the cooler to the stall' or shopHow() == 'pump' and 'Fish goes at a market' or 'Nothing to sell', 'sell')
+  return after(n > 0, mk.at and 'Nothing to sell · bring the cooler to the stall' or shopHow() == 'pump' and 'Fish sells only at markets' or 'Nothing to sell', 'sell')
 end
 
 -- (on foot a rod, a bait pack, a bag of ice or camp gear bought is set down in front of you, or at the stall: taken
@@ -2200,7 +2229,7 @@ function M.uiBuy(kind, id, into)
     local ok, res = camp.buy(p, id, toWorld)
     if ok and toWorld and res then
       local at, dir = buyPoint()
-      if setDown(res, at, dir) then st.banner = at and 'Bought: set down at the stall' or 'Bought: it is at your feet' end
+      if setDown(res, at, dir) then st.banner = at and 'Bought · at the stall' or 'Bought · at your feet' end
     end
     return after(ok, res, 'sell')
   end
@@ -2210,11 +2239,11 @@ function M.uiBuy(kind, id, into)
   if ok and toWorld and res then
     local at, dir = buyPoint()
     if setDown(res, at, dir) then
-      st.banner = kind == 'ice' and ('Bought: the ice is at ' .. (at and 'the stall' or 'your feet') .. ' - drop it on the cooler')
-        or (at and 'Bought: set down at the stall - take it with E' or 'Bought: it is at your feet - take it with E')
+      st.banner = kind == 'ice' and ('Bought · ice at ' .. (at and 'the stall' or 'your feet') .. ' · put it in the cooler')
+        or (at and 'Bought · at the stall · E: put away' or 'Bought · at your feet · E: put away')
     end
   end
-  if ok and kind == 'box' and M.bringBox(id) then st.banner = 'Bought: the ' .. boxName(id) .. ' is beside you' end
+  if ok and kind == 'box' and M.bringBox(id) then st.banner = 'Bought · ' .. boxName(id) .. ' at your feet' end
   if ok and kind == 'cooler' then weighBox('cooler') end
   return after(ok, res, 'sell')
 end
@@ -2225,22 +2254,22 @@ function M.uiGps()
   if not (api and site and site.lat) then return after(false, 'No GPS here') end
   local ok = api.gpsSet(site.slat or site.lat, site.slon or site.lon, site.name)
   if ok then st.banner = 'GPS: ' .. site.name end
-  return after(ok == true, 'The GPS could not plan it')
+  return after(ok == true, 'No route found')
 end
 
 function M.uiEquipRod(id)
-  if st.rest then return after(false, 'Your rod is in its rest') end
+  if st.rest then return after(false, 'Rod on the bank stick') end
   if st.phase ~= 'off' and st.phase ~= 'ready' then return after(false, 'Reel in first') end
-  return after(profile.equipRod(P(), id), 'Not yours yet')
+  return after(profile.equipRod(P(), id), 'Not yours')
 end
 
 -- Camp gear from the bag set down at your feet (on foot).
 function M.uiSetDownCamp(id)
   local walker = player()
-  if not (walker and walker.walking and items.canSpawn()) then return after(false, 'Walk first (F) to set it down') end
+  if not (walker and walker.walking and items.canSpawn()) then return after(false, 'On foot only: get out (F)') end
   local rec, why = camp.setDown(P(), id)
   if not rec then return after(false, why) end
-  if setDown(rec) then st.banner = camp.gear(id).name .. ' set down at your feet' end
+  if setDown(rec) then st.banner = camp.gear(id).name .. ' put down' end
   return after(true)
 end
 
@@ -2302,7 +2331,7 @@ function M.adjustDrag(dir)
   if math.abs(now - before) < 1e-6 then sfx.play('tick', 0.4) return end   -- (at the end of its travel)
   profile.setDrag(P(), profile.rod(P()).id, now)
   sfx.play('click', 0.6, now > before and 1.25 or 0.8)
-  st.banner = string.format('Drag %d %%%s', math.floor(now * 100 + 0.5), fight.dragTight(now, f.stick) and ' - tight' or '')
+  st.banner = string.format('Drag %d %%%s', math.floor(now * 100 + 0.5), fight.dragTight(now, f.stick) and ' · tight' or '')
   sendHud()
 end
 
@@ -2352,7 +2381,7 @@ end
 -- A bag of ice from your bag set down at your feet (to carry to the cooler).
 function M.uiIceDown()
   local walker = player()
-  if not (walker and walker.walking and items.canSpawn()) then return after(false, 'Walk first (F) to set it down') end
+  if not (walker and walker.walking and items.canSpawn()) then return after(false, 'On foot only: get out (F)') end
   local rec, why = profile.drop(P(), 'ice')
   if rec then setDown(rec) end
   return after(rec ~= nil, why)
@@ -2410,7 +2439,7 @@ end
 -- Pin where the player stands (named after the place there, on BeamNG.Earth).
 function M.uiPinHere()
   local here = standing()
-  if not here then return after(false, 'Nowhere to pin') end
+  if not here then return after(false, 'No spot to save here') end
   local api = earthHas('place')
   local place = api and api.place()
   if place then
@@ -2429,10 +2458,10 @@ function M.uiUnpin(id) return after(spots.unpin(P(), id), 'No such spot') end
 function M.uiGpsTo(id)
   local s = spots.find(P(), id)
   local api = earthHas('gps')
-  if not (s and s.lat and api) then return after(false, 'The GPS needs BeamNG.Earth') end
+  if not (s and s.lat and api) then return after(false, 'GPS works only on BeamNG.Earth') end
   local ok, why = api.gpsSet(s.lat, s.lon, s.name)
-  if ok then st.banner = 'GPS: ' .. (s.name or 'your spot') end
-  return after(ok == true, why or 'The GPS has no route there')
+  if ok then st.banner = 'GPS: ' .. (s.name or 'saved spot') end
+  return after(ok == true, why or 'No route found')
 end
 
 -- (and to a market in the phone's list)
@@ -2532,7 +2561,7 @@ local function profileView(err)
       rig = tackle.terminal(b) }
   end
   for _, c in ipairs(gear.COOLERS) do
-    local keep = not c.temp and 'no ice: as warm as the air'
+    local keep = not c.temp and 'no ice, air temperature'
       or string.format('with ice %d °C: keeps %dx longer', c.temp,
         math.floor(freshness.rate(20) / freshness.rate(c.temp) + 0.5))
     out.coolers[#out.coolers + 1] = { level = c.level, name = c.name, cap = c.cap, maxFish = c.maxFish,
@@ -2574,8 +2603,8 @@ local function profileView(err)
     if stall and #list > 0 then                        -- (at a market, one away from the stall: how to sell from it)
       local here, d = boxAtStall(stall, kind)
       if not here then
-        b.stallNote = d and string.format('%d m from the stall: bring it within %d m to sell from it',
-          math.floor(d + 0.5), market.SELL_RADIUS) or 'Not out: set it down by the stall to sell from it'
+        b.stallNote = d and string.format('%d m from the stall: bring it within %d m to sell',
+          math.floor(d + 0.5), market.SELL_RADIUS) or 'Not out: put it down by the stall to sell'
       end
     end
     local qs = quotes[kind] or {}
@@ -2612,6 +2641,7 @@ local function profileView(err)
         grade = o.grade, mult = o.mult, tier = o.tier }
     end
   end
+  out.each = cfg.each ~= false
   out.modCars, out.remoteShop, out.road, out.roadHard = cfg.modCars, cfg.remoteShop, cfg.road and cfg.chosen, cfg.roadHard
   out.shopBoxes = {}
   for _, b in ipairs(gear.BOXES) do
@@ -2697,7 +2727,7 @@ local function movedOff(dt, p)
     st.moveClick = M.MOVE_CLICK_S
     sfx.play('click', 0.5, 1.5)
   end
-  st.moveWarn = (p.boat and 'Slow down or the line comes in') or st.phase == 'hooked' and "Stand still or you'll lose it" or 'Stand still or the line comes in'
+  st.moveWarn = (p.boat and 'Slow down or the line comes in') or st.phase == 'hooked' and "Stand still or you'll lose the fish" or 'Stand still or the line comes in'
   return st.moveT >= M.MOVE_GRACE_S
 end
 
@@ -2770,7 +2800,7 @@ local function refreshBite(dt)
     if not cfg.shownLightHint then
       cfg.shownLightHint = true
       saveSettings()
-      hint('Light on the water: night fish come to it, and bite sooner.', 6)
+      hint('Light on the water attracts night fish: they bite sooner.', 6)
     end
   end
   local a = species.activity(biteCtx())
@@ -2822,8 +2852,8 @@ function M.towLine(dt, p)
     st.towCheck = 0.2
     local w = probe(x, y)
     if not w then
-      reelIn('Too shallow behind you - the line is in.')
-      st.banner = 'Too shallow behind you - the line is in'
+      reelIn('Too shallow · line reeled in')
+      st.banner = 'Too shallow · line reeled in'
       sfx.play('click')
       return
     end
@@ -2870,7 +2900,7 @@ local function updateWater(dt, p)
         if st.rest then
           bell(1)
           st.bellAt = camp.BELL_EVERY_S
-          st.banner = 'The bell! A bite on your rod'
+          st.banner = 'Bell: a bite on your rod!'
         end
         visuals.effect('splash', vec3(st.spot.x, st.spot.y, st.spot.z), 0.45)
         visuals.effect('ripple', vec3(st.spot.x, st.spot.y, st.spot.z), 0.8)
@@ -2903,7 +2933,7 @@ local function updateWater(dt, p)
       save()
       setPhase('waiting')
       scheduleBite()
-      st.banner = lure and 'Missed it - it let go of the lure' or 'Missed it - it took the bait'
+      st.banner = lure and 'Missed · the fish let go of the lure' or 'Missed · bait taken'
       message(st.banner .. '.', 3)
       sfx.play('fail')
     end
@@ -2965,12 +2995,12 @@ local function updateFight(dt, p)
   st.lastDist = f.dist
   st.lineIn = dt > 0 and math.max(0, moved / dt) or 0  -- (m/s of line wound in: the handle goes round with it)
   if r == 'landed' then land()
-  elseif r == 'snapped' then sfx.play('snap') lose('Snap! The line broke - let go of the reel when it runs.', true)
+  elseif r == 'snapped' then sfx.play('snap') lose('Line snapped · let go of the button when the fish runs', true)
   elseif r == 'spooled' then                           -- (much too big for the tackle: said, with what it holds)
     sfx.play('snap')
-    lose('It took all your line. ' .. (f.held < 0.6 and string.format('%s was too much for tackle that holds %s.', M.weightRound(f.fish.kg),
-      M.weightRound(gear.holdsKg(profile.setup(P(), st.rest and st.rest.rod).strength))) or 'Gone.'), true)
-  elseif r == 'escaped' then lose('The line went slack and it threw the hook.') end
+    lose('Line ran out · ' .. (f.held < 0.6 and string.format('fish %s, tackle holds %s', M.weightRound(f.fish.kg),
+      M.weightRound(gear.holdsKg(profile.setup(P(), st.rest and st.rest.rod).strength))) or 'fish lost'), true)
+  elseif r == 'escaped' then lose('Slack line · fish lost') end
 end
 
 -- The air's temperature (°C): BeamNG.Earth's weather where it has it, else the game's, else a mild day.
@@ -3100,9 +3130,9 @@ local function onUpdate(dtReal, dtSim)
   M.barThere(walking)
   M.heedFocus()
   -- the game's vehicle triggers (doors, the boot) switch off while the mouse is locked: ours is a look-round lock
-  -- with the cursor at the centre, so they stay on (aimed at the screen's middle)
-  local vt = rawget(_G, 'core_vehicleTriggers')
-  if mouseLocked and vt and vt.state and vt.state.mouseLocked and vt.onMouseLocked then pcall(vt.onMouseLocked, false) end
+  -- with the cursor at the centre, so they stay on (aimed at the screen's middle). With something in your hands they're
+  -- off: a click on a door's handle puts it down, as anywhere, and E opens the door.
+  M.handles(walking and items.carried() ~= nil)
   -- the items: what the eyes rest on, the one carried (on foot); the landed fish (always: one in a car's boot flops
   -- too, and goes into a cooler it lands on)
   local camPos, camFwd = core_camera.getPosition(), core_camera.getForward():normalized()
@@ -3129,10 +3159,10 @@ local function onUpdate(dtReal, dtSim)
         if st.phase == 'off' then sendHud(walker) end       -- (the label at the crosshair at once)
       end
     end
-    -- (not while a fish is on: the left mouse reels then, whatever's looked at; but kept for the press that took
-    -- the rod from its rest, so it hears that press let go)
+    -- (not while a fish is on: the left mouse reels then, whatever's looked at; but kept for the press that began
+    -- here, so it's heard let go)
     local grab = (M.hands.looking() ~= nil or st.lookItem ~= nil or st.lookMarket ~= nil or st.lookTheirs ~= nil or items.carried() ~= nil or st.lookBoat == true or outing.seenAt ~= nil) and not menuOpen
-      and (st.phase ~= 'hooked' or st.takeHeld == true or items.carried() ~= nil)
+      and (st.phase ~= 'hooked' or st.takeHeld == true or items.carried() ~= nil) or st.forRod == true
     if grab ~= (maps.BeamNGFishingGrab or false) then
       if grab then setMap('BeamNGFishingGrab', false) end   -- (pushed again: on top of the rod's map)
       setMap('BeamNGFishingGrab', grab)
@@ -3172,7 +3202,7 @@ local function onUpdate(dtReal, dtSim)
   M.torch.update(dtReal, { eye = camPos, fwd = camFwd, walking = walking and not (commands and commands.isFreeCamera and commands.isFreeCamera()), strength = M.lampStrength() })
   if walking and not M.torch.on and not M.lampTold and M.dark() then   -- (the first time it's dark)
     M.lampTold = true
-    hint('Dark? You have a lamp of your own: N.', 7)
+    hint('Too dark? Turn on your lamp: N', 7)
   end
   if M.phoneUp and menuOpen then phone.update(dtReal) end
   if M.mapT then openMap(dtReal) end
@@ -3190,13 +3220,13 @@ local function onUpdate(dtReal, dtSim)
   if not walking then
     if st.rest then                                    -- (in a car: the line in, the rod left in its rest)
       if lineOut() then
-        reelIn('You left your rod - the line is in.')
-        st.banner = 'You left your rod - the line is in'
+        reelIn('Too far from the rod · line reeled in')
+        st.banner = 'Too far from the rod · line reeled in'
       end
       return
     end
     -- in a car (or the free camera): the rod goes away
-    stowRod(st.phase == 'hooked' and 'You let go of the rod and the fish got away.' or nil)
+    stowRod(st.phase == 'hooked' and 'Rod put away · fish lost' or nil)
     return
   end
   local api = earthHas('rebase')
@@ -3236,7 +3266,7 @@ local function onUpdate(dtReal, dtSim)
         visuals.effect('ripple', vec3(st.spot.x, st.spot.y, st.spot.z), 0.6)
         visuals.effect('splash', vec3(st.spot.x, st.spot.y, st.spot.z), 0.3)
       else
-        local text = st.why == 'shallow' and 'Too shallow there - cast further out' or 'That landed on dry land'
+        local text = st.why == 'shallow' and 'Too shallow · cast farther out' or 'Landed on dry land'
         clearLine()
         st.result = { lost = false, text = text }
         setPhase('result')
@@ -3248,17 +3278,17 @@ local function onUpdate(dtReal, dtSim)
   elseif st.phase == 'waiting' or st.phase == 'nibble' or st.phase == 'bite' then
     if st.rest then                                    -- (the hands free: walk about, but not far)
       if (restDist(p) or 0) > camp.REST_LEASH_M then
-        reelIn('You walked away from your rod - the line is in.')
-        st.banner = 'You walked away from your rod - the line is in'
+        reelIn('Too far from the rod · line reeled in')
+        st.banner = 'Too far from the rod · line reeled in'
       else
         updateWater(dt, p)
       end
     elseif movedOff(dt, p) then
-      reelIn('You moved off - line reeled in.')
-      st.banner = 'You moved off - line reeled in'
+      reelIn('You moved · line reeled in')
+      st.banner = 'You moved · line reeled in'
     else updateWater(dt, p) end
   elseif st.phase == 'hooked' then
-    if movedOff(dt, p) then lose('You moved off and the fish got away.')
+    if movedOff(dt, p) then lose('You moved · fish lost')
     else updateFight(dt, p) end
   elseif st.phase == 'landing' then
     -- on the line until taken off by hand; a while on, it may wriggle off the hook (junk doesn't)
@@ -3266,7 +3296,7 @@ local function onUpdate(dtReal, dtSim)
     if st.catch and not st.catch.junk and st.t > M.HANG_GRACE_S and rand() < M.SLIP_PER_S * fight * dt then
       local name = st.catch.name
       freeCatch('slip')
-      message(name .. ' wriggled off the hook!', 3, true)
+      message(name .. ' got off the hook', 3, true)
     end
   elseif st.phase == 'result' then
     if st.t >= M.RESULT_S then reelIn() end
@@ -3634,40 +3664,47 @@ end
 -- (light it, put it out), the trap (pull it in on its cord, take the minnows out).
 local function campKeys(id, it)
   local keys = {}
-  local carry = { key = 'LMB', text = 'Hold: carry' }
+  local carry = { key = 'LMB', text = M.grip.TAKE }
+  local pack = { key = 'E', text = M.grip.PACK }
   if it.kind == 'rest' then
     if st.rest and st.rest.id == id then
-      keys[1] = { key = 'LMB', text = st.phase == 'bite' and 'Strike!' or 'Take the rod' }
+      keys[1] = { key = 'LMB', text = st.phase == 'bite' and 'Strike!' or 'Take rod' }
     elseif st.phase ~= 'off' and not st.rest then      -- (the rod in hand: into the stick when it stands, line still)
       keys[1] = carry
       if it.standing and (st.phase == 'ready' or st.phase == 'waiting' or st.phase == 'nibble') then
-        keys[2] = { key = 'E', text = 'Set your rod in it' }
+        keys[2] = { key = 'E', text = 'Place rod' }
       end
     else
-      keys[1], keys[2] = carry, { key = 'E', text = 'Take' }
+      keys[1], keys[2] = carry, pack
     end
   elseif it.kind == 'lantern' then
-    keys[1], keys[2] = carry, { key = 'E', text = it.data.lit and 'Put it out' or 'Light it' }
+    keys[1], keys[2] = carry, { key = 'E', text = it.data.lit and 'Put out' or 'Light' }
   elseif it.kind == 'trap' then
     if it.wet then
-      keys[1] = { key = 'LMB', text = 'Hold: pull it in' }
+      keys[1] = { key = 'LMB', text = 'Pull in' }
     else
       local full = (tonumber(it.data.minnows) or 0) > 0
-      keys[1], keys[2] = carry, { key = 'E', text = full and 'Take the minnows' or 'Take' }
+      keys[1], keys[2] = carry, { key = 'E', text = full and 'Take minnows' or M.grip.PACK }
     end
   elseif it.kind == 'boat' then
-    keys[1], keys[2] = carry, { key = 'E', text = outing.canInflate(player()) and 'Pump it up' or 'Take' }
-  else keys[1], keys[2] = carry, { key = 'E', text = 'Take' } end      -- (a thing with no use of its own: trip mode's finds)
+    keys[1], keys[2] = carry, { key = 'E', text = outing.canInflate(player()) and 'Inflate' or M.grip.PACK }
+  else keys[1], keys[2] = carry, pack end      -- (a thing with no use of its own: trip mode's finds)
   return keys
+end
+
+-- What a click does with the thing in your hands: into the car you look into, or down.
+function M.downWord(id)
+  local car = outing.intoCar(id)
+  return car and M.grip.put('in the ' .. car) or M.grip.DOWN
 end
 
 -- What your hands can do with anything they hold (a tool has keys of its own).
 function M.handKeys(it)
   local keys = {}
-  if not M.packNo(it) then keys[1] = { key = 'Z', text = 'Put it away' } end
-  if cfg.mouseLook then keys[#keys + 1] = { key = 'RMB', text = 'Throw' } end     -- (else that button looks round)
+  if not M.packNo(it) then keys[1] = { key = 'Z', text = 'Put away' } end
+  keys[#keys + 1] = { key = 'RMB', text = M.grip.THROW }
   keys[#keys + 1] = { key = 'R', text = '+ mouse: turn', extra = true }
-  keys[#keys + 1] = { key = 'MW', text = 'nearer / farther', extra = true }
+  keys[#keys + 1] = { key = 'MW', text = 'Nearer / farther', extra = true }
   return keys
 end
 
@@ -3679,11 +3716,14 @@ function M.itemKeys(id, carrying)
   local own = M.hands.keys(id, carrying, st.lookItem) or M.campsite.keys(id, carrying, st.lookItem)
   if own then
     -- (held over the fire, the reactor: what else your hands can do with it, in small)
-    if carrying and not M.hands.held() then
+    if carrying and not M.hands.works() then
       local has = {}
       for _, k in ipairs(own) do has[k.key] = true end
-      if not has.LMB then own[#own + 1] = { key = 'LMB', text = 'Let go' } end
-      for _, k in ipairs(M.handKeys(it)) do if not has[k.key] then k.extra = true own[#own + 1] = k end end
+      if not has.LMB then own[#own + 1] = { key = 'LMB', text = M.downWord(id) } end
+      local tool = M.hands.held() ~= nil                 -- (one that isn't turned)
+      for _, k in ipairs(M.handKeys(it)) do
+        if not (has[k.key] or tool and (k.key == 'R' or k.key == 'MW')) then k.extra = not tool or nil own[#own + 1] = k end
+      end
     end
     return own
   end
@@ -3694,28 +3734,28 @@ function M.itemKeys(id, carrying)
     local under = st.lookItem and items.get(st.lookItem)
     local into = (it.kind == 'fish' or it.kind == 'ice') and under and containers.isBox(under.kind)
     local no = into and profile.wontHold(P(), under.kind, it.kind, it.data)
-    keys[#keys + 1] = { key = 'LMB', text = into and not no and ('Let go: into the ' .. boxName(under.kind)) or 'Let go' }
+    keys[#keys + 1] = { key = 'LMB', text = into and not no and M.grip.put('in the ' .. boxName(under.kind)) or M.downWord(id) }
     if no then keys[#keys + 1] = { key = '', text = M.storeWord(no, boxName(under.kind)) } end
     for _, k in ipairs(M.handKeys(it)) do keys[#keys + 1] = k end
   elseif containers.isBox(it.kind) and not containers.liftable(it.mass) then
-    keys[#keys + 1] = { key = '', text = 'Too heavy to lift: empty it first' }
+    keys[#keys + 1] = { key = '', text = 'Too heavy to lift: empty first' }
   else
-    keys[#keys + 1] = { key = 'LMB', text = 'Hold: carry' }
+    keys[#keys + 1] = { key = 'LMB', text = M.grip.TAKE }
   end
   if carrying and it.kind == 'reel' and st.lookItem and (items.get(st.lookItem) or {}).kind == 'rod' then
-    keys[#keys + 1] = { key = 'E', text = 'Put it on the ' .. M.itemLabel(st.lookItem) }
-  elseif not carrying and (it.kind == 'fish' and not it.hanging or it.kind == 'rod' or it.kind == 'reel' or it.kind == 'pack' or it.kind == 'ice') then keys[#keys + 1] = { key = 'E', text = 'Take' }
+    keys[#keys + 1] = { key = 'E', text = 'Put on ' .. M.itemLabel(st.lookItem) }
+  elseif not carrying and (it.kind == 'fish' and not it.hanging or it.kind == 'rod' or it.kind == 'reel' or it.kind == 'pack' or it.kind == 'ice') then keys[#keys + 1] = { key = 'E', text = M.grip.PACK }
   elseif camp.gear(it.kind) then                       -- (carried camp gear: what it does in your hands)
-    local does = it.kind == 'trap' and (tonumber(it.data.minnows) or 0) > 0 and 'Take the minnows' or it.kind == 'boat' and outing.canInflate(player()) and 'Pump it up'
-      or it.kind == 'lantern' and (it.data.lit and 'Put it out' or 'Light it')
+    local does = it.kind == 'trap' and (tonumber(it.data.minnows) or 0) > 0 and 'Take minnows' or it.kind == 'boat' and outing.canInflate(player()) and 'Inflate'
+      or it.kind == 'lantern' and (it.data.lit and 'Put out' or 'Light')
     if does then keys[#keys + 1] = { key = 'E', text = does } end
   elseif (it.kind == 'cooler' or it.kind == 'freezer') and not carrying then
     keys[#keys + 1] = { key = 'E', text = 'Open' }
   elseif (it.kind == 'keepnet' or it.kind == 'livewell') and not carrying then
-    if #profile.contents(P(), it.kind) > 0 then keys[#keys + 1] = { key = 'E', text = 'Take a fish out' } end
+    if #profile.contents(P(), it.kind) > 0 then keys[#keys + 1] = { key = 'E', text = 'Take out a fish' } end
   end
   if learning and it.kind == 'fish' and carrying and not (st.lookItem and items.get(st.lookItem)) then
-    keys[#keys + 1] = { key = '', text = 'Look at the cooler to put it in', extra = true }
+    keys[#keys + 1] = { key = '', text = 'Look at the cooler to put the fish in', extra = true }
   end
   return keys
 end
@@ -3737,8 +3777,8 @@ function M.itemInfo(id)
     local spec, n = profile.boxSpec(pr, it.kind), #profile.contents(pr, it.kind)
     local parts = { M.loadText(profile.boxLoad(pr, it.kind), spec.cap), n == 1 and '1 fish' or (n .. ' fish') }
     local air = airTemp()
-    if containers.keepsAlive(spec, items.wet(id)) then parts[#parts + 1] = 'keeps them alive'
-    elseif it.kind == 'keepnet' then parts[#parts + 1] = 'set it in the water'
+    if containers.keepsAlive(spec, items.wet(id)) then parts[#parts + 1] = 'keeps fish alive'
+    elseif it.kind == 'keepnet' then parts[#parts + 1] = 'keeps fish alive in water'
     else
       parts[#parts + 1] = string.format('%d °C', math.floor(containers.temp(spec, pr.boxes.cooler, air) + 0.5))
       local left = it.kind == 'cooler' and containers.iceLeft(pr.boxes.cooler, air)
@@ -3763,16 +3803,16 @@ function M.itemInfo(id)
     local detail
     if it.kind == 'rest' then
       local r = st.rest and st.rest.id == id and gear.rod(st.rest.rod)
-      detail = r and (r.name .. (st.phase == 'bite' and ' - a bite!' or '')) or (it.standing and 'Empty' or nil)
+      detail = r and (r.name .. (st.phase == 'bite' and ' · bite!' or '')) or (it.standing and 'Empty' or nil)
     elseif it.kind == 'boat' then
       local kg = weightText(g.mass):gsub('%.0+ ', ' ')
-      detail = outing.canInflate(player()) and kg or (kg .. ' · take it to the water')
+      detail = outing.canInflate(player()) and kg or (kg .. ' · inflate at the water')
     elseif it.kind == 'lantern' then
       detail = d.lit and 'Lit' or 'Out'
     elseif it.kind == 'trap' then
       local n = tonumber(d.minnows) or 0
-      detail = n > 0 and string.format('%d minnow%s in it', n, n == 1 and '' or 's')
-        or (it.wet and 'Fishing' or 'Empty')
+      detail = n > 0 and string.format('%d minnow%s', n, n == 1 and '' or 's')
+        or (it.wet and 'In the water' or 'Empty')
     end
     return { name = g.name, detail = M.campsite.detail(id) or detail }
   end
@@ -3797,7 +3837,7 @@ local function hudState(p)
     if items.carried() and M.takeable(st.lookItem) then           -- (E takes that too, whatever you hold)
       local free = true
       for _, k in ipairs(s.itemKeys or {}) do if k.key == 'E' then free = false end end
-      if free then s.itemKeys = s.itemKeys or {} table.insert(s.itemKeys, { key = 'E', text = 'Take: ' .. M.itemLabel(st.lookItem) }) end
+      if free then s.itemKeys = s.itemKeys or {} table.insert(s.itemKeys, { key = 'E', text = M.grip.PACK .. ': ' .. M.itemLabel(st.lookItem) }) end
     end
   elseif st.lookMarket then                            -- a market's stall: the same card as an item's
     local site = st.lookMarket
@@ -3810,15 +3850,15 @@ local function hudState(p)
     s.itemKeys = { { key = 'E', text = 'Sell & buy' } }
   elseif ground and ground.kind == 'sticks' then       -- sticks under the trees
     s.look = 'Fallen sticks'
-    local detail = ground.ok and 'Wood for a fire'
-      or string.format('Cleared - more in %d min', math.max(1, math.ceil((ground.wait or 0) / 60)))
+    local detail = ground.ok and 'Firewood'
+      or string.format('Empty · more in %d min', math.max(1, math.ceil((ground.wait or 0) / 60)))
     if dig.active then detail = string.format('Gathering... %d %%', math.floor(100 * dig.t / dig.secs)) end
     s.target = { name = s.look, detail = detail }
     s.itemKeys = ground.ok and { { key = 'LMB', act = 'beamngFishing_dig', text = dig.active and 'Keep holding' or 'Hold: gather sticks' } } or {}
   elseif ground then                                   -- a bank to dig for worms in (the same card as an item's)
     s.look = 'Soft bank'
-    local detail = ground.ok and 'Worms in it'
-      or string.format('Dug out - more in %d min', math.max(1, math.ceil((ground.wait or 0) / 60)))
+    local detail = ground.ok and 'Worms'
+      or string.format('Empty · more in %d min', math.max(1, math.ceil((ground.wait or 0) / 60)))
     if dig.active then detail = string.format('Digging... %d %%', math.floor(100 * dig.t / forage.DIG_S)) end
     s.target = { name = 'Soft bank', detail = detail }
     s.itemKeys = ground.ok and { { key = 'LMB', act = 'beamngFishing_dig', text = dig.active and 'Keep holding' or 'Hold: dig for worms' } } or {}
@@ -3832,6 +3872,15 @@ local function hudState(p)
   M.trip.hud(s)
   M.events.hud(s, st)                                  -- (a contest's standing, an event's stand looked at)
   M.sharing.hud(s)                                     -- (another angler, a thing of theirs looked at)
+  -- (with the line out the left button is the rod's; where the right one looks round, it throws nothing)
+  if s.itemKeys then
+    local rods = M.rodOut() and not items.carried()
+    for i = #s.itemKeys, 1, -1 do
+      local k = s.itemKeys[i].key
+      if k == 'LMB' and rods or k == 'RMB' and not cfg.mouseLook then table.remove(s.itemKeys, i) end
+    end
+    if #s.itemKeys == 0 then s.itemKeys = nil end
+  end
   for _, it in ipairs(s.slots) do
     it.active = (it.kind == 'rod' and st.phase ~= 'off' and it.id == pr.rod) or (it.kind == 'bait' and it.id == bait.id)
     it.durable = it.kind == 'bait' and gear.bait(it.id).durable == true
@@ -4032,10 +4081,10 @@ local function onExtensionLoaded()
     message = function(text, secs) message(text, secs or 6, true) end, setMap = setMap, weightText = weightText, weigh = weighBox,
     watched = function(p) return st.phase ~= 'off' and st.phase ~= 'ready' or M.campsite.watched(p) end,
     detector = function() return cfg.detector ~= false end,
-    road = function() return cfg.road == true and cfg.chosen == true end, roadHard = function() return cfg.roadHard end, modCars = function() return cfg.modCars ~= false end,
-    changePurse = M.changePurse, openBook = function() M.openBook() end, ensureHud = function() ensureHud() end, close = function() M.uiClose() end, outing = outing, connected = function() return M.company.connected() end })
-  M.first.setup({ cfg = cfg, set = M.setOption, save = saveSettings, menuOpen = function() return menuOpen == true end, navigate = navigate, trip = M.trip,
-    close = function() M.uiClose() end, connected = function() return M.company.connected() end,
+    asks = function() return M.first.asks() end, road = function() return cfg.road == true and cfg.chosen == true end, roadHard = function() return cfg.roadHard end, modCars = function() return cfg.modCars ~= false end,
+    changePurse = M.changePurse, openBook = function() M.openBook() end, ensureHud = function() ensureHud() end, close = function() M.uiClose() end, outing = outing, connected = function() return M.session.online() or M.company.connected() end })
+  M.first.setup({ cfg = cfg, set = M.setOption, save = saveSettings, P = P, menuOpen = function() return menuOpen == true end, navigate = navigate, trip = M.trip,
+    close = function() M.uiClose() end, connected = function() return M.session.online() or M.company.connected() end,
     at = function()
       local r = rawget(_G, 'ui_router')
       local ok, e = pcall(function() return r.getCurrent() end)
@@ -4052,7 +4101,7 @@ local function onExtensionLoaded()
     -- (BeamNG.Earth on the real clock: moving it would turn that setting off. Set to manual, or elsewhere: it's yours; not with
     -- others about: they'd have another hour than you)
     clockIsReal = function()
-      if M.company.connected() then return 'together' end
+      if M.session.online() or M.company.connected() then return 'together' end
       local e = rawget(_G, 'beamngEarth_settings')
       if not (e and e.get) or (getCurrentLevelIdentifier and getCurrentLevelIdentifier() ~= 'beamng_earth') then return false end
       local ok, mode = pcall(e.get, 'skyMode')
@@ -4075,6 +4124,8 @@ local function onExtensionLoaded()
 end
 
 local function onExtensionUnloaded()
+  M.first.leaving()
+  M.handles(false)
   M.session.close()
   M.session.letIn()
   M.trip.stop(true)
@@ -4177,10 +4228,10 @@ M.onClientEndMission = resetLevel
 M.onVehicleSwitched = function()
   local p = player()
   if not (p and p.walking) and st.rest then            -- (the rod stays in its rest, the line comes in)
-    if lineOut() then reelIn('You left your rod - the line is in.') end
+    if lineOut() then reelIn('Too far from the rod · line reeled in') end
   elseif not (p and p.walking) then
-    stowRod(st.phase == 'hooked' and 'You let go of the rod and the fish got away.' or nil)
-  elseif st.phase == 'hooked' then lose('You let go of the rod and the fish got away.')
+    stowRod(st.phase == 'hooked' and 'Rod put away · fish lost' or nil)
+  elseif st.phase == 'hooked' then lose('Rod put away · fish lost')
   elseif st.phase ~= 'off' and st.phase ~= 'ready' then reelIn() end
 end
 M.onVehicleResetted = function(id) outing.carReset(id) end
@@ -4207,11 +4258,12 @@ function M.tripSays(area, id, data) M.trip.says(area, id, data) end
 function M.uiTrip(what, arg)
   local c = M.trip.area('career')
   if not (c and c.ui) then return after(false, 'No road in this version') end
+  if what == 'over' and M.first.over() then return after(true) end     -- (on BeamNG.Earth: where?)
   return after(c.ui(what, arg))
 end
 for _, name in ipairs(M.trip.HEARS) do
   local old = M[name]
-  M[name] = function(...) if old then old(...) end M.trip.heard(name, ...) end
+  M[name] = function(...) if old then old(...) end M.trip.heard(name, ...) M.first.heard(name, ...) end
 end
 
 return M

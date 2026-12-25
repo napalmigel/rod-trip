@@ -1,4 +1,4 @@
--- Where a thing of yours is, in words: how far and which way from you ("Your cooler is 230 m away, to the
+-- Where a thing of yours is, in words: how far and which way from you ("Cooler: 230 m
 -- north-east"), and when the tackle box offers to fetch the cooler you left behind. core.lua's bringCooler and
 -- recoverCooler use it. The game's axes: +x east, +y north (BeamNG.Earth's frame too, to well within a compass point).
 -- Pure (tests/test_balance.lua).
@@ -29,16 +29,17 @@ function M.distText(m, imperial)
   return string.format('%d m', math.floor(m + 0.5))
 end
 
--- "<what> is 230 m away, to the north-east", or "<what> is right here"; dx, dy: the way from you to it (m).
+-- "<What>: 230 m north-east", or "<What>: right here"; dx, dy: the way from you to it (m).
 function M.where(what, dx, dy, imperial)
   local d = math.sqrt(dx * dx + dy * dy)
-  if d < M.HERE_M then return what .. ' is right here' end
-  return string.format('%s is %s away, to the %s', what, M.distText(d, imperial), M.compass(dx, dy))
+  what = what:gsub('^%l', string.upper)
+  if d < M.HERE_M then return what .. ': right here' end
+  return string.format('%s: %s %s', what, M.distText(d, imperial), M.compass(dx, dy))
 end
 
 -- Can the cooler, dist m away, be fetched for money? true, or false and why.
 function M.canRecover(dist, money)
-  if (tonumber(dist) or 0) <= M.RECOVER_M then return false, 'Your cooler is close: walk over to it' end
+  if (tonumber(dist) or 0) <= M.RECOVER_M then return false, 'Cooler nearby: walk to it' end
   if (tonumber(money) or 0) < M.RECOVER_PRICE then return false, 'Not enough money' end
   return true
 end

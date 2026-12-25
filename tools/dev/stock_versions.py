@@ -34,8 +34,8 @@ UNITS = ['engine', 'gearbox', 'exhaust', 'radiator', 'susp_F', 'susp_R', 'wheel_
 WORDS = [('Ultra High Performance', 'racing'), ('High Performance', 'uprated'), ('Heavy Duty', 'heavy duty'), ('Carbon Fiber', 'carbon'), ('GT', 'GT'), ('SS', 'stainless'), ('Race', 'racing'), ('Roadsport', 'roadsport'),
          ('RoadSport', 'roadsport'), ('Rally', 'rally'), ('Off-Road', 'off-road'), ('Custom', 'hand-made'), ('Tuned', 'tuned'), ('Sport', 'sport'), ('Scooped', 'scooped'), ('Vented', 'vented'), ('Turbo', 'turbo'), ('Side', 'side')]
 ADJ = {'rally': 'rally', 'race': 'racing', 'drift': 'drift', 'custom': 'tuned', 'sport': 'sport', 'strong': 'stronger', 'turbo': 'turbo', 'offroad': 'off-road'}
-NOUN = {'engine': 'engine', 'gearbox': 'gearbox', 'exhaust': 'exhaust', 'radiator': 'radiator', 'susp_F': 'front axle', 'susp_R': 'rear axle', 'bonnet': 'bonnet', 'boot': 'boot lid', 'bumper_F': 'front bumper',
-        'bumper_R': 'rear bumper', 'seat_FL': 'seat', 'seat_FR': 'seat', 'wing_L': 'wing', 'wing_R': 'wing'}
+NOUN = {'engine': 'engine', 'gearbox': 'transmission', 'exhaust': 'exhaust', 'radiator': 'radiator', 'susp_F': 'front axle', 'susp_R': 'rear axle', 'bonnet': 'hood', 'boot': 'trunk lid', 'bumper_F': 'front bumper',
+        'bumper_R': 'rear bumper', 'seat_FL': 'seat', 'seat_FR': 'seat', 'wing_L': 'fender', 'wing_R': 'fender'}
 
 
 def slots(part):
@@ -128,10 +128,10 @@ def word(c, name=''):
     """What one calls a colour, from afar: by its name, if that says it, else by the look of it."""
     for w in ('green', 'blue', 'red', 'white', 'black', 'silver', 'yellow', 'orange', 'grey', 'gray', 'purple', 'brown', 'gold', 'cream', 'pink'):
         if w in str(name).lower():
-            return 'grey' if w == 'gray' else w
+            return 'gray' if w == 'grey' else w
     h, light, s = colorsys.rgb_to_hls(*[max(0, min(1, x)) ** (1 / 2.2) for x in c])
     if s < 0.13 or light < 0.16 or light > 0.93:
-        return 'black' if light < 0.3 else 'grey' if light < 0.72 else 'white'
+        return 'black' if light < 0.3 else 'gray' if light < 0.72 else 'white'
     h *= 360
     if (h < 45 or h > 345) and light < 0.36 and 15 < h < 45:
         return 'brown'
@@ -174,7 +174,7 @@ def say(name, kind, uid):
     word = next((ours for theirs, ours in WORDS if re.search(r'\b' + re.escape(theirs) + r'\b', name)), ADJ[kind])
     if uid.startswith('wheel_'):
         return ADJ[kind] + ' wheel'
-    return word + ' ' + NOUN[uid]
+    return word + ' ' + ('tailgate' if uid == 'boot' and re.search('tailgate|hatch', name) else NOUN[uid])
 
 
 def versions(g, m, lib, count=None):

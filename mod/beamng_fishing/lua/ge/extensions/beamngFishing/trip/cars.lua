@@ -19,7 +19,7 @@ M.DIR = '/temp/beamngFishing/cars/'      -- shapes on the way through a rebuild
 M.KEEP = '/settings/beamngFishing/cars/' -- ... of the cars kept with the road, when it has no folder of its map's own (older saves name files in here)
 M.WAIT_S = 8                             -- s a car gets to write its shape down, and to come to rest in it
 M.EAGER_S, M.ASK_S = 1, 0.2              -- s a car made anew is asked every frame whether it's there; from then on, every so many s ...
-M.LATE_S, M.HAND_S = 2, 5                -- ... 'Hold on ...' after so many; and after so many what came off it is handed out all the same
+M.LATE_S, M.HAND_S = 2, 5                -- ... 'Please wait...' after so many; and after so many what came off it is handed out all the same
 M.AGAIN_S = 30                           -- s without a sign: made once more
 M.SHAKES = 3                             -- times it's made once more, when it gave no sign or flew apart
 M.LAND_S = 0.35                          -- s a car just spawned stands before its shape is put on it (put on at once, it flew apart: the game is
@@ -52,6 +52,9 @@ function M.setup(c)
   sweep(M.DIR)                                           -- (left by a game that went down in the middle of one)
   if cx.on then cx.on('stopping', function(keep) if not keep then sweep(keepIn()) end end) end     -- (the road starts over: no car of it is ever asked for again)
 end
+
+-- (a road that's given up without having been on: its cars' shapes)
+function M.drop() sweep(keepIn()) end
 
 local function obj(id) return id and be:getObjectByID(id) end
 local function tell(id, call)
@@ -365,6 +368,7 @@ local function done(id, ok, a)
   end
 end
 
+M.tell = tell                                            -- (a word to its bfishShop.lua)
 function M.busy(id) return jobs[id] ~= nil end
 
 local function begin(id, j)
@@ -377,6 +381,7 @@ local function begin(id, j)
     tell(id, string.format('bfishShop.snip(%q,%q,%s)', j.file, j.token, serialize(j.snip)))
     return true
   end
+  if j.before then tell(id, string.format('bfishShop.before(%q,%q)', j.file, j.token)) return true end
   tell(id, string.format('bfishShop.save(%q,%q,%s)', j.file, j.token, j.change and j.change.cut and serialize(j.change.cut) or 'nil'))
   return true
 end
@@ -385,6 +390,9 @@ function M.rebuild(id, change, fn, made)
   local fluids = cx and cx.area and cx.area('fluids')
   return begin(id, { made = made, change = change or {}, done = fn, file = M.DIR .. id .. '.json', fluids = fluids and fluids.snapshot and fluids.snapshot(id) or nil })
 end
+
+-- As it was before a blow (bfishShop.keep(ago) put that by when it came): made anew where it stands now, with that shape. fluids: what was in it then. fn(true) or fn(false, why).
+function M.back(id, fluids, fn) return begin(id, { change = {}, before = true, done = fn, file = M.DIR .. id .. '.json', fluids = fluids }) end
 
 function M.keepShape(id, file, fn) return begin(id, { change = {}, file = file, only = true, done = fn }) end
 
@@ -398,7 +406,7 @@ local handles
 function M.hide(id, u, meshes, fn, lid)
   return begin(id, { change = {}, only = true, snip = { path = u.path, wheel = u.wheel }, file = M.DIR .. id .. '_cut.json', done = function(ok, d)
     local o = obj(id)
-    if not (ok and o and d.cut) then fn(false, ok and 'It would not come off: try again' or d) return end
+    if not (ok and o and d.cut) then fn(false, ok and "Didn't come off: try again" or d) return end
     for _, m in ipairs(meshes) do o:setMeshAlpha(0, m, false) end
     tell(id, string.format('bfishShop.hide(%s,%s,true%s)', u.wheel and 'nil' or string.format('%q', u.path), u.wheel and string.format('%q', u.wheel) or 'nil', lid and ',true' or ''))
     if lid then handles(id, u.path) end
@@ -583,6 +591,7 @@ function M.says(id, d)
   local j = jobs[id]
   if not j then return false end
   if d.saved and d.saved == j.token then
+    if d.none then done(id, false, 'Not possible') return true end
     if j.only then
       if j.snip then
         local s = jsonReadFile(j.file)
@@ -628,7 +637,7 @@ function M.says(id, d)
     end
     local fluids = cx and cx.area and cx.area('fluids')
     if j.fluids and fluids and fluids.apply then fluids.apply(id, j.fluids) end
-    if j.back then done(id, false, j.change.add and "Too bent, it won't go on: straighten it, or find another" or "It won't come off without tearing the car: left as it was") return true end
+    if j.back then done(id, false, j.change.add and 'Too bent to fit: straighten it or find another' or "Can't be taken off without damaging the car") return true end
     done(id, d.why == nil, d)
     if cx and not j.spawned then cx.emit('carRebuilt', id, byVid[id], j.change) end
     return true
@@ -671,7 +680,7 @@ function M.update(dt)
   end
   for id, j in pairs(jobs) do
     j.left = j.left - dt
-    if not obj(id) then done(id, false, 'It is gone')
+    if not obj(id) then done(id, false, 'Not there any more')
     elseif j.step == 'dress' then
       if j.left <= 0 then
         local r = byVid[id] or {}
@@ -681,7 +690,7 @@ function M.update(dt)
     elseif j.step == 'save' then
       if j.left <= 0 then                                  -- (nothing has been done to it yet)
         if log then log('W', 'beamngFishing', 'a car did not write its shape down') end
-        done(id, false, "It won't budge just now: try again")
+        done(id, false, 'Not possible right now: try again')
       end
     elseif j.shake then anew(id, j, j.shake)
     elseif (j.wait or 0) > 0 then j.wait = j.wait - dt
@@ -694,7 +703,7 @@ function M.update(dt)
         end
         if j.age > M.LATE_S and not j.told and not j.spawned then
           j.told = true
-          if M.say then M.say('Hold on ...') end
+          if M.say then M.say('Please wait...') end
         end
       end
       if j.age > M.HAND_S and j.done and not j.only then hand(id, j) end

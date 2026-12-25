@@ -8,6 +8,7 @@ local camp = require('beamngFishing/camp')
 local items = require('beamngFishing/items')
 local visuals = require('beamngFishing/visuals')
 local sfx = require('beamngFishing/sfx')
+local grip = require('beamngFishing/grip')
 local M = {}
 local motes = visuals.motes
 
@@ -127,7 +128,7 @@ local function catchText(g)
   local name = g.c.name or 'Fish'
   if what == 'raw' then return string.format('%s · %d %%%s', name, math.floor(100 * math.min(1, u / hearth.DONE)),
     not g.turned and u >= hearth.TURN_AT[1] and ' · turn it!' or '') end
-  return name .. ' · ' .. (({ burnt = 'burnt', uneven = 'burnt on one side', good = 'done', perfect = 'done to a turn' })[what])
+  return name .. ' · ' .. (({ burnt = 'burnt', uneven = 'burnt on one side', good = 'done', perfect = 'perfect' })[what])
 end
 
 -- Wood on it: a bundle from your hands (from: its item), or out of the backpack.
@@ -142,7 +143,7 @@ local function feed(rec, from)
     cx.P().camp.wood = woodInBag() - 1
   end
   cx.save()
-  say(rec.lit and 'More wood on the fire' or 'Wood in the bowl: light it', 'thud', 0.8, 1.2)
+  say(rec.lit and 'Wood added' or 'Wood added · light the fire', 'thud', 0.8, 1.2)
 end
 
 local function toGrill(rec, id)
@@ -150,9 +151,8 @@ local function toGrill(rec, id)
   local ok, why = hearth.grill(rec, it.data)
   if not ok then return say(why, 'fail') end
   items.remove(id)
-  cx.st().unhookHeld = false
   cx.save()
-  say((it.data.name or 'The fish') .. ' on the grate: turn it halfway', 'flap', 0.5)
+  say((it.data.name or 'Fish') .. ' on the grate · turn it halfway', 'flap', 0.5)
 end
 
 local function eat(rec)
@@ -165,11 +165,11 @@ end
 function M.eaten(g)
   local s, what = hearth.eat(cx.P(), g)
   cx.save()
-  if what == 'raw' then return say('Still raw. Into the fire with it', 'fail') end
+  if what == 'raw' then return say('Still raw', 'fail') end
   sfx.play('munch')
   cx.note('cook')
   local min = math.floor(s / 60 + 0.5)
-  say(({ burnt = 'Charcoal, mostly', uneven = 'Good on one side', good = 'That was good', perfect = 'The best fish you ever had' })[what]
+  say(({ burnt = 'Burnt meal', uneven = 'Half-burnt meal', good = 'Good meal', perfect = 'Perfect meal' })[what]
     .. string.format(' · steadier hands for %d min', min))
 end
 
@@ -178,20 +178,20 @@ local function fireAct(rec)
   local g = rec.grill
   if g then
     local _, what = hearth.food(g)
-    if what ~= 'raw' then return 'Eat it', function() eat(rec) end end
+    if what ~= 'raw' then return 'Eat', function() eat(rec) end end
     if hearth.hot(rec) then
       if g.turned then return nil end
-      return 'Turn it', function() hearth.turn(rec) cx.save() say(nil, 'flap', 0.4, 0.8) end
+      return 'Turn over', function() hearth.turn(rec) cx.save() say(nil, 'flap', 0.4, 0.8) end
     end
     -- (raw, and the fire too low or out: wood on it, lit again, as without a fish)
     if rec.lit and woodInBag() <= 0 then return nil end
   end
   if not rec.fuel then
-    if woodInBag() > 0 then return string.format('Put wood in (%d)', woodInBag()), function() feed(rec) end end
+    if woodInBag() > 0 then return string.format('Add wood (%d)', woodInBag()), function() feed(rec) end end
     return nil
   end
   if not rec.lit then
-    return 'Light it', function()
+    return 'Light', function()
       hearth.light(rec)
       cx.save()
       cx.note('fire')
@@ -199,9 +199,9 @@ local function fireAct(rec)
     end
   end
   if woodInBag() > 0 and rec.fuel < hearth.FUEL_MAX - hearth.LOG_S * 0.6 then
-    return string.format('Put wood on (%d)', woodInBag()), function() feed(rec) end
+    return string.format('Add wood (%d)', woodInBag()), function() feed(rec) end
   end
-  return 'Put it out', function() hearth.putOut(rec) cx.save() say('The fire is out', 'splash', 0.35, 1.4) end
+  return 'Put out', function() hearth.putOut(rec) cx.save() say('Fire put out', 'splash', 0.35, 1.4) end
 end
 
 ------------------------------------------------------------------------------------------
@@ -239,7 +239,7 @@ function M.gathered(at)
   local fwd = flat(core_camera.getForward())
   if rec then cx.setDown(rec, vec3(at.x, at.y, at.z + 0.12), fwd:cross(vec3(0, 0, 1))) end
   cx.save()
-  say('A bundle of sticks', 'thud', 0.6, 1.3)
+  say('Firewood gathered', 'thud', 0.6, 1.3)
 end
 
 ------------------------------------------------------------------------------------------
@@ -250,7 +250,7 @@ local function pitch(id, it)
   local fwd = flat(core_camera.getForward())
   local at = p.pos + fwd * M.TENT_AHEAD
   local z = groundAt(vec3(at.x, at.y, p.pos.z))
-  if math.abs(z - groundAt(p.pos)) > 0.7 then return say('Too steep to pitch it here', 'fail') end
+  if math.abs(z - groundAt(p.pos)) > 0.7 then return say('Too steep here', 'fail') end
   if cx.wet(at.x, at.y) then return say('Not in the water', 'fail') end
   local rec = it.data
   rec.up = true
@@ -272,7 +272,7 @@ local function strike(id, it)
   cx.st().lookItem = nil
   cx.setDown(rec, f and vec3(f.centre.x, f.centre.y, groundAt(f.centre) + 0.05) or nil)
   cx.save()
-  say('Tent packed up', 'zip', 0.9, 1.2)
+  say('Tent packed', 'zip', 0.9, 1.2)
 end
 
 -- When you'd wake: the hour, and how long that is.
@@ -318,9 +318,9 @@ local function updateSleep(dt)
     hearth.sleep(cx.P())
     cx.save()
     cx.note('sleep')
-    a.text = real == 'together' and 'You slept a while (the others were up: no time went by). Rested'
-      or real and 'You slept a while (the clock here is the real one). Rested'
-      or (a.to == M.DAWN and 'Dawn. You slept well' or 'Evening. You slept the day away')
+    a.text = real == 'together' and 'Rested · no time passed on the server'
+      or real and 'Rested · no time passed (real-time clock)'
+      or (a.to == M.DAWN and 'Dawn · rested' or 'Evening · rested')
   end
   if a.t > M.SLEEP_S then
     asleep = nil
@@ -351,7 +351,7 @@ function M.use(id, carrying, under)
   if it.kind == 'fire' then
     local _, act = fireAct(it.data)
     if act then act() return true end
-    if it.data.grill then say(hearth.hot(it.data) and 'Not done yet' or 'The fire is too low: it needs wood', 'fail') return true end
+    if it.data.grill then say(hearth.hot(it.data) and 'Not done yet' or 'Fire too low: add wood', 'fail') return true end
     return false                                         -- (empty, and no wood: into the backpack)
   end
   return false
@@ -363,7 +363,7 @@ function M.grab(id)
   if not it then return false end
   if it.kind == 'tentup' then strike(id, it) return true end
   if it.kind == 'fire' and (it.data.lit or it.data.grill) then
-    say(it.data.lit and 'Too hot to carry: put it out first' or 'There is a fish on it', 'fail')
+    say(it.data.lit and 'Too hot to carry: put out the fire first' or 'Take the fish off first', 'fail')
     return true
   end
   return false
@@ -388,25 +388,25 @@ function M.keys(id, carrying, under)
   if not it then return nil end
   local on = carrying and under and items.get(under)
   if on and on.kind == 'fire' then
-    if it.kind == 'fish' and hearth.hot(on.data) and not on.data.grill then return { { key = 'LMB', text = 'Let go: onto the grate' } } end
-    if it.kind == 'wood' then return { { key = 'LMB', text = on.data.lit and 'Let go: onto the fire' or 'Let go: into the bowl' } } end
+    if it.kind == 'fish' and hearth.hot(on.data) and not on.data.grill then return { { key = 'LMB', text = grip.put('on the grate') } } end
+    if it.kind == 'wood' then return { { key = 'LMB', text = grip.put(on.data.lit and 'on the fire' or 'in the bowl') } } end
   end
   if carrying then return nil end
-  local carry = { key = 'LMB', text = 'Hold: carry' }
-  if it.kind == 'chair' then return { { key = 'E', text = canSit(it, id) and 'Sit down' or 'Take' }, carry } end
-  if it.kind == 'wood' then return { carry, { key = 'E', text = 'Take' } } end
-  if it.kind == 'tent' then return { { key = 'E', text = 'Pitch it here' }, carry } end
+  local carry = { key = 'LMB', text = grip.TAKE }
+  if it.kind == 'chair' then return { { key = 'E', text = canSit(it, id) and 'Sit down' or grip.PACK }, carry } end
+  if it.kind == 'wood' then return grip.lying() end
+  if it.kind == 'tent' then return { { key = 'E', text = 'Pitch tent' }, carry } end
   if it.kind == 'tentup' then
     local to, long = M.wake(cx.hour())
-    return { { key = 'E', text = cx.clockIsReal() and 'Lie down a while'
-      or string.format('Sleep till %s (%d h)', to == M.DAWN and 'dawn' or 'evening', math.max(1, math.floor(long + 0.5))) },
-      { key = 'LMB', text = 'Pack it up' } }
+    return { { key = 'E', text = cx.clockIsReal() and 'Rest'
+      or string.format('Sleep until %s (%d h)', to == M.DAWN and 'dawn' or 'evening', math.max(1, math.floor(long + 0.5))) },
+      { key = 'LMB', text = 'Pack up' } }
   end
   if it.kind == 'fire' then
     local text = fireAct(it.data)
     local out = {}
     if text then out[1] = { key = 'E', text = text }
-    elseif not it.data.grill then out[1] = { key = 'E', text = 'Take' } end
+    elseif not it.data.grill then out[1] = { key = 'E', text = grip.PACK } end
     if not (it.data.lit or it.data.grill) then out[#out + 1] = carry end
     return out
   end
@@ -418,14 +418,14 @@ function M.detail(id)
   if not it then return nil end
   if it.kind == 'fire' then
     local r = it.data
-    if r.grill then return catchText(r.grill) .. (not hearth.hot(r) and ' · the fire is too low' or '') end
+    if r.grill then return catchText(r.grill) .. (not hearth.hot(r) and ' · fire too low' or '') end
     if r.lit then
       local min = math.max(1, math.floor((r.fuel or 0) / 60 + 0.5))
       return (hearth.hot(r) and 'Burning' or 'Embers') .. string.format(' · %d min of wood', min)
     end
-    return r.fuel and 'Wood in it, not lit' or (woodInBag() > 0 and 'Empty' or 'Empty · it needs firewood')
-  elseif it.kind == 'tentup' then return 'A sleeping bag in it'
-  elseif it.kind == 'chair' then return 'Sitting still, the fish come nearer'
+    return r.fuel and 'Not lit' or (woodInBag() > 0 and 'Empty' or 'Empty · needs firewood')
+  elseif it.kind == 'tentup' then return 'Sleeping bag inside'
+  elseif it.kind == 'chair' then return 'Sitting: fish bite sooner'
   end
 end
 
@@ -495,14 +495,14 @@ function M.update(dt, p)
         if f and (f.up.z < 0.6 or cx.wet(f.pos.x, f.pos.y, f.pos.z)) then
           hearth.putOut(r)
           r.grill = nil
-          say(f.up.z < 0.6 and 'The fire bowl fell over' or 'The water put the fire out', 'splash', 0.5)
+          say(f.up.z < 0.6 and 'Fire bowl fell over' or 'Water put the fire out', 'splash', 0.5)
         elseif hearth.burn(r, dt, cx.rain()) then
-          say('The fire has burnt down')
+          say('Fire burned out')
           cx.save()
         end
         local e = hearth.cook(r, dt)
         if e then
-          say(({ turn = 'Turn the fish!', done = 'The fish is done', burnt = 'The fish is burning!' })[e], e == 'burnt' and 'fail' or 'biteCue', 0.6)
+          say(({ turn = 'Turn the fish!', done = 'Fish done', burnt = 'Fish burning!' })[e], e == 'burnt' and 'fail' or 'biteCue', 0.6)
         end
         if p and f and (p.pos - f.pos):length() < hearth.WARM_M then byFire = true end
       end

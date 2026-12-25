@@ -35,6 +35,9 @@ local function yes(name)
   return ok and v == true
 end
 function M.inSession() return yes('isMPSession') end
+-- On somebody's server, or on the way there: whether it has our plugin or not. (company.connected() is true only once our plugin has answered: a road that asked that began by itself 2.5 s after the map
+-- stood, on every server without it, and made nine cars there for everybody. All alphas from 0.3.0-alpha.1 to 0.4.0-alpha.1.)
+function M.online() return yes('isMPSession') or yes('isGoingMPSession') end
 
 local function decode(text)
   if type(text) ~= 'string' then return nil end
@@ -57,7 +60,7 @@ local function welcome(text)
   if t.v ~= wire.V then
     M.status = 'other version'
     company.connect(nil)
-    say("This server has another version of Rod Trip: you and the others can't see each other fish.")
+    say("This server has a different version of Rod Trip: players can't see each other fish.")
     return
   end
   M.me, M.status = tostring(t.you), 'together'
@@ -73,8 +76,8 @@ local function welcome(text)
     end
   end
   table.sort(names)
-  say(#names == 0 and 'Fishing together: nobody else here yet.' or #names <= 3 and 'Fishing together with ' .. table.concat(names, ', ') .. '.'
-    or string.format('Fishing together with %d others.', #names))
+  say(#names == 0 and 'Fishing together: no other players yet.' or #names <= 3 and 'Fishing together with ' .. table.concat(names, ', ') .. '.'
+    or string.format('Fishing together with %d other players.', #names))
 end
 local function joined(text)
   local t = decode(text)
@@ -340,7 +343,7 @@ function M.update(dt)
       helloIn, hellos = M.HELLO_S, hellos + 1
       if hellos > M.HELLOS then
         M.status = 'no plugin'
-        say("This server doesn't have Rod Trip's plugin: you can fish, but the others don't see it.")
+        say("No Rod Trip plugin on this server: you can fish, but other players can't see it.")
         return
       end
       local fire = rawget(_G, 'TriggerServerEvent')

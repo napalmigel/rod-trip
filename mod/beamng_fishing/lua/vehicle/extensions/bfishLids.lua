@@ -18,7 +18,7 @@
 local M = {}
 
 M.KINDS = {                  -- the latch's name -> what it holds; open: rad it's opened to (its own stops may end that sooner)
-  { 'door', 'door', 'Door', 1.05 }, { 'hood', 'bonnet', 'Bonnet', 0.95 }, { 'bonnet', 'bonnet', 'Bonnet', 0.95 }, { 'decklid', 'boot', 'Lid', 1.05 }, { 'trunk', 'boot', 'Boot', 1.15 },
+  { 'door', 'door', 'Door', 1.05 }, { 'hood', 'bonnet', 'Hood', 0.95 }, { 'bonnet', 'bonnet', 'Hood', 0.95 }, { 'decklid', 'boot', 'Lid', 1.05 }, { 'trunk', 'boot', 'Trunk', 1.15 },
   { 'tailgate', 'tailgate', 'Tailgate', 1.35 }, { 'hatch', 'tailgate', 'Hatch', 1.15 }, { 'canopy', 'tailgate', 'Canopy', 1.0 },
 }
 M.SWING_S = 0.9              -- s it takes to swing open or shut
@@ -331,7 +331,7 @@ local function learn()
   end
   if over then
     over.engine = true
-    if over.kind ~= 'tailgate' then over.kind, over.name = 'bonnet', 'Bonnet' end
+    if over.kind ~= 'tailgate' then over.kind, over.name = 'bonnet', 'Hood' end
     for _, l in ipairs(lids) do if l ~= over and l.kind == 'bonnet' and over.kind == 'bonnet' then l.kind, l.name = 'boot', 'Front lid' end end
   end
   -- (an id of its own for each)

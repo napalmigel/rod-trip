@@ -1,12 +1,12 @@
 {"options": [
   {"key": "difficulty", "label": "Difficulty", "type": "choice", "choices": ["relaxed", "normal", "hard"],
-   "default": "normal", "help": "How long the fish take to bite and how quick you must strike."},
-  {"key": "hints", "label": "Hints on screen", "type": "bool", "default": true,
-   "help": "Short reminders of the controls when you take the rod out."},
-  {"key": "mouseLook", "label": "Look around without the right mouse button", "type": "bool", "default": true,
-   "help": "With the rod out the mouse turns the view. Off: hold the right button, as when driving."},
+   "default": "normal", "help": "How long fish take to bite and how fast you must strike."},
+  {"key": "hints", "label": "Control hints", "type": "bool", "default": true,
+   "help": "Short reminders of the keys."},
+  {"key": "mouseLook", "label": "Free mouse look", "type": "bool", "default": true,
+   "help": "Off: hold the right mouse button to look around."},
   {"key": "sounds", "label": "Sounds", "type": "bool", "default": true,
-   "help": "The splashes, the reel and the chimes."},
-  {"key": "share", "label": "On a server, others may use", "type": "choice", "choices": ["nothing", "fish and camp", "everything"],
-   "default": "fish and camp", "help": "Nothing: they only get what you hand them. Fish and camp: they can pick up fish and firewood, put fish in your cooler, use your fire, lantern and chair. Everything: your rods, reels, bait and camp gear too, never your cooler."}
+   "help": "Water, reel and signal sounds."},
+  {"key": "share", "label": "On a server, other players can use", "type": "choice", "choices": ["nothing", "fish and camp", "everything"],
+   "default": "fish and camp", "help": "Nothing: only what you give them. Fish and camp: take fish and firewood, put fish in your cooler, use your fire, lantern and chair. Everything: also take your rods, reels, bait and camp gear, never your cooler."}
 ]}

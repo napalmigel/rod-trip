@@ -147,7 +147,7 @@ function T.theLighter()
   pl.pos = vec3(1.6, 6, 0)
   robot.dev.key()
   h.eq(robot.plugged().kind, 'car')
-  h.eq(st.banner, 'Plugged into the lighter: full in 6 min. Its engine is off: you empty its battery')
+  h.eq(st.banner, 'Plugged in: full in 6 min · engine off: the car battery drains')
   play(60)
   h.near(s.charge, 0.5 + 1 / body.LIGHTER_MIN, 0.005, 'a per cent every 7 s')
   h.near(battery, 1 - body.LIGHTER_CAR / body.LIGHTER_MIN, 0.001, 'and it pays')
@@ -170,7 +170,7 @@ function T.theCordStaysInTheLighter()
   local sent, send = 0, ctx.send
   ctx.send = function() sent = sent + 1 end
   robot.key('plug', true) robot.key('plug', false)
-  h.eq(robot.plugged().kind, 'car') h.eq(st.banner, 'Plugged into the lighter: full in 8 min. With its engine off you empty its battery')
+  h.eq(robot.plugged().kind, 'car') h.eq(st.banner, 'Plugged in: full in 8 min · keep the engine on, or the car battery drains')
   sent = 0
   play(60)
   h.near(s.charge, 0.4 + 1 / body.LIGHTER_MIN, 0.005) h.near(battery, 1 - body.LIGHTER_RUN / body.LIGHTER_MIN, 0.001, 'the engine carries the rest')
@@ -179,13 +179,13 @@ function T.theCordStaysInTheLighter()
   robot.hud(hud) h.eq(hud.gauges[1].on, true) h.eq(hud.gauges[1].keyText, 'unplug')
   -- the workshop makes it anew: its battery isn't heard of for some seconds
   silent, rebuilding = true, true play(6) rebuilding = false play(2)
-  h.eq(robot.plugged().kind, 'car', 'still in') h.eq(st.banner ~= 'Its battery is flat', true)
+  h.eq(robot.plugged().kind, 'car', 'still in') h.eq(st.banner ~= 'Car battery flat', true)
   silent = false local was = s.charge play(10) assert(s.charge > was + 0.01, 'and it goes on')
-  silent = true play(4) h.eq(robot.plugged(), nil) h.eq(st.banner, 'There is no battery in it') silent = false
+  silent = true play(4) h.eq(robot.plugged(), nil) h.eq(st.banner, 'No battery in the car') silent = false
   -- out of the car and away, back in: by itself, once its engine runs
   robot.key('plug', true) robot.key('plug', false)
   pl = { walking = true, pos = vec3(12, 6, 0), speed = 0, veh = getPlayerVehicle(0) } play(1)
-  h.eq(robot.plugged(), nil) h.eq(st.banner, 'Your cord came out of the lighter')
+  h.eq(robot.plugged(), nil) h.eq(st.banner, 'Too far: unplugged')
   running = false pl = { walking = false, pos = car.at, speed = 0, veh = car } play(3)
   h.eq(robot.plugged(), nil, 'its engine off: that would only empty it')
   running = true play(1.5) h.eq(robot.plugged().kind, 'car', 'again')
@@ -294,22 +294,22 @@ function T.theReactorIsQuickAndSaysWhyItStops()
   world[10] = { kind = 'reactor', data = { cell = 1.4 }, at = vec3(0, 1.2, 0.32) }
   play(0.1)
   robot.dev.key()
-  h.eq(robot.plugged().kind, 'reactor') h.eq(st.banner, '140 % in its cell')
+  h.eq(robot.plugged().kind, 'reactor') h.eq(st.banner, '140 % charge stored')
   play(5) assert(s.charge > 0.48 and s.charge < 0.56, 'half way: ' .. s.charge)
-  play(5.2) h.eq(robot.plugged(), nil) h.eq(st.banner, 'Full to the brim') assert(s.charge > 0.995)
+  play(5.2) h.eq(robot.plugged(), nil) h.eq(st.banner, 'Fully charged') assert(s.charge > 0.995)
   -- a third of a charge in it, and a fish on the boil
   s.charge = 0.1
   world[10].data = require('beamngFishing/trip/reactor').normalize({ cell = 0.3 })
   world[11] = { kind = 'fish', data = { id = 'perch', name = 'European perch', kg = 0.4, alive = 0, fresh = 1 }, at = vec3(0, 1.2, 0.8) }
   inHand = 11
   h.eq(hands.letGoOver(11, 10), true)
-  robot.dev.key() h.eq(st.banner, '30 % in its cell')
+  robot.dev.key() h.eq(st.banner, '30 % charge stored')
   local function gauge() local hud = { gauges = {}, walking = true } robot.hud(hud) return hud.gauges[1] end
   play(2) h.eq(gauge().keyText, 'unplug') h.eq(gauge().on, true)
-  play(3) h.near(s.charge, 0.42, 0.03) h.eq(st.banner, robot.DRY.cooks) h.eq(gauge().keyText, 'unplug · comes as it cooks') h.eq(gauge().on, true)
+  play(3) h.near(s.charge, 0.42, 0.03) h.eq(st.banner, robot.DRY.cooks) h.eq(gauge().keyText, 'unplug · cooking') h.eq(gauge().on, true)
   local was = s.charge
   play(10) assert(s.charge > was + 0.04, 'slowly, by itself') st.banner = nil
-  play(30) h.eq(st.banner, robot.DRY.empty) h.eq(gauge().keyText, 'unplug · it wants a fish') h.eq(gauge().on, nil) h.eq(robot.plugged().kind, 'reactor', 'still in')
+  play(30) h.eq(st.banner, robot.DRY.empty) h.eq(gauge().keyText, 'unplug · needs fish') h.eq(gauge().on, nil) h.eq(robot.plugged().kind, 'reactor', 'still in')
   world[12] = { kind = 'fish', data = { id = 'perch', name = 'European perch', kg = 0.4, alive = 0, fresh = 1 }, at = vec3(0, 1.2, 0.8) }
   inHand = 12
   h.eq(hands.letGoOver(12, 10), true)

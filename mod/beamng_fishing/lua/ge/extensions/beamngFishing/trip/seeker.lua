@@ -286,7 +286,7 @@ end
 -- (in: it's in the thing the card is about, or under it)
 function M.words(want, inside)
   local car = tostring(want.carName or want.model or 'car')
-  return inside and string.format('Wanted: %s, for your %s', want.name, car) or 'Wanted for your ' .. car
+  return inside and string.format('Wanted: %s for %s', want.name, car) or 'Wanted for ' .. car
 end
 
 local function hitOf(fn) for _, h in ipairs(hits) do if h.want and fn(h) then return h end end end

@@ -3,3 +3,4 @@ __pycache__/
 tools/assets/out/
 .venv/
 tools/trailer/out/
+tools/dev/workshop_checks/_*.lua

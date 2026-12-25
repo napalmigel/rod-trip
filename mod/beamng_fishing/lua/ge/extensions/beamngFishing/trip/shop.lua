@@ -170,7 +170,7 @@ local function take(key)
     if line then api.say(line) end
     return
   end
-  if g.price > P().money then cx.banner(string.format('$%d. You have $%d', g.price, P().money), 'fail') return end
+  if g.price > P().money then cx.banner(string.format('Costs $%d, you have $%d', g.price, P().money), 'fail') return end
   if not g.book then
     local t, why = cat.buy(state, g.site, g.n, P().money)
     if not t then cx.banner(why, 'fail') away(key) return end
@@ -272,7 +272,7 @@ local function standNow(pos)
   for model in pairs(s.books or {}) do
     local key = site.id .. ':book:' .. model
     if not out[key] and not hasBook(model) then
-      local to = lay(key, { book = true, model = model, price = M.BOOK_PRICE, name = 'Parts catalogue', said = api.nameOf(model), mine = true }, spot, x)
+      local to = lay(key, { book = true, model = model, price = M.BOOK_PRICE, name = 'Parts catalog', said = api.nameOf(model), mine = true }, spot, x)
       if to then out[key].to = to end
       return true
     end
@@ -298,7 +298,7 @@ local function ordersNow(pos)
           -- (it can't be made: the shop's fault, so all of it back)
           cat.off(state, o.n)
           P().money = P().money + o.price
-          api.say(string.format('They have no %s after all. Your $%d are back', o.name, o.price))
+          api.say(string.format('Not available: %s · $%d refunded', o.name, o.price))
           return true
         end
       end
@@ -320,11 +320,11 @@ local function stillThere()
     cat.off(state, e.o.n)
     away('order:' .. e.o.n)
     P().money = P().money + e.o.price
-    api.say(string.format('Nobody makes the %s any more. Your $%d are back', e.o.name, e.o.price))
+    api.say(string.format('No longer available: %s · $%d refunded', e.o.name, e.o.price))
     cx.saveProfile()
   else
     wanted.drop(e.w.part, e.w.place)
-    api.say(string.format('There is no %s to be found any more. Off your list', e.w.name))
+    api.say(string.format('No longer available: %s · removed from wanted parts', e.w.name))
   end
   cx.touch()
 end
@@ -370,13 +370,13 @@ local tool = { kinds = {},
     local key, g = saleOf(id)
     if not key then return nil end
     if g.price == 0 then take(key) return nil end        -- (paid for: just lift it)
-    cx.banner(string.format('$%d first: E', g.price), 'fail')
+    cx.banner(string.format('Buy first: $%d (E)', g.price), 'fail')
     return true
   end,
   card = function(id)
     local key, g = saleOf(id)
     if not key then return nil end
-    local bits = { g.said, g.forCar and (g.mine and 'for your ' or g.forCar:find('^[AEIOUaeiou]') and 'for an ' or 'for a ') .. g.forCar, g.count and g.count .. ' of them', g.also and 'not with your ' .. table.concat(g.also, ', '):lower() }
+    local bits = { g.said, g.forCar and (g.mine and 'for your ' or g.forCar:find('^[AEIOUaeiou]') and 'for an ' or 'for a ') .. g.forCar, g.count and g.count .. ' pieces', g.also and 'not compatible with ' .. table.concat(g.also, ', '):lower() }
     local text = {}
     for i = 1, 4 do if bits[i] then text[#text + 1] = bits[i] end end
     return { name = g.name, detail = table.concat(text, ' · ') }
@@ -385,7 +385,7 @@ local tool = { kinds = {},
     if carrying then return nil end
     local key, g = saleOf(id)
     if not key then return nil end
-    return { { key = 'E', text = g.price == 0 and 'Take it: paid' or string.format('Buy %s · $%d', g.count and 'them' or 'it', g.price) } }
+    return { { key = 'E', text = g.price == 0 and 'Take · paid' or string.format('Buy %s · $%d', g.count and 'set' or 'this', g.price) } }
   end,
   draw = function(keep)
     for key, t in pairs(tarps) do

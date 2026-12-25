@@ -162,7 +162,7 @@ function T.inTheCar()
   local z = floors.measure(BOX, saloon())
   local zones = { z, boxes = BOX }
   local comps = places.comps(zones)
-  h.eq(#comps, 1) h.eq(comps[1].name, 'Boot') h.eq(comps, places.comps(zones), 'the same, asked again')
+  h.eq(#comps, 1) h.eq(comps[1].name, 'Trunk') h.eq(comps, places.comps(zones), 'the same, asked again')
   h.eq(places.sig(zones), places.sig(BOX))
   local car, n = { things = {} }, 0
   for i = 1, 30 do

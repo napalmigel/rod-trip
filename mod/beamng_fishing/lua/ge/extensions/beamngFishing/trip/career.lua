@@ -19,12 +19,14 @@ local seven = require('beamngFishing/trip/seven')
 local stopped_ = require('beamngFishing/trip/stopped')
 local habits = require('beamngFishing/trip/habits')
 local tyres = require('beamngFishing/trip/tyres')
+local wayout = require('beamngFishing/trip/wayout')
 local radio = require('beamngFishing/trip/radio')
 local help = require('beamngFishing/trip/help')
 local trouble = require('beamngFishing/trip/trouble')
 local spots = require('beamngFishing/trip/spots')
 local wanted = require('beamngFishing/trip/wanted')
 local shop = require('beamngFishing/trip/shop')
+local carshop = require('beamngFishing/trip/carshop')
 local book = require('beamngFishing/trip/book')
 
 local M = { book = book }
@@ -32,9 +34,9 @@ local M = { book = book }
 -- The three trips. money: $ to begin with; trouble: leaks, wear, drain times this; finds: how much there is to find; prices: fuel, tows, parts; fuel: how
 -- full the tank is; legs: places on the way
 M.HOW = {
-  easy = { name = 'Easy', text = 'A fair car, a full boot, small troubles.', money = 120, trouble = 0.6, finds = 1.4, prices = 0.8, fuel = 0.5, legs = 3 },
+  easy = { name = 'Easy', text = 'A fair car, a full trunk, small troubles.', money = 120, trouble = 0.6, finds = 1.4, prices = 0.8, fuel = 0.5, legs = 3 },
   fair = { name = 'Fair', text = 'An old car, the basics, the usual troubles.', money = 60, trouble = 1, finds = 1, prices = 1, fuel = 0.3, legs = 4 },
-  hard = { name = 'Hard', text = 'It starts. That is the best that can be said.', money = 20, trouble = 1.5, finds = 0.7, prices = 1.25, fuel = 0.18, legs = 5 },
+  hard = { name = 'Hard', text = 'A worn-out car, little money, many troubles.', money = 20, trouble = 1.5, finds = 0.7, prices = 1.25, fuel = 0.18, legs = 5 },
 }
 M.LEVELS = { 'easy', 'fair', 'hard' }
 -- On BeamNG.Earth the way is longer, and the first car a step kinder than that: how worn it is, its tank, the old dent.
@@ -51,8 +53,8 @@ M.CARS = {
 M.PAINTS = { { 0.50, 0.46, 0.36 }, { 0.30, 0.17, 0.15 }, { 0.10, 0.17, 0.27 }, { 0.44, 0.31, 0.12 }, { 0.13, 0.21, 0.14 }, { 0.46, 0.45, 0.42 }, { 0.22, 0.13, 0.08 } }
 -- What's in its boot (camp.lua's and tripgear.lua's ids; one that doesn't exist is left out), and the worms in your backpack
 M.BOOT = {
-  easy = { 'jack', 'unbolter', 'stitcher', 'reactor', 'oiler', 'sealant', 'sealant', 'debender', 'jerrycan', 'jerrycan', 'beer', 'beer', 'cigar', 'chair' },
-  fair = { 'jack', 'unbolter', 'reactor', 'oiler', 'sealant', 'jerrycan', 'beer', 'cigar' },
+  easy = { 'jack', 'unbolter', 'stitcher', 'reactor', 'oiler', 'sealant', 'sealant', 'tyrepump', 'debender', 'jerrycan', 'jerrycan', 'beer', 'beer', 'cigar', 'chair' },
+  fair = { 'jack', 'unbolter', 'reactor', 'oiler', 'sealant', 'tyrepump', 'jerrycan', 'beer', 'cigar' },
   hard = { 'jack', 'unbolter', 'reactor', 'oiler' },
 }
 M.DENT = { easy = 0.2, fair = 0.45, hard = 0.8 }  -- the old dent in its corner: this share of a light hit (wrecks.lua's)
@@ -67,7 +69,12 @@ M.ARRIVE_M = 45             -- m from a place: you're there
 M.WET_M, M.WET_DROP_M = 260, 25   -- m: water so near a place, and not farther below it, is a walk away: a trip rather ends there
 M.ADOPT_M = 30              -- m driven in a car that was nobody's: it's yours
 M.ARRIVE_EARTH_M = 110       -- m from one on BeamNG.Earth (a town's middle, on its road)
-M.CAR_NEAR_M, M.CAR_FAR_M = 450, 900   -- m on BeamNG.Earth: a car of yours is there from this near, and only written down from this far (its ground goes)
+-- (BeamNG.Earth's ground is solid only round you: at least 250 m of it each way, 90 at more than 540 km/h. Beyond it a car drops to the bottom of the world: up to 0.4.0-alpha.1 one stayed awake till 900 m)
+M.CAR_NEAR_M, M.CAR_FAR_M = 180, 210   -- m on BeamNG.Earth: a car of yours is there from this near, and sleeps from this far
+M.CAR_READ_M = 130          -- m: its dents and parts are written down, before it sleeps ...
+M.CAR_AGAIN_M = 60          -- m: ... and once more after you were this near again
+M.FELL_M = 20               -- m under the ground, and nothing under its wheels: that one fell (risen)
+M.STOW_MOST = 3             -- cars of yours that sleep out there; more are taken out, and one made anew is a second's freeze, whatever your speed (met at 80 km/h)
 M.JUMP_M = 120              -- m in a second: that wasn't driving (a tow)
 M.LINE_S, M.LINE_GAP_S = 9, 14   -- s a line stays; s from one to the next
 M.WAIT_LINE_S = 90          -- s: a line that had to wait longer than this isn't said any more
@@ -75,6 +82,7 @@ M.CLEAR_M = 2.2             -- m of free ground round another car before yours i
 M.WRECK_M = 7               -- m from the middle of a wreck of the world's, there or on its way
 M.BOX_M = 90                -- m: the phone tells where a lunchbox is from this near
 M.LOW_M, M.HALF_M = 1.7, 3.2   -- m: a car's own nodes lie no lower under its middle, and no farther from it, than this (the rest is what hangs off it)
+M.HANGS_M = { 1.5, 3.6, 2 }  -- m to the side, along and up from a car's middle: a piece of it so near is still with it when it's moved
 M.UNIT_M = 120              -- m: the first of those who stopped is pointed out from this near
 M.NOSE_M = 9                -- m from the first car's middle free before it: you drive off, you don't back out
 M.PUMP_M = 8                -- m from a petrol pump, on foot: its shop is open to you
@@ -97,20 +105,20 @@ M.SEAT_S = 1.5              -- s after everything is back until you sit in the c
 M.SEAT_MOST_S = 20          -- ... and no longer than this while the car is still being put right: made once more, it leaves whoever sits in it in nothing at all
 M.LOST_S = 2                -- s without anything to be in (no car, no feet): then you're back where you were
 
--- What's said once a trip (id -> text; %s: the car's name). Dry, warm, one at a time.
+-- What's said once a trip (id -> text; %s: the car's name): what it is and the key for it, one at a time.
 M.LINES = {
-  begin = 'Everybody has left. This %s stayed, the key in it: yours, then. F gets you in, V starts it. Mostly.',
-  switch = 'Out here you have what you find. Your own cars and money wait: the phone (K), Settings, Life on the road.',
-  seated = 'The phone (K), then Road, says where this one goes.',
-  road = 'There is a road from here. The phone (K), then Road, says where it goes.',
-  radio = 'It has a radio. O turns the knob. There are three stations left, more or less.',
-  rolling = 'Watch the needles. They are honest. The rest of the car is not.',
-  dry = 'Out of petrol. A can and a walk, or the phone (K), Road: a tow.',
-  dusk = 'It gets dark. Fish bite, headlights drink the battery.',
-  adopted = 'The %s is yours now. Nobody came to argue.',
-  tin = 'There is a lunchbox here somewhere, a stone on it. The phone (K), Road, has it more precisely.',
-  wreck = 'Somebody else\'s bad day, your spare parts. Nobody will mind.',
-  unit = 'Somebody like you sits by the road ahead. It has not moved for a while.',
+  begin = 'Your car: %s. Get in: F. Start the engine: V.',
+  switch = 'On the road you only have what you find. Your own cars and money are kept: phone (K), Settings, Life on the road.',
+  seated = 'Where to drive: phone (K), Road.',
+  road = 'New road. Where to drive: phone (K), Road.',
+  radio = 'Car radio: O. Three stations.',
+  rolling = 'Watch the gauges: fuel, oil, temperature.',
+  dry = 'Out of fuel. Bring some in a jerry can, or call a tow: phone (K), Help.',
+  dusk = 'Getting dark. Fish bite better now. Headlights drain the battery.',
+  adopted = 'Your car now: %s.',
+  tin = 'A lunchbox is hidden nearby. Where: phone (K), Road.',
+  wreck = 'A wreck: its parts can be used on your car.',
+  unit = 'A robot sits by the road ahead.',
 }
 
 ------------------------------------------------------------------------------------------
@@ -579,9 +587,24 @@ local function sitIn(o)
   if w and w.getInVehicle then try('into the car', w.getInVehicle, o) else be:enterVehicle(0, o) end
 end
 
+-- One that fell through BeamNG.Earth while you were away (saves up to 0.4.0-alpha.1): on its ground again, as it was turned, without the dents it got down there. ground, floor: m, over it and under its wheels (nil: none). Pure.
+function M.risen(rec, ground, floor)
+  local a = rec.at
+  if not (a and a.z and ground) or ground - a.z < M.FELL_M or a.z > 3 and floor and math.abs(floor - a.z) < 3 then return false end      -- (in a tunnel: a road under it)
+  local l = math.sqrt((a.qz or 0) ^ 2 + (a.qw or 0) ^ 2)
+  a.z, a.shaped, a.h = ground + 0.4, nil, nil
+  a.qx, a.qy, a.qz, a.qw = 0, 0, l > 0.1 and a.qz / l or 0, l > 0.1 and a.qw / l or 1
+  rec.shape = nil
+  return true
+end
+
 -- One of the trip's cars into the world.
 local function put(rec)
   rec.vid = nil
+  if atlas.here() and rec.at then
+    local g = rawget(_G, 'beamngEarth_api').groundHeight(rec.at.x, rec.at.y)
+    if M.risen(rec, tonumber(g), spots.ground(rec.at.x, rec.at.y, rec.at.z + 2.5)) and log then log('W', 'beamngFishing', tostring(rec.name) .. ' had fallen through the ground: set back on it') end
+  end
   local id = try('the ' .. tostring(rec.name), cx.cars.spawn, rec)
   if id then by[id] = rec end
   return id
@@ -702,16 +725,16 @@ end
 
 -- Can one begin here? true, or false and why.
 function M.can()
-  if cx.active() then return false, 'You are on the road already' end
-  if cx.dark() then return false, 'A moment' end
-  if cx.connected and cx.connected() then return false, 'The road is for one, for now: not on a server' end
+  if cx.active() then return false, 'Already on the road' end
+  if cx.dark() then return false, 'Please wait' end
+  if cx.connected and cx.connected() then return false, 'Single player only: not on a server' end
   local l = level()
   if not l then return false, 'Load a map first' end
   local gs = rawget(_G, 'core_gamestate')
   local s = type(gs) == 'table' and gs.state and gs.state.state
-  if s and s ~= 'freeroam' or challenge() then return false, 'The road is there in free roam' end
+  if s and s ~= 'freeroam' or challenge() then return false, 'Only in free roam' end
   if atlas.here() then return atlas.can() end
-  if #M.places() < 2 and not roads() then return false, 'This map has no road to go' end
+  if #M.places() < 2 and not roads() then return false, 'This map has no road network' end
   return true
 end
 
@@ -728,7 +751,9 @@ local function beginning(t)
   till.on(true)
   stopped_.on(true)
   tyres.on(true)
+  wayout.on()
   shop.on(true)
+  carshop.on(true)
   book.on(true)
   wanted.forget()
   radio.forget()
@@ -739,7 +764,7 @@ local function beginning(t)
     if by[id] then return 'car' end
     local v = obj(id)
     return v and v:getJBeamFilename() == 'unicycle' and 'you' or nil
-  end })
+  end, refuel = function(id) local f = cx.area('fluids') return f and f.refuel and f.refuel(id) end })
 end
 
 -- The first car with a way out of where it stands: M.NOSE_M free before it, else it's turned about, else put on another place near by. at, q.
@@ -837,15 +862,19 @@ local function goOn()
       return
     end
   end
-  if by_ then beside(vec3(me.x, me.y, me.z), { by_.at.qx, by_.at.qy, by_.at.qz, by_.at.qw })
+  -- (you sat in one of them: at its door till it stands and you're back in it. In the middle of its place your body broke a LeGran's windshield from inside, each time, as it was made)
+  local sat = by_ or me and me.car and state.mine[me.car]
+  if sat and sat.at and sat.at.qx then beside(vec3(sat.at.x, sat.at.y, sat.at.z), { sat.at.qx, sat.at.qy, sat.at.qz, sat.at.qw })
   elseif me then stand(vec3(me.x, me.y, me.z + 0.3), vec3(me.dx or 0, me.dy or 1, 0)) end
   sleepThem()
-  for _, rec in pairs(state.mine) do if not (atlas.here() and me and rec.at and gap(rec.at, me) > M.CAR_NEAR_M) then put(rec) end end
+  for _, rec in pairs(state.mine) do
+    if not (atlas.here() and me and rec.at) or gap(rec.at, me) <= M.CAR_NEAR_M then put(rec) end
+  end
   putLying()
   clockOn(state.hour)
   if me and me.car and state.mine[me.car] then seatIn = { id = me.car, t = M.SEAT_S } end
   try('its catalogue', giveBook, state.mine[state.last or ''] or select(2, next(state.mine)))
-  tell('Where were we.', 5)
+  tell('Trip resumed', 5)
 end
 
 function M.start()
@@ -877,6 +906,7 @@ function M.stop()
   stopped_.on(false)
   tyres.on(false)
   shop.on(false)
+  carshop.on(false)
   book.on(false)
   if gone or not state then led = false return end
   noArrows()
@@ -954,6 +984,9 @@ end
 function M.onBeamNGEarthRebased(info)
   if not (state and state.mine) then return end
   try('the new origin', atlas.moved, state, atlas.fromOld)
+  try('cars for sale', carshop.rebased)
+  if atlas.dealersMoved then atlas.dealersMoved() end
+  try('the way out', wayout.rebased, type(info) == 'table' and info.purpose == 'teleport')
   odo = nil
   if type(info) == 'table' and info.purpose == 'teleport' then
     travelled = { rec = withYou(state.me) }
@@ -984,7 +1017,7 @@ comeAlong = function(rec)
   end
   local g = goal()
   if not (g and g.x and gap(g, v:getPosition()) < M.KEEP_M) then state.road, state.leg, askAt = nil, 1, 0 end
-  tell(rec and 'Somewhere else altogether. The car came along; it does not say how.' or 'Somewhere else altogether, and on foot. The phone (K), Help, knows somebody who drives.')
+  tell(rec and 'New place. Your car came with you.' or 'New place, no car. For a lift: phone (K), Help.')
   cx.touch()
 end
 function M.onBeamNGEarthTeleported()
@@ -1020,13 +1053,34 @@ local function askRoad()
   end)
 end
 
--- On BeamNG.Earth the ground a car stands on goes when you're far: it's written down and put away, and there again when you come back.
+-- On BeamNG.Earth the ground a car stands on goes when you're far: it's written down and sleeps where it stands (what sleeps doesn't fall, and planet.lua carries it along when the origin moves), and
+-- wakes when you come back, in no time.
+local stowed, readFar = {}, {}    -- by rec.id: the vehicle that sleeps out there; read since you were near
 local function streamCars(pos)
+  local n = 0
+  for id, vid in pairs(stowed) do if state.mine[id] and state.mine[id].vid == vid and obj(vid) then n = n + 1 else stowed[id] = nil end end
   for _, rec in pairs(state.mine) do
     local o = obj(rec.vid)
     local d = rec.at and gap(rec.at, pos)
-    if o and d and d > M.CAR_FAR_M and o ~= you() and not cx.cars.busy(rec.vid) then cx.cars.remove(rec)
-    elseif not o and d and d < M.CAR_NEAR_M then put(rec) return end
+    if o and d and stowed[rec.id] then
+      if d < M.CAR_NEAR_M then
+        o:setActive(1)
+        stowed[rec.id] = nil
+      end
+    elseif o and d and d > M.CAR_READ_M and not readFar[rec.id] and o ~= you() and not cx.cars.busy(rec.vid) then
+      readFar[rec.id] = true
+      try('reading a car left behind', cx.cars.read, rec.vid)
+    elseif o and d and d > M.CAR_FAR_M and o ~= you() and not cx.cars.busy(rec.vid) then
+      if n < M.STOW_MOST then
+        n = n + 1
+        o:setActive(0)
+        stowed[rec.id] = rec.vid
+      else cx.cars.remove(rec) end
+    elseif not o and d and d < M.CAR_NEAR_M then
+      readFar[rec.id] = nil
+      put(rec)
+      return
+    elseif d and d < M.CAR_AGAIN_M then readFar[rec.id] = nil end
   end
 end
 
@@ -1035,7 +1089,8 @@ local function readAll(done)
   local left = 1
   local function one() left = left - 1 if left == 0 then done() end end
   for _, rec in pairs(state.mine) do
-    if obj(rec.vid) and not cx.cars.busy(rec.vid) then
+    local o = obj(rec.vid)
+    if o and (not o.getActive or o:getActive()) and not cx.cars.busy(rec.vid) then     -- (one that sleeps far off was read before it did)
       left = left + 1
       if not try('reading a car', cx.cars.read, rec.vid, one) then one() end
     end
@@ -1064,10 +1119,11 @@ local function arrived(g)
   log.legs[#log.legs + 1] = { name = g.name, km = math.floor(log.km * 10 + 0.5) / 10, day = log.days }
   p.money = p.money + pay
   state.leg = state.leg + 1
-  cx.outing.toast(g.name, pay, last and 'The end of the road' or string.format('Leg %d of %d', state.leg - 1, #state.road.stops))
+  cx.outing.toast(g.name, pay, last and 'End of the road' or string.format('Stop %d of %d', state.leg - 1, #state.road.stops))
   cx.sfx.play('goal')
   cx.emit('leg', (g.m or 0) / 1000, g.name)
   line('tin')
+  try('what you ordered', carshop.arrived, g)
   cx.save()
 end
 
@@ -1089,7 +1145,7 @@ local function goWrong(rec, lv, fl)
     seed = cx.trip().seed, trouble = how.trouble })
   if not d then return end
   if d.id == 'leak' and fl and fl.apply then fl.apply(rec.vid, { leak = d.leak })
-  elseif d.id == 'tyre' then tyres.leak(rec.vid, d.wheel, d.s) else return end
+  elseif d.id == 'tyre' then tyres.leak(rec.vid, d.wheel, d.s, d.hole) else return end
   tell(d.words, 7)
   cx.emit('trouble', d.id, rec)
 end
@@ -1102,7 +1158,7 @@ end
 
 -- (a car's answer: its habit had its moment)
 function M.says(id, d)
-  if tyres.says(id, d) then return end
+  if tyres.says(id, d) or wayout.says(id, d) or carshop.says(by[id], d) then return end
   local rec = by[id]
   if not (state and rec and d.habit) then return end
   local text = habits.seen(rec, d.habit)
@@ -1140,7 +1196,7 @@ function M.slow(dt, pl)
     if odo.m > 300 then line('rolling') end
     if odo.m > 900 and lv and (lv.battery or 0) > 0.05 then line('radio') end
     if rec.owner == 'you' and v:getVelocity():length() > trouble.SPEED then goWrong(rec, lv, fl) end
-    if rec.owner ~= 'you' and rec.owner ~= 'lent' and odo.m >= M.ADOPT_M then adopt(rec) end
+    if rec.owner ~= 'you' and rec.owner ~= 'lent' and rec.owner ~= 'sale' and odo.m >= M.ADOPT_M then adopt(rec) end
   else odo = nil end
   local h = cx.hour and cx.hour()
   if M.newDay(hourWas, h) then state.log.days = state.log.days + 1 end
@@ -1160,6 +1216,7 @@ function M.slow(dt, pl)
   tyres.slow(dt, rec and rec.vid)
   radio.slow(at)
   try('the shop', shop.slow, dt, at)
+  try('cars for sale', carshop.slow, dt, at, v and v:getVelocity():length() or 0)
   stopped_.slow(state, at, rec ~= nil)
   if stopped_.near(state, at, M.UNIT_M) then line('unit') end
   -- (No. 7's car stands at the end of the first road, once the country round there is known)
@@ -1187,6 +1244,7 @@ function M.update(dt, pl, real)
   stopped_.update(dt)
   book.update(dt)
   radio.update(dt, core_camera.getPosition())
+  if state and state.mine and not seatIn then try('the way out', wayout.update, dt) end
   if dentIn then
     dentIn.t = dentIn.t - dt
     if dentIn.t <= 0 then
@@ -1229,11 +1287,13 @@ function M.hud(s)
   if s.gauges and state and state.mine then radio.hud(s) end
   tins.hud(s)
   stopped_.hud(s)
+  if state and state.mine then wayout.hud(s) end
 end
 
 -- A key of ours (mode.lua's key): the radio's knob.
 function M.key() if state and state.mine then radio.key() end end
 
+function M.onBeamNGEarthContentChanged(info) wayout.changedWorld(info) end
 function M.onUiChangedState(name) doors.opened(name) end
 function M.onInputBindingsChanged() doors.rebind() end
 
@@ -1247,7 +1307,7 @@ local function towPlan()
   if not v then return nil, 'Not now' end
   local rec, o = not onFoot() and by[v:getId()] or nil, v
   if not (rec and rec.owner == 'you') then rec, o = nearest(vec3(v:getPosition())) end
-  if not rec then return nil, 'You have no car to be towed' end
+  if not rec then return nil, 'No car to tow' end
   local at, best, bestD = vec3(o:getPosition()), nil, nil
   if atlas.here() then
     -- (a car that only sticks: to the next verge; one that won't go: to where help is, the lift's place, with the map's own Go)
@@ -1263,12 +1323,31 @@ local function towPlan()
       if d and d > 60 and (not bestD or d < bestD) then best, bestD = p, d end
     end
   end
-  if not best then return nil, 'Nobody comes out here' end
+  if not best then return nil, 'No tow truck available here' end
   local m = bestD * 1.4                                -- (as the road goes, about)
   return { rec = rec, veh = o, to = best, m = m, bill = M.towBill(m, how, cx.P().money, atlas.here() and help.TOW_MOST or nil) }
 end
 
--- A car set down where it's towed to, as it is, on its wheels: at (vec3, the ground), q: its way (cars.spawn's). The piece it hangs on is moved and turned as one; what had come off stays where it lies.
+-- What only hangs on it yet (a bumper by its last joints) is a piece of its own to the engine, and stayed behind, torn off for good, when the car was moved: { { node, off (m from the car's
+-- own node, as the car stands) } ... }, one for each such piece within reach. A wheel lost up the road isn't: it lies where it lies.
+function M.hangsOn(o, main, back)
+  if not o.getNodeClusterId then return {} end
+  local own, seen, out = o:getNodeClusterId(main), {}, {}
+  local ref = vec3(o:getNodePosition(main))
+  for i = 0, o:getNodeCount() - 1 do
+    local c = o:getNodeClusterId(i)
+    if c ~= own and not seen[c] then
+      local d = back * (vec3(o:getNodePosition(i)) - ref)
+      if math.abs(d.x) < M.HANGS_M[1] and math.abs(d.y) < M.HANGS_M[2] and math.abs(d.z) < M.HANGS_M[3] then
+        seen[c] = true
+        out[#out + 1] = { node = i, off = d }
+      end
+    end
+  end
+  return out
+end
+
+-- A car set down where it's towed to, as it is, on its wheels: at (vec3, the ground), q: its way (cars.spawn's). It's moved and turned as one, with what hangs on it; what had come off stays where it lies.
 -- (spawn.safeTeleport without a reset looks for a place by itself, and turns nothing.)
 local function setDown(o, at, q)
   if not o.setClusterPosRelRot then
@@ -1282,10 +1361,13 @@ local function setDown(o, at, q)
     local h = n:dot(up)
     if h < low and h > -M.LOW_M and (n - up * h):length() < M.HALF_M then low = h end
   end
-  local r = quat(q[1], q[2], q[3], q[4])
-  local turn = quatFromDir(f, up):inversed() * quatFromDir(r * vec3(0, 1, 0), vec3(0, 0, 1))
-  o:setClusterPosRelRot(o:getRefNodeId(), at.x, at.y, at.z - low + 0.08, turn.x, turn.y, turn.z, turn.w)
-  o:applyClusterVelocityScaleAdd(o:getRefNodeId(), 0, 0, 0, 0)
+  local was, will = quatFromDir(f, up), quatFromDir(quat(q[1], q[2], q[3], q[4]) * vec3(0, 1, 0), vec3(0, 0, 1))
+  local turn, back = was:inversed() * will, was:inversed()
+  local main, to = o:getRefNodeId(), vec3(at.x, at.y, at.z - low + 0.08)
+  local with = M.hangsOn(o, main, back)                   -- (asked before anything moves)
+  local function put(node, x) o:setClusterPosRelRot(node, x.x, x.y, x.z, turn.x, turn.y, turn.z, turn.w) o:applyClusterVelocityScaleAdd(node, 0, 0, 0, 0) end
+  put(main, to)
+  for _, e in ipairs(with) do put(e.node, to + will * e.off) end
 end
 
 -- He has come and gone: the hours you waited, and what's said of it.
@@ -1298,13 +1380,13 @@ local function towed(t)
   end
   odo, towedAt = nil, cx.clock()
   cx.emit('towed', t.rec, t.m)
-  tell(b.wait > 0 and string.format('He took your $%d and said he would come when he could. That was %d hours ago. %s.', b.pay, b.wait, t.to.name)
-    or string.format('$%d, and he did not say a word all the way. %s.', b.pay, t.to.name))
+  tell(b.wait > 0 and string.format('$%d paid, %d hours waited. Towed to %s.', b.pay, b.wait, t.to.name)
+    or string.format('$%d paid. Towed to %s.', b.pay, t.to.name))
   cx.save()
 end
 
 function M.tow()
-  if not (state and state.mine) then return false, 'You are not on the road' end
+  if not (state and state.mine) then return false, 'Not on the road' end
   local t, why = towPlan()
   if not t then return false, why end
   local p, b = cx.P(), t.bill
@@ -1312,7 +1394,7 @@ function M.tow()
   if t.go then
     if onFoot() then sitIn(t.veh) end
     local ok, no = atlas.go(t.to)
-    if not ok then p.money = p.money + b.pay return false, no or 'He drove past' end
+    if not ok then p.money = p.money + b.pay return false, no or 'No tow available now' end
     towing = t                                         -- (onBeamNGEarthTeleported: there)
     return true
   end
@@ -1346,7 +1428,7 @@ local function seating() return seatIn ~= nil end      -- (dark till you sit in 
 function M.ui(what, arg)
   if what == 'start' or what == 'resume' or what == 'before' then
     if what == 'before' and state and state.mine then    -- (as it was some minutes ago)
-      if not cx.saved(true) then return false, 'There is nothing older' end
+      if not cx.saved(true) then return false, 'No older save' end
       cx.close()
       return cx.inDark(function()
         again = true
@@ -1361,7 +1443,7 @@ function M.ui(what, arg)
     local new = what == 'start'
     return cx.inDark(function() if new then cx.start(M.choice(arg)) else cx.resume(what == 'before') end end, seating,
       planet.here() and function() return planet.awaited(new, cx.boot) end or nil, planet.here() and planet.ROADS_S or nil)
-  elseif not (state and state.mine) then return false, 'You are not on the road'
+  elseif not (state and state.mine) then return false, 'Not on the road'
   elseif what == 'over' then                           -- (from the very first minute again, as hard as it is)
     local hard = how.hard
     cx.close()
@@ -1379,6 +1461,11 @@ function M.ui(what, arg)
     cx.close()
     cx.stop(false)
     return true
+  elseif what == 'free' then                           -- (stuck: you, or your car, for nothing)
+    local ok, why
+    if arg == 'before' then ok, why = wayout.before() else ok, why = wayout.free(arg) end
+    if ok then cx.close() end
+    return ok, why
   elseif what == 'tow' then
     local ok, why = M.tow()
     if ok then cx.close() end
@@ -1387,7 +1474,7 @@ function M.ui(what, arg)
     return lift()
   elseif what == 'car' then return wayTo(arg)
   elseif what == 'on' then                             -- (past the end: another road, from here)
-    if goal() then return false, 'You are on your way already' end
+    if goal() then return false, 'Destination already set' end
     local v = you()
     local seed = cx.trip().seed + #state.log.legs
     local function go(road)
@@ -1396,32 +1483,33 @@ function M.ui(what, arg)
       cx.save()
     end
     if atlas.here() then
-      atlas.ask(how.legs or 4, M.dice(seed), function(road, whyNot) if state and road then go(road) else tell(whyNot or 'There is no other road here') end end)
+      atlas.ask(how.legs or 4, M.dice(seed), function(road, whyNot) if state and road then go(road) else tell(whyNot or 'No other road found here') end end)
       return true
     end
     local road = planRoad(seed, how.legs or 4, v and vec3(v:getPosition()))
-    if not road then return false, 'There is no other road here' end
+    if not road then return false, 'No other road found here' end
     go(road)
     return true
+  elseif type(what) == 'string' and what:sub(1, 3) == 'car' then return carshop.ui(what, arg)
   elseif what == 'gps' then
     local g = goal()
-    if not g then return false, 'Nowhere to go' end
+    if not g then return false, 'No destination' end
     if atlas.here() then led = true return atlas.gps(g) end
-    if not (rawget(_G, 'core_groundMarkers') and core_groundMarkers.setPath) then return false, 'No signs here' end
+    if not (rawget(_G, 'core_groundMarkers') and core_groundMarkers.setPath) then return false, 'No GPS here' end
     return arrows(core_groundMarkers.setPath, vec3(g.x, g.y, g.z), { clearPathOnReachingTarget = true })
   elseif what == 'card' then                           -- (the way to what a unit left behind)
     local c = stopped_.where(arg)
-    if not (c and rawget(_G, 'core_groundMarkers')) then return false, 'Nothing there any more' end
+    if not (c and rawget(_G, 'core_groundMarkers')) then return false, 'Not there any more' end
     return arrows(core_groundMarkers.setPath, vec3(c.x, c.y, c.z), { clearPathOnReachingTarget = true })
   elseif what == 'wreck' then                          -- (the way to one you have seen)
     local w = cx.area('world')
     local v = w and w.view and w.view()
     local e = v and v.seen and v.seen[tonumber(arg) or 0]
-    if not (e and e.at and rawget(_G, 'core_groundMarkers')) then return false, 'It is not there any more' end
+    if not (e and e.at and rawget(_G, 'core_groundMarkers')) then return false, 'Not there any more' end
     local z = be:getSurfaceHeightBelow(vec3(e.at.x, e.at.y, 5000)) or 0
     return arrows(core_groundMarkers.setPath, vec3(e.at.x, e.at.y, z), { clearPathOnReachingTarget = true })
   end
-  return false, 'Nothing'
+  return false, 'Not possible'
 end
 
 ------------------------------------------------------------------------------------------
@@ -1462,7 +1550,7 @@ lift = function()
   local s = stranded()
   local o, why = nil, nil
   if s and s.offer then o, why = s.offer() end
-  if not (o and s.lift) then return false, why or 'Nobody drives by today' end
+  if not (o and s.lift) then return false, why or 'No lift available now' end
   local p, b, owed = cx.P(), liftBill(), state.owes
   p.money = p.money - b.pay
   if b.thing then p.camp[b.thing.id] = p.camp[b.thing.id] - 1 end
@@ -1476,18 +1564,19 @@ lift = function()
   end
   p.money, state.owes = p.money + b.pay, owed
   if b.thing then p.camp[b.thing.id] = (p.camp[b.thing.id] or 0) + 1 end
-  return false, no or 'He drove past'
+  return false, no or 'No lift available now'
 end
 
 -- The card: { why (nil: you'll manage), lift = { to, d, hours, text }, tow = { car, to, d, wait, price } }. Whatever fails in it, the rest is there: it's the way out of everything.
 local function helpView(pos)
-  local out = { why = try('the need for help', needed, pos) }
+  local out = { why = try('the need for help', needed, pos), free = try('the way out', wayout.view) }
   local s = stranded()
   local o = s and s.offer and try('a lift', s.offer)
   local b = o and try('its price', liftBill)
   if o then out.lift = { to = o.name, d = o.m and M.kmText(o.m), hours = o.hours, text = b and b.text or nil } end
   local t = try('a tow', towPlan)
-  if t then out.tow = { car = M.short(t.rec.name, 'the '), to = t.to.name, d = M.kmText(t.m), price = t.bill.price, wait = t.bill.wait > 0 and t.bill.wait or nil } end
+  -- (on the planet it only sets a car that sticks on the next verge: that's to be had for nothing now)
+  if t and (t.go or not atlas.here()) then out.tow = { car = M.short(t.rec.name, 'the '), to = t.to.name, d = M.kmText(t.m), price = t.bill.price, wait = t.bill.wait > 0 and t.bill.wait or nil } end
   return out
 end
 
@@ -1499,7 +1588,7 @@ local function leftView(pos)
     local d = rec.owner == 'you' and rec.at and gap(rec.at, pos)
     if d and d > help.CAR_M and not (v and rec.vid == v:getId()) then
       local car = (cx.P().cars or {})[id]
-      out[#out + 1] = { id = id, m = d, name = M.short(rec.name, 'Your '),
+      out[#out + 1] = { id = id, m = d, name = M.short(rec.name),
         d = M.kmText(d) .. ' ' .. market.compass(rec.at.x - pos.x, rec.at.y - pos.y), text = table.concat({ help.left(rec.left, state.log.days) or 'left', help.things(car and #car.things or 0) }, ' · '),
         gone = rec.left and (tonumber(rec.left.gone) or 0) > 0 or nil }
     end
@@ -1512,13 +1601,13 @@ end
 wayTo = function(id)
   local rec = state.mine[id]
   local a = rec and rec.at
-  if not a then return false, 'It is not there any more' end
+  if not a then return false, 'Not there any more' end
   if atlas.here() then
     local lat, lon = atlas.toGeo(a.x, a.y, a.z)
     led = true
     return atlas.gps({ lat = lat, lon = lon, name = rec.name })
   end
-  if not (rawget(_G, 'core_groundMarkers') and core_groundMarkers.setPath) then return false, 'No signs here' end
+  if not (rawget(_G, 'core_groundMarkers') and core_groundMarkers.setPath) then return false, 'No GPS here' end
   return arrows(core_groundMarkers.setPath, vec3(a.x, a.y, a.z), { clearPathOnReachingTarget = true })
 end
 
@@ -1544,7 +1633,7 @@ function M.view()
     olderPlayed = b and b.played or nil
   end
   local ago = olderPlayed and math.floor((cx.clock() - olderPlayed) / 60 + 0.5)
-  out.before = ago and ago >= 1 and { ago = ago == 1 and 'a minute ago' or ago .. ' minutes ago' } or nil
+  out.before = ago and ago >= 1 and { ago = ago == 1 and '1 minute ago' or ago .. ' minutes ago' } or nil
   local pl = cx.player()
   local pos, g, p, L = pl and pl.pos, goal(), cx.P(), state.log
   out.on, out.how = true, how.name
@@ -1589,6 +1678,7 @@ function M.view()
   out.cards = {}
   for i, e in ipairs(try('the cards', stopped_.view, pos) or {}) do out.cards[i] = { i = e.i, n = e.n, text = e.text, open = e.open, d = e.d and M.kmText(e.d) or nil } end
   out.notes = state.notes
+  out.cars = try('the cars for sale', carshop.view, pos)
   return out
 end
 
@@ -1604,15 +1694,19 @@ function M.setup(c)
   cx.on('carOn', function(id, rec)
     by[id] = rec
     tyres.came(id, rec)
+    try('how worn it is', carshop.worn, id, rec, true)
   end)
   cx.on('carHanded', function(id, rec) by[id] = rec end)
   cx.on('carOff', function(id)
     by[id] = nil
     tyres.went(id)
   end)
-  cx.on('carRebuilt', function(id, rec) if rec then tyres.came(id, rec) end end)
+  cx.on('carRebuilt', function(id, rec) if rec then tyres.came(id, rec) try('how worn it is', carshop.worn, id, rec) end end)
   cx.on('found', function(_, thing) if type(thing) == 'table' and thing.model and thing.kind ~= 'part' then line('wreck') end end)
   tins.setup(c, function() return state end, tell)
+  wayout.setup(c, { you = you, onFoot = onFoot, nearest = nearest, rec = function(id) return by[id] end, standing = standing, clearOf = clearOf, setDown = setDown, beside = beside, stand = stand, say = tell,
+    sit = function(o) sitIn(o) camIn = 0.5 end, stands = function(id) cx.tell(id, "input.event('parkingbrake', 1, 1)") end, air = tyres.levels, aired = function(id, air) tyres.came(id, { tyres = air }) end,
+    short = M.short, NEAR_M = help.CAR_M })
   stopped_.setup(c, function() return state end, tins)
   tyres.setup(c, function(id) return by[id] end)
   -- (on the planet by latitude and longitude: its origin moves)
@@ -1640,6 +1734,59 @@ function M.setup(c)
     stand = function(site) return stalls.dropPoint(site, 1) end }
   book.setup(c, now, api)
   shop.setup(c, now, api)
+  -- (cars for money: the places a map has for them, and what this road can do)
+  api.pumps, api.goal, api.standing, api.fits = M.pumps, function() return state and state.mine and goal() or nil end, standing, spots.carFits
+  api.free = function(p) local w = cx.area('world') return not (w and w.free) or w.free(p, M.WRECK_M) end
+  api.markets = function()
+    local l = {}
+    for _, s in ipairs(stalls.sites()) do
+      local p = stalls.gamePos(s)
+      if p then l[#l + 1] = { id = 'market:' .. s.id, name = s.name or 'The market', x = p.x, y = p.y, z = not s.lat and p.z or nil } end
+    end
+    return l
+  end
+  api.dealers = function()
+    local l = {}
+    local pl = cx.player()
+    if atlas.here() then
+      for _, d in ipairs(try('the dealers', atlas.dealers, pl and pl.pos) or {}) do
+        local x, y = atlas.toGame(d.lat, d.lon, 0)
+        if x then l[#l + 1] = { id = d.id, name = d.name, x = x, y = y, dealer = true } end
+      end
+      return l
+    end
+    try('the dealers', function()
+      for _, f in ipairs((freeroam_facilities and freeroam_facilities.getFacilities(level()) or {}).dealerships or {}) do
+        local p = freeroam_facilities.getAverageDoorPositionForFacility(f)
+        if p then l[#l + 1] = { id = 'dealer:' .. f.id, name = named(f.name), x = p.x, y = p.y, z = p.z, dealer = true } end
+      end
+    end)
+    return l
+  end
+  api.side = function()                                  -- (whose cars one meets there: the globe's own, else the map's)
+    local pl = cx.player()
+    local _, lon = nil, nil
+    if atlas.here() and pl then _, lon = atlas.toGeo(pl.pos.x, pl.pos.y, pl.pos.z) end
+    return lon and require('beamngFishing/trip/wrecks').side(lon) or nil
+  end
+  api.way = function(p, name)
+    if atlas.here() then
+      local lat, lon = atlas.toGeo(p.x, p.y, p.z or 0)
+      led = true
+      return atlas.gps({ lat = lat, lon = lon, name = name })
+    end
+    if not (rawget(_G, 'core_groundMarkers') and core_groundMarkers.setPath) then return false, 'No signs here' end
+    return arrows(core_groundMarkers.setPath, vec3(p.x, p.y, p.z), { clearPathOnReachingTarget = true })
+  end
+  api.book = function(rec)                               -- (its catalogue lies in it, if there's none for that model yet)
+    if shop.dev.hasBook(rec.model) then return end
+    local p = cx.P()
+    p.cars = type(p.cars) == 'table' and p.cars or {}
+    local b = p.cars[rec.id] or { name = rec.name, things = {} }
+    p.cars[rec.id], b.things = b, b.things or {}
+    b.things[#b.things + 1] = { kind = 'gear', rec = { kind = 'camp', id = book.KIND, model = rec.model } }
+  end
+  carshop.setup(c, now, api)
   -- (a wanted part in your hands, off a wreck or off the ground, or on your car: off the list)
   local function got(rec, as)
     local line = type(rec) == 'table' and rec.kind ~= 'fish' and wanted.got(rec, as)
@@ -1651,7 +1798,7 @@ function M.setup(c)
 end
 
 -- (tests, and the shut keys' answer)
-M.dev = { shut = doors.pressed, doors = doors, state = function() return state, how, before end, recs = function() return by end, places = M.places,
+M.dev = { wayout = wayout, shut = function(a) if not (doors.RESET[a] and wayout.key()) then doors.pressed(a) end end, doors = doors, state = function() return state, how, before end, recs = function() return by end, places = M.places,
   pumps = M.pumps, plan = planRoad, towPlan = function() return towPlan() end, tow = M.tow, say = tell, tins = tins,
   unit = function() return stopped_.put(state, vec3(you():getPosition())) end, tyres = tyres, radio = radio, trouble = trouble,
   ui = function(...) return M.ui(...) end, only = function(model, config, name) M.only = model and { model = model, config = config, name = name or model } or nil end }

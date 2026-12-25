@@ -53,14 +53,14 @@ M.SHORT = { perch = 'Perch', bream = 'Bream', carp = 'Carp', pike = 'Pike', salm
 
 -- the word on it (one by its seed)
 M.TEXTS = {
-  derby = { 'The heaviest %s wins, whoever lands it.', 'One fish decides it: the heaviest %s of the heat.' },
-  bag = { 'Your five best %s on the scales, all together.', 'Five fish count. Keep swapping the small ones out.' },
-  count = { 'The most %s landed wins. Size means nothing.', 'Quick hands win this one: every %s counts the same.' },
-  tagged = { 'Some %s in here wear a tag. Land one and ring in the number for the prize.' },
-  run = { 'The %s are in and biting. It lasts as long as it lasts.', 'Word is out: %s stacked up along the bank.' },
-  stocked = { 'The hatchery truck was here. Fresh %s, and they are hungry.', 'A few hundred %s went in this week.' },
-  bounty = { 'Too many %s, they eat the rest. Bring yours to the stand: it pays well over the market.' },
-  cleanup = { 'Boots, tyres, whatever comes up. The stand pays for every piece you bring out.' },
+  derby = { 'The heaviest %s wins.', 'One fish counts: your heaviest %s.' },
+  bag = { 'Your five heaviest %s count, weighed together.', 'Only your five heaviest %s count.' },
+  count = { 'The most %s wins. Size does not count.', 'Every %s counts the same, big or small.' },
+  tagged = { 'Some %s here carry a tag. Catch one to win the prize.' },
+  run = { 'Many %s here, and they bite well.', 'Large numbers of %s along the bank.' },
+  stocked = { 'Freshly stocked with %s. They bite well.', 'A few hundred %s were released here this week.' },
+  bounty = { 'Too many %s in this water. The stand pays well above the market price.' },
+  cleanup = { 'Fish out boots, tires and other trash. The stand pays for every piece.' },
 }
 
 local NAMES = { 'Marta', 'Jonas', 'Dale', 'Ingrid', 'Pete', 'Rosa', 'Tomek', 'Aiko', 'Lars', 'Nina', 'Earl', 'Sofia', 'Oleh',
@@ -333,7 +333,7 @@ function M.orders(e)
   local o = M.TYPES[e.type].order
   if not o then return {} end
   if e.type == 'cleanup' then
-    return { { species = 'boot', name = 'Rubbish from the water', count = o[1], grade = 'Any', mult = o[2], tier = 'junk', junk = true } }
+    return { { species = 'boot', name = 'Trash from the water', count = o[1], grade = 'Any', mult = o[2], tier = 'junk', junk = true } }
   end
   local s = species.byId[e.species]
   return { { species = s.id, name = s.name, count = o[1], grade = 'Good', mult = o[2], tier = species.tier(s) } }
@@ -354,12 +354,12 @@ function M.isContest(e) return M.TYPES[e.type].contest == true end
 
 -- Can you check in? true, or false and why. money: yours.
 function M.canJoin(e, here, money, now)
-  if not M.isContest(e) then return false, 'Nothing to check in for' end
-  if e.done then return false, 'You have fished your heat' end
-  if e.heat then return false, 'You are checked in' end
-  if now >= e.stop then return false, 'It is over' end
-  if not M.within(e, here) then return false, 'Check in where it is held' end
-  if (tonumber(money) or 0) < e.fee then return false, 'The entry is $' .. e.fee end
+  if not M.isContest(e) then return false, 'No check-in for this event' end
+  if e.done then return false, 'Already fished' end
+  if e.heat then return false, 'Already checked in' end
+  if now >= e.stop then return false, 'Event over' end
+  if not M.within(e, here) then return false, 'Too far: check in at the event' end
+  if (tonumber(money) or 0) < e.fee then return false, 'Not enough money: entry $' .. e.fee end
   return true
 end
 

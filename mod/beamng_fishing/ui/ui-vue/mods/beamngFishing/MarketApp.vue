@@ -10,8 +10,8 @@ actions: beamngFishing_core's uiMove(.., 'shop'), uiSellAll, uiBuy, uiGpsMarket.
       <i class="mk-dot" :class="{ on: line.open }"></i>
       <span class="mk-t">{{ line.text }}<small v-if="line.more">{{ line.more }}</small></span>
       <div v-if="!line.open" class="mk-way">
-        <button v-if="line.way && markets[0] && markets[0].gps" class="mk-btn" @click="$emit('call', `uiGpsMarket(${quoted(markets[0].id)})`)">Directions</button>
-        <button class="mk-link" @click="$emit('settings')">or anywhere: Settings</button>
+        <button v-if="line.way && markets[0] && markets[0].gps" class="mk-btn" @click="$emit('call', `uiGpsMarket(${quoted(markets[0].id)})`)">Set route</button>
+        <button class="mk-link" @click="$emit('settings')">Sell anywhere: Settings</button>
       </div>
     </div>
 
@@ -27,7 +27,7 @@ actions: beamngFishing_core's uiMove(.., 'shop'), uiSellAll, uiBuy, uiGpsMarket.
           </div>
         </div>
       </template>
-      <p v-if="!selling.length" class="mk-note">Nothing within reach that sells. Fish does, parts and finds do, and your own gear: in your backpack, in a container or a car you stand at, on the ground round you.</p>
+      <p v-if="!selling.length" class="mk-note">Nothing to sell nearby. You can sell fish, parts, finds and your own gear from the backpack, and from containers, cars and the ground near you.</p>
     </template>
 
     <template v-else-if="tab === 'Buy'">
@@ -44,7 +44,7 @@ actions: beamngFishing_core's uiMove(.., 'shop'), uiSellAll, uiBuy, uiGpsMarket.
     </template>
 
     <template v-else>
-      <p v-if="!markets.length" class="mk-note">{{ searching ? 'Looking for buyers near you…' : 'No buyers known yet. Fish somewhere and one turns up near you.' }}</p>
+      <p v-if="!markets.length" class="mk-note">{{ searching ? 'Searching for a market nearby…' : 'No market known yet: fish somewhere to find one.' }}</p>
       <div v-for="m in markets" :key="m.id" class="mk-card">
         <div class="mk-row"><span class="mk-t big">{{ m.name }}<small>{{ [m.label, m.town].filter(Boolean).join(' · ') }}</small></span><span class="mk-chip" :class="{ on: m.at }">{{ m.where }}</span></div>
         <div v-if="m.orders.length" class="mk-want">Wanted today</div>
@@ -52,9 +52,9 @@ actions: beamngFishing_core's uiMove(.., 'shop'), uiSellAll, uiBuy, uiGpsMarket.
           <img :src="pic('fish_' + o.species)" /><span class="mk-t">{{ o.name }}<small>{{ o.grade }} or better · pays ×{{ o.mult.toFixed(1) }}</small></span>
           <span class="mk-dots"><i v-for="n in o.count" :key="n" :class="{ on: n <= o.got }"></i></span>
         </div>
-        <button v-if="m.gps && !m.at" class="mk-btn" @click="$emit('call', `uiGpsMarket(${quoted(m.id)})`)">Directions<template v-if="m.fish && m.worth > 0"> · your fish brings ${{ m.worth }}</template></button>
+        <button v-if="m.gps && !m.at" class="mk-btn" @click="$emit('call', `uiGpsMarket(${quoted(m.id)})`)">Set route<template v-if="m.fish && m.worth > 0"> · your fish: ${{ m.worth }}</template></button>
       </div>
-      <p class="mk-note">Orders change at midnight. A fish caught 5 km or more away fetches 15 % more.</p>
+      <p class="mk-note">Orders change at midnight. Fish caught 5 km or more away sells for 15 % more.</p>
     </template>
   </div>
 </template>
@@ -79,7 +79,7 @@ const selling = computed(() => {
   const s = trade.value.sell || {}
   return [{ name: "Fish", items: arr(s.fish), all: s.all }, { name: "Parts and finds", items: arr(s.more) }, { name: "Your gear", items: arr(s.gear) }].filter(g => g.items.length)
 })
-const note = e => [e.weight, e.grade, e.state, e.why || (e.order ? "wanted today" : e.away ? "+15 % from afar" : "")].filter(Boolean).join(" · ")
+const note = e => [e.weight, e.grade, e.state, e.why || (e.order ? "wanted today" : e.away ? "+15 % distance" : "")].filter(Boolean).join(" · ")
 
 // your own gear is asked twice about: a jack sold by a slip is a road ended
 const asked = ref(null)

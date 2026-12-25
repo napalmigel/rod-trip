@@ -16,7 +16,7 @@ function T.whatAThingBrings()
   h.eq(trade.price(gear({ kind = 'rod', id = 'carbon', reel = 'penny' })) + trade.price(gear({ kind = 'reel', id = 'swift' })), 91, 'taken apart it brings the same')
   h.eq(trade.price(gear({ kind = 'bait', id = 'shrimp', count = 8 })), 4) h.eq(trade.price(gear({ kind = 'bait', id = 'worm', n = 2 })), 0, 'two worms')
   h.eq(trade.price(gear({ kind = 'camp', id = 'part', unit = 'radiator', cond = 1 }), nil, 1), 26)
-  local _, why = trade.price(gear({ kind = 'rod', id = 'carbon' }), nil, 1, { last = true }) h.eq(why, 'your last')
+  local _, why = trade.price(gear({ kind = 'rod', id = 'carbon' }), nil, 1, { last = true }) h.eq(why, 'last one')
   -- a container: empty only; the cooler stays with you
   local v
   v, why = trade.price({ kind = 'keepnet' }, nil, 1, { full = true }) h.eq(v, 16) h.eq(why, 'not empty')
@@ -48,10 +48,10 @@ function T.theListAndTheShelves()
 end
 
 function T.whereYouAre()
-  h.eq(trade.line('market', { name = "Marta's Fresh Fish" }).text, "You are at Marta's Fresh Fish")
+  h.eq(trade.line('market', { name = "Marta's Fresh Fish" }).text, "At Marta's Fresh Fish")
   local l = trade.line(nil, { name = "Marta's Fresh Fish", where = '1.2 km S', pump = { name = 'Gas', where = '300 m N' } })
-  h.eq(l.text, "Marta's Fresh Fish buys, 1.2 km S") h.eq(l.open, false) h.eq(l.way, true) assert(l.more:find('Gas, 300 m N', 1, true))
-  h.eq(trade.line('remote', {}).open, true) h.eq(trade.line('none', {}).open, true) h.eq(trade.line(nil, {}).open, false) h.eq(trade.line('pump', { pump = { name = 'Gas' } }).text, 'You are at Gas')
+  h.eq(l.text, "Nearest market: Marta's Fresh Fish, 1.2 km S") h.eq(l.open, false) h.eq(l.way, true) assert(l.more:find('Gas, 300 m N', 1, true))
+  h.eq(trade.line('remote', {}).open, true) h.eq(trade.line('none', {}).open, true) h.eq(trade.line(nil, {}).open, false) h.eq(trade.line('pump', { pump = { name = 'Gas' } }).text, 'At Gas')
 end
 
 ------------------------------------------------------------------------------------------

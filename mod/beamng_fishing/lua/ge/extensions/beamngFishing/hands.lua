@@ -1,8 +1,11 @@
 -- The tools you work with and the things you only look at, so that a new one needs no change in core.lua. A tool stays in the hands
 -- (bodywork.lua's debender is the model): the left mouse works it, the right puts it down, R reloads it, the wheel is its own.
+-- (Any other thing: a click puts it down, the right mouse throws it: grip.lua.)
 --   register(tool)   tool: { kinds = { <item kind> = true }, and any of
---     press(), release()        the left mouse with it in hand (press: true, it was for the tool). Every press gets its release, also when the
---                               button's own never comes: a menu, another window, the tool put away or used up (cut)
+--     press(), release()        the left mouse with it in hand. Every press gets its release, also when the button's own never comes: a menu, another
+--                               window, the tool put away or used up (cut). press returning false: nothing for it here, it's put down with that click
+--     carry                     true (or a function's true): now it's held as any thing is: the click puts it down (its press may have something better to
+--                               do and return true: the jack under a car), the right mouse throws it
 --     reload(), resize(dir)     R; the wheel (1, -1)
 --     turns()                   true: now it's turned (R and the mouse) and held nearer (the wheel) as a thing that is no tool (a part off a car)
 --     feed(id)                  E with it in hand, looking at the item id: true if it took it
@@ -15,7 +18,8 @@
 --     use(id, held)             E with the item id under the eyes (held: the one in the hands, or nil), grab(id): the left mouse on it
 --     letGo(id, under)          the item id let go of over the item under; card(id): what's said of it { name, detail } }
 --   looker(l)        something to look at that is no item: l.look(camPos, camFwd, carrying) -> nil, or { name, detail, keys = { { key, text } },
---                    use = fn (E), grab = fn(down) (the left mouse) }; carrying: the item in the hands or nil. l.order: lower is asked first
+--                    use = fn (E), grab = fn(down) (the left mouse), place = true: what's in the hands belongs there, and the click that lets go of it
+--                    does what E does }; carrying: the item in the hands or nil. l.order: lower is asked first
 -- The rules are pure (tests/test_hands.lua); items.lua says what's carried.
 local items = require('beamngFishing/items')
 
@@ -66,8 +70,26 @@ function M.press()
   local id, _, t = M.held()
   if not t then return false end
   pressed = { tool = t, id = id }
-  if t.press then t.press() end
-  return true                                          -- (a tool isn't let go of with that button)
+  if t.press and t.press() ~= false then return true end
+  if t.press == nil and M.works() then return true end
+  pressed = nil
+  return false
+end
+
+-- Is the left button the tool's own now? (Then the right one puts it down; else it's held as any thing, and thrown.)
+function M.works()
+  local _, _, t = M.held()
+  if not t then return false end
+  local carry = t.carry
+  if type(carry) == 'function' then carry = carry() end
+  return carry ~= true
+end
+
+-- What's in the hands let go of at its place, that you look at (a battery at its shelf): true if that's where it went.
+function M.place()
+  if not (seen and seen.place and seen.use and items.carried()) then return false end
+  seen.use()
+  return true
 end
 
 -- The tool the button went down on hears it come up, wherever the tool is by now (put away, used up, given to somebody).
@@ -146,7 +168,7 @@ function M.look(camPos, camFwd, free)
       if seen then seenBy = l break end
     end
   end
-  local function key(t) return t and (tostring(t.name) .. tostring(t.detail) .. #(t.keys or {}) .. tostring((t.keys or {})[1] and t.keys[1].text)) end
+  local function key(t) return t and (tostring(t.name) .. tostring(t.detail) .. tostring(t.dots and t.dots.n) .. #(t.keys or {}) .. tostring((t.keys or {})[1] and t.keys[1].text)) end
   return key(was) ~= key(seen)
 end
 function M.looking() return seen end
@@ -186,9 +208,9 @@ function M.hud(s)
       if not taken then keys[#keys + 1] = k end
     end
     s.itemKeys = keys
-    if seen.name then s.target = { name = seen.name, detail = seen.detail } end
+    if seen.name then s.target = { name = seen.name, detail = seen.detail, dots = seen.dots, level = seen.level } end
   else
-    s.look, s.target, s.itemKeys = seen.name, { name = seen.name, detail = seen.detail }, seen.keys or {}
+    s.look, s.target, s.itemKeys = seen.name, { name = seen.name, detail = seen.detail, dots = seen.dots, level = seen.level }, seen.keys or {}
     if #s.itemKeys == 0 then s.itemKeys = nil end      -- (an empty table would reach the HUD as an object)
   end
 end

@@ -8,6 +8,7 @@
 local gear = require('beamngFishing/gear')
 local freshness = require('beamngFishing/freshness')
 local containers = require('beamngFishing/containers')
+local grip = require('beamngFishing/grip')
 
 local M = {}
 
@@ -17,7 +18,6 @@ M.HOLD_DIST = 1.15          -- m in front of the eyes where a carried item float
 M.HOLD_MIN, M.HOLD_MAX = 0.6, 2.0
 M.WALKERS = { unicycle = true, bfish_boat = true }     -- what you are on foot, and in the boat: a carried thing moves with it
 M.HOLD_CLEAR = 0.15         -- m a held item is kept above the ground (looking down, the point is in it)
-M.THROW_SPEED = 7           -- m/s
 M.FLOP_EVERY_S = 0.8        -- s between updates of a fish's flopping (its strength, the way to the water)
 M.STUN_S = 2.5              -- s a fish lies still when set down or dropped, before it starts for the water
 M.CAUGHT_S = 0.6            -- s a carried item can lag far behind the hands (caught on a boot's lip, a wall) before it's
@@ -390,7 +390,7 @@ function M.pickUp(id, camFwd, pose)
   list[id].hanging = nil
   list[id].tether, list[id].still, list[id].moor, list[id].refusedBy = nil, nil, nil, nil
   list[id].standing, list[id].plant, list[id].lookPos, list[id].from = nil, nil, nil, nil
-  list[id].seat, list[id].down = nil, nil
+  list[id].seat, list[id].down, list[id].lower = nil, nil, nil
   M.air(id, M.AIR[list[id].kind] == true or inside)    -- (what lay in a car as a ghost is a thing again in your hands ...)
   list[id].coming = inside and not M.AIR[list[id].kind] or nil      -- (... once it's clear of the car)
   hold.dist = M.HOLD_DIST + (M.HOLD_EXTRA[list[id].kind] or 0)
@@ -483,16 +483,17 @@ function M.holdPoint(camPos, camFwd, dist)
   return p
 end
 
--- Let go of the carried item; throwDir (vec3, optional): thrown that way.
+-- Let go of the carried item: put down, it goes down from where you held it till something holds it up (steerLower); throwDir (vec3): thrown that way, by its
+-- weight (grip.lua).
 function M.drop(throwDir)
   local id = carried
   if not id then return end
   carried = nil
   if list[id].air then
-    -- (a ghost: laid down where there's room, and a thing again when it lies there; over the boat's deck, there. A tool that's thrown is a thing at once, if it's clear of everything)
+    -- (a ghost: laid down where there's room, and a thing again when it lies there; over the boat's deck, there. Thrown, it's a thing at once, if it's clear of everything: never through a car)
     local f = M.frame(id)
     f = f and f.x and f or nil
-    if not (throwDir and list[id].kind ~= 'part' and f and not M.inIt(id, f)) then
+    if not (throwDir and f and not M.inIt(id, f)) then
       local deck = f and onDeck and onDeck(id, list[id], f)
       if deck then list[id].tether = deck M.air(id, false) else M.settle(id) end
       return
@@ -503,7 +504,13 @@ function M.drop(throwDir)
   list[id].plant = M.STANDS[list[id].kind] and not throwDir or nil   -- (set down, not thrown: it stands where it lands)
   list[id].thrownAt = throwDir and os.clockhp() or nil
   list[id].letGo = os.clockhp()
-  local v = throwDir and throwDir * M.THROW_SPEED + vec3(0, 0, 1.5) or vec3()
+  local f = not throwDir and M.frame(id) or nil
+  if f and f.x then
+    list[id].lower = { at = vec3(f.centre), x = f.x:normalized(), y = f.y:normalized(), t = 0, still = 0 }
+    return
+  end
+  local ms, up = grip.speed(list[id].mass)
+  local v = throwDir and throwDir * ms + vec3(0, 0, up) or vec3()
   cmd(id, string.format("controller.getControllerSafe('bfishItem').release(%.3f,%.3f,%.3f)", v.x, v.y, v.z))
 end
 
@@ -586,7 +593,7 @@ function M.hangAt(id, car, centre, x, y)
   if not it then return end
   tie(it, car, { centre = centre, x = x, y = y })
   if carried == id then carried = nil end
-  it.tether.lift, it.tether.till, it.still, it.standing, it.plant = true, os.clockhp() + M.COMES_S, nil, nil, nil
+  it.tether.lift, it.tether.till, it.still, it.standing, it.plant, it.lower = true, os.clockhp() + M.COMES_S, nil, nil, nil, nil
   M.air(id, true)
 end
 -- Let go of a moment ago, and in a car by now: true when it's packed there (or hangs there as what it is). (Thrown, it's clear of where you stand first.)
@@ -718,6 +725,27 @@ local function standUp(id, it, f)
   it.standing, it.standAt = true, os.clockhp()
   cmd(id, string.format("controller.getControllerSafe('bfishItem').stand(%.4f,%.4f,%.4f,%.4f,%.4f,%.4f)", x.x, x.y,
     x.z, y.x, y.y, y.z))
+end
+
+-- Put down: lower and lower, as it was held, till the ground or anything else holds it up; then it's its own again. (Dropped from the hands it fell from as high as your eyes.)
+local function steerLower(id, it, dt)
+  local l, f = it.lower, M.frame(id)
+  if not (f and f.x) or it.tether or it.moor then it.lower = nil return end
+  local half = (math.abs(f.x.z) + math.abs(f.y.z) + math.abs(f.z.z)) / 2
+  local g = be.getSurfaceHeightBelow and be:getSurfaceHeightBelow(vec3(f.centre.x, f.centre.y, f.centre.z))
+  local gap = g and g > -1e5 and f.centre.z - half - g or nil
+  local v = grip.sinks(gap)
+  if l.z and dt > 0 and l.t > grip.START_S and (l.z - f.centre.z) / dt < 0.25 * v then l.still = l.still + dt else l.still = 0 end
+  l.t, l.z = l.t + dt, f.centre.z
+  if gap and gap < 0.03 or l.still > grip.HELD_S or l.t > grip.LOWER_S then
+    it.lower, it.letGo = nil, os.clockhp()
+    cmd(id, "controller.getControllerSafe('bfishItem').release(0,0,0)")
+    return
+  end
+  -- (never far ahead of it: what a lid or a wall holds up isn't pressed through)
+  l.at.z = math.max(math.min(l.at.z, f.centre.z + 0.05) - v * dt, f.centre.z - 0.1)
+  cmd(id, string.format("controller.getControllerSafe('bfishItem').hold(%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,0,0,0,%.2f,0)", l.at.x, l.at.y, l.at.z,
+    l.x.x, l.x.y, l.x.z, l.y.x, l.y.y, l.y.z, -v))
 end
 
 -- A ghost goes to where there's room for it on the ground (at, y: there, turned so; nil: roomFor's), and is a thing again once nothing is in it.
@@ -898,6 +926,7 @@ function M.update(dt, camPos, camFwd)
         if f and not ((it.kind == 'fish' or it.kind == 'ice') and onBox(f.centre)) then it.tether = onDeck(id, it, f) end
         if it.tether then it.standing, it.plant, it.still = nil, nil, nil end
       end
+      if it.lower then steerLower(id, it, dt) end
       if not it.tether and not it.moor and lands(id, it, now) then it.askedAt = now
       elseif it.tether then
         steerTether(id, it, dt)
@@ -929,7 +958,7 @@ function M.update(dt, camPos, camFwd)
         else
           it.still = nil
         end
-        if f and list[id] and not it.tether and M.STANDS[it.kind] then standUp(id, it, f) end
+        if f and list[id] and not it.tether and not it.lower and M.STANDS[it.kind] then standUp(id, it, f) end
       end
     end
     if not obj(id) then

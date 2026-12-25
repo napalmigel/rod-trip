@@ -86,7 +86,7 @@ function T.bootsAndBones()
   h.eq(ok, true) h.eq(what, 'chokes')
   h.eq(reactor.feed(r, fish(1)), false) h.eq(reactor.cooking(r), false)
   h.eq(reactor.unchoke(r).id, 'boot') h.eq(r.choke, nil)
-  h.eq(reactor.feed(r, { id = 'tyre', name = 'Car tyre', kg = 9, junk = true }), false, 'not a tyre')
+  h.eq(reactor.feed(r, { id = 'tyre', name = 'Car tire', kg = 9, junk = true }), false, 'not a tyre')
   h.eq(reactor.feed(r, fish(80)), false, 'too big')
   local n = 0
   while r.bones < 1 do reactor.feed(r, fish(0.3)) reactor.cook(r, 200) r.cell = 0 n = n + 1 end

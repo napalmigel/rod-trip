@@ -4,6 +4,7 @@
 --   M.heard(name, info)       the game's news, whether a road is on or not (mode.lua)
 --   M.roads(), M.ground()     are they there, the ones of this place?
 --   M.there(roads)            can something begin here? (elsewhere than on the planet: always)
+--   M.street(pos)             is there a street near?
 --   M.house(x, y)             is a house drawn there that has no walls yet? (spots.carFits asks)
 --   M.solid(api, x, y, r)     are the walls and kerbs there?
 --   M.tree(x, y, z, dx, dy, m)  does a tree stand there, or in the way as far as m before the car's nose?
@@ -218,6 +219,9 @@ function M.awaited(roads, boot)
   if what then waits.told = waits.told + 1 boot(what, says) end
   return false
 end
+
+-- Is there a street round pos ({ x, y }) a road could begin at?
+function M.street(pos) return M.roads() and pos ~= nil and #M.streets(nodes(), pos) > 0 end
 
 function M.start(pos)
   if not M.roads() then return nil end

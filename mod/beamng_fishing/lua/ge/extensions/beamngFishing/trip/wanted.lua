@@ -46,8 +46,8 @@ end
 function M.add(w)
   local l = M.list()
   if not (state and state()) then return false, 'Not here' end
-  if M.has(w.part, w.place) then return false, 'You are looking for it already' end
-  if #l >= M.MAX then return false, 'Six at once are enough: cross one out first' end
+  if M.has(w.part, w.place) then return false, 'Already on the list' end
+  if #l >= M.MAX then return false, 'List full (6): remove one first' end
   l[#l + 1] = w
   changed()
   return true
@@ -128,12 +128,12 @@ function M.inCar(rec)
 end
 
 -- A part is yours now (its record; how: 'found', 'bought', 'fitted', 'fetched'): off the list. The line for it, or nil: it wasn't wanted.
-M.HOW = { found = 'Found', bought = 'Bought', fitted = 'On the car', fetched = 'Fetched' }
+M.HOW = { found = 'Found', bought = 'Bought', fitted = 'Fitted', fetched = 'Fetched' }
 function M.got(rec, how)
   local w, inside = M.match(rec)
   if not w then return nil end
   M.drop(w.part, w.place)
-  return string.format('%s: %s%s. Off your list', M.HOW[how] or M.HOW.found, w.name, inside and ', inside this ' .. tostring(rec.name or 'part'):lower() or ''), w
+  return string.format('%s: %s%s · removed from wanted parts', M.HOW[how] or M.HOW.found, w.name, inside and ', inside this ' .. tostring(rec.name or 'part'):lower() or ''), w
 end
 
 return M

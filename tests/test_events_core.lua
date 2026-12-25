@@ -173,7 +173,7 @@ function T.d_aContest()
   e.prizes, e.fee = events.purse(e)
   p.money = 1000
   core.uiEventJoin(e.id)
-  assert(stubs.ui.BeamNGFishingProfile.error:find('Check in where it is held', 1, true), 'not from here')
+  assert(stubs.ui.BeamNGFishingProfile.error:find('Too far: check in at the event', 1, true), 'not from here')
   h.eq(p.money, 1000, 'nothing paid')
   local x, y = (e.lon - 10) * K, (e.lat - 50) * K
   road('venue', x, y + 12)
@@ -206,7 +206,7 @@ function T.d_aContest()
   assert(e.done and not e.heat, 'over after twenty minutes')
   run(0.5)
   local g = stubs.ui.BeamNGFishingHud.goal
-  assert(g and g.title == '1st of 10' and g.tag:find('is over', 1, true), 'how it ended: ' .. tostring(g and g.title))
+  assert(g and g.title == '1st of 10' and g.tag:find('finished', 1, true), 'how it ended: ' .. tostring(g and g.title))
   run(3.5)
   g = stubs.ui.BeamNGFishingHud.goal
   assert(g and not g.tag, 'then the goal it met: ' .. tostring(g and g.title))
@@ -218,7 +218,7 @@ function T.d_aContest()
   h.eq(#p.events.results, 1, 'kept')
   h.eq(view().phone.events.results[1].place, '1st', 'and shown')
   core.uiEventJoin(e.id)
-  assert(stubs.ui.BeamNGFishingProfile.error:find('fished your heat', 1, true), 'once each')
+  assert(stubs.ui.BeamNGFishingProfile.error:find('Already fished', 1, true), 'once each')
 end
 
 function T.e_checkInAtTheStand()
@@ -258,7 +258,7 @@ function T.f_aTag()
   math.random = random
   h.eq(P().money, 150, 'paid for the tag')
   h.eq(e.tags, 1, 'one left')
-  assert(core._hud().goal and core._hud().goal.tag == 'Tag rung in', 'and said')
+  assert(core._hud().goal and core._hud().goal.tag == 'Tag prize', 'and said')
 end
 
 function T.g_theyEnd()
@@ -291,7 +291,7 @@ function T.h_withoutEarth()
   core.uiEventJoin(e.id)
   h.eq(p.money, 1000 - e.fee, 'checked in')
   core.uiEventGps(e.id)
-  assert(stubs.ui.BeamNGFishingProfile.error:find('GPS needs BeamNG.Earth', 1, true), 'no GPS here')
+  assert(stubs.ui.BeamNGFishingProfile.error:find('GPS works only on BeamNG.Earth', 1, true), 'no GPS here')
   core.phoneOpened(false)
   readFile = realReadFile
 end

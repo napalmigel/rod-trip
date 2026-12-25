@@ -85,7 +85,7 @@ function T.savedAndRepaired()
       n = n + 1
       if t.kind == 'cooler' then coolers = coolers + 1 end
       assert(t.kind ~= 'freezer', 'a freezer you never bought is dropped')
-      assert(stow.name(p, t) ~= 'Something', 'every thing has a name')
+      assert(stow.name(p, t) ~= 'Item', 'every thing has a name')
     end
   end
   h.eq(coolers, 1, 'one cooler, in one car')

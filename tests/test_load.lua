@@ -34,6 +34,27 @@ function T.allOfItWhereItLies()
   M.set({}) h.near((sums()), 0, 1e-9, 'as light as it was')
 end
 
+-- (two nodes that are caught share one mass in the engine: a few grams on one of them, and the latch tears)
+function T.notOnALatch()
+  local M, sums, mass = car()
+  local near, hitch, post                                    -- the three nodes right where the thing lies
+  for c, n in pairs(v.data.nodes) do
+    if n.partOrigin == 'x_body' and math.abs(n.pos.y - 1.96) < 0.01 then
+      if math.abs(n.pos.x) < 0.01 then near = c elseif math.abs(n.pos.x - 0.35) < 0.01 then hitch = c elseif math.abs(n.pos.x + 0.35) < 0.01 then post = c end
+    end
+  end
+  assert(near and hitch and post)
+  local hadB, hadT = rawget(_G, 'beamstate'), rawget(_G, 'tableFromHeaderTable')
+  _G.beamstate = { nodeNameMap = { r4 = near, post = post } }
+  _G.tableFromHeaderTable = function(t) return t end
+  v.data.tailgateCoupler = { couplerNodes = { { cid1 = 't7', cid2 = 'r4' }, { cid1 = 't8', cid2 = { 'post' } } } }
+  v.data.nodes[hitch].couplerTag = 'tow'
+  M.set({ { 0, 1.96, 0.5, 253 } })
+  _G.beamstate, _G.tableFromHeaderTable = hadB, hadT
+  h.eq(mass[near], 3, "not on the tailgate's catch") h.eq(mass[post], 3, 'nor on one of several') h.eq(mass[hitch], 3, 'nor on the hitch')
+  h.near((sums()), 253, 1e-6, 'all of it all the same')
+end
+
 function T.afterAReset()
   local M, sums, mass, lid = car()
   M.set({ { 0, 1.7, 0.8, 100 } })

@@ -10,6 +10,8 @@
 --                          o: { here = put where it stood when it was saved (else where it stands now), mend = { x, y, z, r } (its own frame: the
 --                          joints torn in that ball stay whole), lift = m on the jack, leave = { [part's name] = true }: put as the model has it, add = { a unit put on: { path, wheel, nodes, beams, torn,
 --                          cond } } }
+--   mind(on)               its shape kept in memory from now on, as it was in the last seconds (wayout.lua: the world put a wall in its way); keep(ago): the one of so many s
+--                          ago put by; before(file, token): that one into a file, answered as save does ({ saved = token, none = true }: there's none)
 --   dress(km, looks)       an old car: its odometer, how worn its paint is (1: new)
 --   paint(p, looks)        another colour, as old as that: each part of an old car has a paint of its own, which the vehicle's colour no longer reaches
 --   aim(ox, oy, oz, dx, dy, dz, reach)  what the eyes' ray meets: answers { aim = { path (the part's), wheel, x, y, z, nx, ny, nz } or false }
@@ -18,6 +20,7 @@
 --                          frame: restore's mend), at = { x, y, z ... (world) } } }
 --   jack(h, speed)         held in the air, h m over where it stood (moved at speed m/s); nil: let go
 -- Answers go to beamngFishing_core.tripSays('workshop', id, {...}).
+local couple = require('bfishCouple')
 local M = {}
 
 M.HOLD_K = 400              -- 1/s^2: what holds it on the jack (a push of 200 N moves it half a millimetre)
@@ -29,6 +32,8 @@ M.JUMP_M = 1.5              -- m between where it was and where it is: it isn't 
 M.EASE_S = 1.3              -- s a car on its wheels is let go in, when an engine has come out of it or gone in
 M.STEADY_S = 0.6            -- s after it is made anew until it's asked how it came out
 M.DENT_M = 0.28             -- m a part's metal may be out of shape and take that along
+M.WEAK_N, M.FIRM_S = 2e4, 0.9 -- N: a joint that bears less doesn't tear for so many s after a shape was put on. (An MD-Series truck's mirror, a dented LeGran's glass: the jolt of a car just
+                            -- set down tore them. Taken out once as needless, after three stock cars in the game; the yard, tools/dev/bench/cars.py, has all of them.)
 M.TIGHT_M = 0.012           -- m off its own length: a beam under load
 M.SPRING_S = 1.8            -- s a new axle's springs take to come to their strength (let go at once, with no wheel on it, they tore its arms off)
 M.GAP_M = 0.5               -- m two torn ends may be apart and still be welded: more, and the part is gone
@@ -41,6 +46,8 @@ local steps = false         -- the physics step is ours
 local held = nil            -- { marks = nodes, x, y, h = their middle's place, f, u = the way it faces, z = m lifted now, to = m, v = m/s, left = s or nil }
 local soft = nil            -- { t, list = { { cid, from, to } } }
 local springs = nil         -- { t, { beam } ... }: a new axle's, on their way to their strength
+local firm = nil            -- { t, list = { { cid, its strength } } }: the weak joints while a shape settles
+local drawn = nil           -- { t, till, list = { { beam, its beamPrecompression, its beamPrecompressionTime } } }: the joints the game draws to a length of ours
 local due = nil             -- { t, token, places, latches, torn }: what is still to be looked at after a restore
 
 local function answer(s) obj:queueGameEngineLua(string.format("if beamngFishing_core then beamngFishing_core.tripSays('workshop',%d,%s) end", obj:getId(), s)) end
@@ -188,17 +195,18 @@ function M.fit(list)
   return best
 end
 
--- This car now, in the world.
-local function stands()
+-- This car now, in the world; at(cid): or as its nodes were (x, y, z).
+local function stands(at)
   local base, list = obj:getPosition(), {}
+  at = at or function(c) local p = obj:getNodePosition(c) return p.x + base.x, p.y + base.y, p.z + base.z end
   -- (a bumper lying down the road has no say in it: farther from the car's middle than it can be on it)
   local ref = v.data.nodes[v.data.refNodes[0].ref]
-  local r = obj:getNodePosition(ref.cid)
+  local rx, ry, rz = at(ref.cid)
   for _, n in pairs(v.data.nodes) do
-    local p = obj:getNodePosition(n.cid)
-    if not wheelOf(n) and math.sqrt((p.x - r.x) ^ 2 + (p.y - r.y) ^ 2 + (p.z - r.z) ^ 2)
+    local x, y, z = at(n.cid)
+    if not wheelOf(n) and math.sqrt((x - rx) ^ 2 + (y - ry) ^ 2 + (z - rz) ^ 2)
       < math.sqrt((n.pos.x - ref.pos.x) ^ 2 + (n.pos.y - ref.pos.y) ^ 2 + (n.pos.z - ref.pos.z) ^ 2) + 3 then
-      list[#list + 1] = { n.pos.x, n.pos.y, n.pos.z, p.x + base.x, p.y + base.y, p.z + base.z }
+      list[#list + 1] = { n.pos.x, n.pos.y, n.pos.z, x, y, z }
     end
   end
   return M.fit(list)
@@ -275,7 +283,10 @@ function M.onPhysicsStep(dt)
     vx, vy, vz = vx + u.x / n, vy + u.y / n, vz + u.z / n
   end
   -- (a metre off from one step to the next isn't the car: the world has another origin now, as BeamNG.Earth's gets one. It's held where it is)
-  if (held.x - x) ^ 2 + (held.y - y) ^ 2 + (held.h + held.z - z) ^ 2 > M.JUMP_M ^ 2 then held.x, held.y, held.h = x, y, z - held.z end
+  if (held.x - x) ^ 2 + (held.y - y) ^ 2 + (held.h + held.z - z) ^ 2 > M.JUMP_M ^ 2 then
+    held.x, held.y, held.h = x, y, z - held.z
+    held.f, held.u = vec3(obj:getDirectionVector()), vec3(obj:getDirectionVectorUp())      -- (a tow truck set it down the other way round)
+  end
   -- (its turning: from the marks about their middle)
   local wx, wy, wz, rr = 0, 0, 0, 1e-6
   for i = 1, n do
@@ -320,12 +331,8 @@ function M.lift() return held and held.z or 0 end
 local function gapOf(d)
   local best
   for _, p in ipairs(tableFromHeaderTable(d.couplerNodes)) do
-    local a = beamstate.nodeNameMap[p.cid1]
-    for _, to in ipairs(type(p.cid2) == 'table' and p.cid2 or { p.cid2 }) do
-      local b = beamstate.nodeNameMap[to]
-      local l = a and b and obj:nodeLength(a, b)
-      if l and (not best or l < best) then best = l end
-    end
+    local _, _, l = couple.nearest(p)
+    if l and (not best or l < best) then best = l end
   end
   return best
 end
@@ -420,11 +427,12 @@ function M.lostOf(far)
   return slots, rolled
 end
 
--- The joints the game itself makes longer and shorter: the steering's, a tipper's, a spoiler's: beam -> its hydro.
+-- The joints the game itself makes longer and shorter: the steering's, a tipper's, a spoiler's: beam -> its hydro. (By beamCID, never bcid: a gear lever's or a transfer case's is turned
+-- by its angle, and its bcid is a torsion bar's number. Taken for a beam's, it made some joint of the engine four times as long: 0.4.0-alpha.1 tore a pickup's, 25 December 2026.)
 local function turning()
   local out, h = {}, rawget(_G, 'hydros')
   for _, x in ipairs(h and h.hydros or {}) do
-    local c = x.bcid or x.beamCID
+    local c = x.beamCID
     if c then out[c] = x end
   end
   return out
@@ -436,6 +444,36 @@ function M.turn(h, to)
   if h.fsetRelDeformedDisplacement then h.fsetRelDeformedDisplacement(obj, h.bcid, h.state) end
 end
 
+-- One joint into a shape s (its name k, its beam's cid c; turns: the game's own hydros).
+local function joint(s, k, c, turns)
+  if obj:beamIsBroken(c) then s.torn[#s.torn + 1] = k
+  else
+    local l = obj:getBeamRestLength(c)
+    local r = obj:getBeamRefLength(c)
+    -- (a turned wheel is no bent rod: how far it's turned is written down by itself, or it would be its straight on from then on)
+    local t = turns[c] and tonumber(turns[c].state) or 1
+    if math.abs(t - 1) > 1e-4 then l, s.turn[k] = t > 0.05 and l / t or r, t end             -- (drawn all the way in, its own length can't be told: the model's)
+    if math.abs(l - r) > 1e-4 then s.beams[k] = l end
+    if math.abs(obj:getBeamLength(c) - l) > M.TIGHT_M then s.tight[k] = true end          -- (a spring, a strut: under load as it stands)
+  end
+  local d = obj:getBeamDeformation(c)
+  if d > 0 then s.bent[k] = d end
+end
+
+-- What of it lies far off (lost, rolled), and its nodes kept as how far each is from where its model has it: with a part gone the game may take a node from another part, 10 cm on: a
+-- pickup's front where its light was. It goes to its new place, as far off it as it was.
+local function offsets(s, name)
+  s.lost, s.rolled = M.lostOf(function(n)
+    local p = s.nodes[name[n.cid]]
+    return (p[1] - n.pos.x) ^ 2 + (p[2] - n.pos.y) ^ 2 + (p[3] - n.pos.z) ^ 2 > M.FAR[1] ^ 2
+  end)
+  for _, n in pairs(v.data.nodes) do
+    local p = s.nodes[name[n.cid]]
+    p[1], p[2], p[3] = p[1] - n.pos.x, p[2] - n.pos.y, p[3] - n.pos.z
+  end
+  return s
+end
+
 function M.shape(cut)
   local name, turns = nameNodes(), turning()
   local f, base = stands(), obj:getPosition()
@@ -445,21 +483,8 @@ function M.shape(cut)
     local x, y, z = toCar(f, p.x + base.x, p.y + base.y, p.z + base.z)
     s.nodes[k] = { x, y, z }
   end
-  for _, e in ipairs(nameBeams(name)) do
-    local k, c = e[1], e[2].cid
-    if obj:beamIsBroken(c) then s.torn[#s.torn + 1] = k
-    else
-      local l = obj:getBeamRestLength(c)
-      local r = obj:getBeamRefLength(c)
-      -- (a turned wheel is no bent rod: how far it's turned is written down by itself, or it would be its straight on from then on)
-      local t = turns[c] and tonumber(turns[c].state) or 1
-      if math.abs(t - 1) > 1e-4 then l, s.turn[k] = t > 0.05 and l / t or r, t end             -- (drawn all the way in, its own length can't be told: the model's)
-      if math.abs(l - r) > 1e-4 then s.beams[k] = l end
-      if math.abs(obj:getBeamLength(c) - l) > M.TIGHT_M then s.tight[k] = true end          -- (a spring, a strut: under load as it stands)
-    end
-    local d = obj:getBeamDeformation(c)
-    if d > 0 then s.bent[k] = d end
-  end
+  for _, e in ipairs(nameBeams(name)) do joint(s, e[1], e[2].cid, turns) end
+  s.coupled = true                                     -- (written down with its couplers closed: bfishCouple.lua. Before that they may have been opened by us)
   -- (an engine's too: its km and what it has suffered are the game's own numbers, all of them in here. plain: no wear of ours is in it, as there was once)
   local ok, cond = pcall(partCondition.getConditions)
   s.cond, s.plain = ok and cond or nil, true
@@ -467,6 +492,7 @@ function M.shape(cut)
   if held then w, h = held.f, held.u s.hold = { held.x, held.y, held.h } end
   s.f, s.u = { w.x, w.y, w.z }, { h.x, h.y, h.z }
   s.key, s.brake = electrics.values.ignitionLevel, electrics.values.parkingbrake
+  s.lamps = { electrics.values.lights_state or 0, electrics.values.fog or 0, electrics.values.hazard_enabled or 0 }
   if cut then
     s.cut = own(cut, name, s.nodes, s)
     if cut.more then                                     -- (what comes off with it as things of their own)
@@ -474,22 +500,11 @@ function M.shape(cut)
       for i, c in ipairs(cut.more) do s.cut.more[i] = own(c, name, s.nodes, s) end
     end
   end
-  s.lost, s.rolled = M.lostOf(function(n)
-    local p = s.nodes[name[n.cid]]
-    return (p[1] - n.pos.x) ^ 2 + (p[2] - n.pos.y) ^ 2 + (p[3] - n.pos.z) ^ 2 > M.FAR[1] ^ 2
-  end)
-  -- (kept as how far each is from where its model has it: with a part gone the game may take a node from another part, 10 cm on: a pickup's front
-  -- where its light was. It goes to its new place, as far off it as it was)
-  for _, n in pairs(v.data.nodes) do
-    local p = s.nodes[name[n.cid]]
-    p[1], p[2], p[3] = p[1] - n.pos.x, p[2] - n.pos.y, p[3] - n.pos.z
-  end
-  return s
+  return offsets(s, name)
 end
 
-function M.save(file, token, cut)
+local function written(file, token, s)
   M.old = token                                        -- (this Lua is the old car's from now on)
-  local s = M.shape(cut)
   jsonWriteFile(file, s, false)
   local open = {}
   for k, how in pairs(s.latches) do if how ~= 'attached' then open[#open + 1] = string.format('[%q]=true', k) end end
@@ -500,6 +515,128 @@ function M.save(file, token, cut)
   end
   answer(string.format('{saved=%q,torn=%d,lift=%.3f,run=%s,open={%s},lost={%s},rolled={%s}}', token, #s.torn, s.lift, tostring((electrics.values.rpm or 0) > 200),
     table.concat(open, ','), set(s.lost), set(s.rolled)))
+end
+function M.save(file, token, cut) written(file, token, M.shape(cut)) end
+
+------------------------------------------------------------------------------------------
+-- as it was a moment ago: where its nodes are is read in one go, every NODES_S; its joints, thousands of them, a few a frame, and only again once something has been bent. A blow that
+-- comes in between leaves the last whole reading as it is.
+
+M.NODES_S = 0.4             -- s between two looks at where it stands and hangs ...
+M.SETS = 6                  -- ... and so many of them kept
+M.FEW = 160                 -- joints read a frame ...
+M.PARTS = 6                 -- ... and parts' wear (all of them in one frame: 7 ms)
+M.CALM_S = 0.6              -- s without a new dent before they're read again
+M.BENT = 25                 -- J taken up by its metal: less is no dent
+local minds = nil           -- { name, list (its nodes), beams, turns, sets = { { t, p = { x, y, z ... }, turn, f, u, key, brake } ... }, copies = { { t, energy, s } ... }, t, calm, energy, scan }
+
+function M.mind(on)
+  if not on then minds = nil return end
+  if minds then return end
+  local name, list = nameNodes(), {}
+  for _, n in pairs(v.data.nodes) do list[#list + 1] = n.cid end
+  minds = { name = name, list = list, beams = nameBeams(name), turns = turning(), sets = {}, copies = {}, t = 0, nodesIn = 0, calm = M.CALM_S, energy = beamstate.damage or 0 }
+end
+
+local function stood(m)
+  local s = #m.sets >= M.SETS and table.remove(m.sets, 1) or { p = {}, turn = {} }
+  local base, p, w, h = obj:getPosition(), s.p, obj:getDirectionVector(), obj:getDirectionVectorUp()
+  for i, c in ipairs(m.list) do
+    local q = obj:getNodePosition(c)
+    p[3 * i - 2], p[3 * i - 1], p[3 * i] = q.x + base.x, q.y + base.y, q.z + base.z
+  end
+  s.t, s.f, s.u, s.key, s.brake = m.t, { w.x, w.y, w.z }, { h.x, h.y, h.z }, electrics.values.ignitionLevel, electrics.values.parkingbrake
+  for c, x in pairs(m.turns) do s.turn[c] = tonumber(x.state) end
+  m.sets[#m.sets + 1] = s
+end
+
+-- The game reads the wear of every part in one go (partCondition.getConditions); what it does that with, a part at a time: its parts and fn(part), or nil.
+local function wearers()
+  local g, up = debug and debug.getupvalue, {}
+  for i = 1, g and 12 or 0 do
+    local k, x = g(partCondition.getConditions, i)
+    if not k then break end
+    up[k] = x
+  end
+  if type(up.activeParts) ~= 'table' or type(up.getCondition) ~= 'function' or type(up.hasSetPartCondition) ~= 'table' or not next(up.hasSetPartCondition) then return nil end
+  local list = {}
+  for k in pairs(up.activeParts) do list[#list + 1] = k end
+  return list, up.getCondition
+end
+
+local function remember(dt)
+  local m = minds
+  if held or soft or springs or due then return end       -- (somebody works on it)
+  m.t, m.nodesIn = m.t + dt, m.nodesIn - dt
+  if m.nodesIn <= 0 then m.nodesIn = M.NODES_S stood(m) end
+  local energy = beamstate.damage or 0
+  if math.abs(energy - m.energy) > M.BENT then m.energy, m.calm, m.scan = energy, 0, nil else m.calm = m.calm + dt end
+  local last = m.copies[#m.copies]
+  if not m.scan and m.calm >= M.CALM_S and not (last and last.energy == m.energy) then
+    m.scan = { i = 0, s = { tight = {}, beams = {}, turn = {}, torn = {}, bent = {} } }
+  end
+  local scan = m.scan
+  if not scan then return end
+  if scan.i < #m.beams then
+    for i = scan.i + 1, math.min(#m.beams, scan.i + M.FEW) do joint(scan.s, m.beams[i][1], m.beams[i][2].cid, m.turns) end
+    scan.i = scan.i + M.FEW
+    if scan.i >= #m.beams then scan.s.latches = latches() end
+    return
+  end
+  if not scan.worn then
+    scan.parts, scan.wear = wearers()
+    scan.worn, scan.s.cond = 0, {}
+    if not scan.parts then
+      local ok, cond = pcall(partCondition.getConditions)
+      scan.s.cond, scan.parts = ok and cond or nil, {}
+    end
+    return
+  end
+  for i = scan.worn + 1, math.min(#scan.parts, scan.worn + M.PARTS) do
+    local ok, c = pcall(scan.wear, scan.parts[i])
+    if ok then scan.s.cond[scan.parts[i]] = c end
+  end
+  scan.worn = scan.worn + M.PARTS
+  if scan.worn < #scan.parts then return end
+  m.scan = nil
+  m.copies[#m.copies + 1] = { t = m.t, energy = m.energy, s = scan.s }
+  if #m.copies > 2 then table.remove(m.copies, 1) end
+end
+
+-- (in a blow: nothing of it is in what's put by. The one who asked hears whether there was anything: beamngFishing_core.tripSays('career', id, { kept = true or false }))
+function M.keep(ago)
+  local m = minds
+  local function told(is) obj:queueGameEngineLua(string.format("if beamngFishing_core then beamngFishing_core.tripSays('career',%d,{kept=%s}) end", obj:getId(), tostring(is))) end
+  if not m then return told(false) end
+  local to, set, copy = m.t - ago, nil, nil
+  for i = #m.sets, 1, -1 do if m.sets[i].t <= to then set = m.sets[i] break end end
+  for i = #m.copies, 1, -1 do if m.copies[i].t <= to then copy = m.copies[i] break end end
+  if not (set and copy) then m.kept = nil return told(false) end
+  local p, turn = {}, {}
+  for i, x in ipairs(set.p) do p[i] = x end
+  for c, x in pairs(set.turn) do turn[c] = x end
+  m.kept = { p = p, turn = turn, f = set.f, u = set.u, key = set.key, brake = set.brake, s = copy.s }
+  told(true)
+end
+
+function M.before(file, token)
+  local m = minds
+  local k = m and m.kept
+  if not k then M.old = token answer(string.format('{saved=%q,none=true}', token)) return end
+  m.kept = nil
+  local at = {}
+  for i, c in ipairs(m.list) do at[c] = { k.p[3 * i - 2], k.p[3 * i - 1], k.p[3 * i] } end
+  local f = stands(function(c) local p = at[c] return p[1], p[2], p[3] end)
+  local c = k.s
+  local s = { v = 2, model = v.data.model, fit = f, tight = c.tight, nodes = {}, beams = c.beams, turn = {}, torn = c.torn, bent = c.bent, latches = c.latches, lift = 0, cond = c.cond, plain = true, coupled = true,
+    f = k.f, u = k.u, key = k.key, brake = k.brake }
+  for cid, name in pairs(m.name) do s.nodes[name] = { toCar(f, at[cid][1], at[cid][2], at[cid][3]) } end
+  -- (the steering as it was when it stood so, not when its joints were read)
+  for _, b in ipairs(m.beams) do
+    local t = k.turn[b[2].cid]
+    if t and math.abs(t - 1) > 1e-4 then s.turn[b[1]] = t end
+  end
+  written(file, token, offsets(s, m.name))
 end
 
 -- A unit's own alone (cut, as save's), for one that comes off out of sight (cars.hide).
@@ -513,6 +650,14 @@ function M.rest(key, brake)
   if electrics.setIgnitionLevel and (tonumber(key) or 0) < 2 then electrics.setIgnitionLevel(tonumber(key) or 0) end
   if tonumber(brake) then input.event('parkingbrake', tonumber(brake), 1) end
 end
+-- The lamps that were on, on: { its lights (1, 2: high), fog, the hazards }.
+function M.lamps(l)
+  if type(l) ~= 'table' then return end
+  local function on(i) return l[i] == true or (tonumber(l[i]) or 0) > 0 end
+  if on(1) and electrics.setLightsState then electrics.setLightsState(l[1]) end
+  if on(2) and electrics.set_fog_lights then electrics.set_fog_lights(true) end
+  if on(3) and electrics.set_warn_signal then electrics.set_warn_signal(true) end
+end
 
 function M.dress(km, looks)
   M.rest(0, 1)
@@ -523,7 +668,15 @@ M.FADED_M = 8e8             -- (partCondition.lua's wearEndOdometer: m after whi
 function M.paint(p, looks)
   if partCondition.setAllPartPaints then partCondition.setAllPartPaints({ p, deepcopy(p), deepcopy(p) }, M.FADED_M * (1 - math.max(0, math.min(1, tonumber(looks) or 1)))) end
 end
-function M.wearOut(km, looks) partCondition.initConditions(nil, (tonumber(km) or 0) * 1000, 1, tonumber(looks) or 1) end
+-- A car's conditions put on it, also on one that has some (an old car gets its km, then those of its shape): the game is told to forget the first ones, or it writes an error for each part ('... twice').
+function M.condition(...)
+  if partCondition.reset and partCondition.setResetSnapshotKey then
+    partCondition.setResetSnapshotKey(nil)               -- (else it would put the first ones back)
+    partCondition.reset()
+  end
+  return partCondition.initConditions(...)
+end
+function M.wearOut(km, looks) M.condition(nil, (tonumber(km) or 0) * 1000, 1, tonumber(looks) or 1) end
 
 -- An engine without its ECU, or its intake: not even its starter turns (trip/smalls.lua tells each car made without one).
 -- (still: it's whole, only without that: bfishFluids.lua doesn't take it for one that has seized)
@@ -531,6 +684,36 @@ M.still = false
 function M.dead()
   local e = powertrain.getDevice('mainEngine')
   if e and e.disable and not e.isDisabled then e:disable() M.still = true end
+end
+
+local function firmly(on, but)
+  if on and obj.setBeamStrength then
+    firm = { t = 0, list = {} }
+    for _, b in pairs(v.data.beams) do
+      local n = tonumber(b.beamStrength)
+      if b.cid and n and n > 0 and n < M.WEAK_N and not but[b.cid] and not obj:beamIsBroken(b.cid) then
+        obj:setBeamStrength(b.cid, 10 * M.WEAK_N)
+        firm.list[#firm.list + 1] = { b.cid, n }
+      end
+    end
+  elseif not on and firm then
+    for _, e in ipairs(firm.list) do if not obj:beamIsBroken(e[1]) then obj:setBeamStrength(e[1], e[2]) end end
+    firm = nil
+  end
+end
+-- Struts and arms the game draws to their length in a car's first half second (beamPrecompressionTime), from the model's own, whatever length they were given: a dented Covet's upper arm
+-- was pulled straight again, 7 mm at 6 MN/m, and tore, each time the car was made anew. So the game is told to draw it to the length it had, at once; its own numbers come back after that
+-- (they're the ones a reset goes by).
+function M.draw(b, l)
+  local r = type(b.beamPrecompressionTime) == 'number' and b.beamPrecompressionTime > 0 and obj:getBeamRefLength(b.cid) or 0
+  if r <= 0 then return end
+  drawn = drawn or { t = 0, till = 0, list = {} }
+  drawn.list[#drawn.list + 1] = { b, b.beamPrecompression, b.beamPrecompressionTime }
+  b.beamPrecompression, b.beamPrecompressionTime = l / r, 1e-6
+end
+local function undraw()
+  for _, e in ipairs(drawn and drawn.list or {}) do e[1].beamPrecompression, e[1].beamPrecompressionTime = e[2], e[3] end
+  drawn = nil
 end
 
 -- What a beam that isn't as it was goes to, a little a frame.
@@ -566,13 +749,9 @@ local function catch(state, new)
   for _, d in pairs(v.data.controller or {}) do
     if d.name and d.couplerNodes then
       for _, p in ipairs(tableFromHeaderTable(d.couplerNodes)) do
-        local a = beamstate.nodeNameMap[p.cid1]
-        for _, to in ipairs(type(p.cid2) == 'table' and p.cid2 or { p.cid2 }) do
-          local b = beamstate.nodeNameMap[to]
-          if a and b and (state[d.name] == 'attached' or new[a] or new[b]) and obj:nodeLength(a, b) < M.LATCH_M then
-            obj:attachLocalCoupler(a, b, p.autoCouplingStrength or 40000, M.LATCH_M, p.autoCouplingLockRadius or 0.005, p.autoCouplingSpeed or 0.2, true)
-            break
-          end
+        local a, b, l = couple.nearest(p)
+        if l and (state[d.name] == 'attached' or new[a] or new[b]) and l < M.LATCH_M then
+          obj:attachLocalCoupler(a, b, p.autoCouplingStrength or 40000, M.LATCH_M, p.autoCouplingLockRadius or 0.005, p.autoCouplingSpeed or 0.2, true)
         end
       end
     end
@@ -647,6 +826,17 @@ function M.forgive()
   e.damageFrictionCoef, e.damageDynamicFrictionCoef, e.damageIdleAVReadErrorRangeCoef, e.fastIgnitionErrorChance, e.slowIgnitionErrorChance = 1, 1, 1, 0, 0
 end
 
+-- The model's couplers in a shape: which are closed in it, and which have let go. at(cid): where a node of it is, or nil; may(e): it may be drawn together from as far as the game itself does.
+local function couplers(at, may)
+  local shut, open = {}, {}
+  for _, e in ipairs(couple.pairs(v.data.nodes)) do
+    local p, q = at(e[1]), at(e[2])
+    local d = p and q and math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 + (p[3] - q[3]) ^ 2) or 0
+    if d <= (may(e, p, q) and e.start or couple.NEAR_M) then shut[#shut + 1] = e else open[#open + 1] = e end
+  end
+  return shut, open
+end
+
 function M.restore(file, token, o)
   if M.old == token or M.done == token then return end    -- (still the old car; or done)
   o = o or {}
@@ -656,7 +846,13 @@ function M.restore(file, token, o)
   -- every frame till it's done)
   if M.loosed ~= token then
     M.loosed = token
-    if release(s.latches or {}) then return end
+    local asked, name = release(s.latches or {}), nameNodes()
+    local _, open = couplers(function(c)
+      local p, n = s.nodes[name[c]], v.data.nodes[c].pos
+      return p and s.v == 2 and { n.x + p[1], n.y + p[2], n.z + p[3] } or p
+    end, function() return not s.coupled or o.mend ~= nil end)
+    couple.open(open)
+    if asked or #open > 0 then return end
   end
   M.done = token
   deafen()
@@ -709,7 +905,7 @@ function M.restore(file, token, o)
     end
   end
   if next(anew) then for i = #s.torn, 1, -1 do if anew[s.torn[i]] then table.remove(s.torn, i) end end end
-  if cond then pcall(partCondition.initConditions, M.numbers(cond), 0, 1, 1) end
+  if cond then pcall(M.condition, M.numbers(cond), 0, 1, 1) end
   -- (written down before that was so, the engine's wear and the blows of every time it was put back in it: forgiven, its wear comes from the fluids)
   local old = not s.plain
   for _, u in ipairs(o.add or {}) do if next(u.cond or {}) and not u.plain and u.engine then old = true end end
@@ -719,6 +915,7 @@ function M.restore(file, token, o)
     if f and f.forgive then f.forgive() end
   end
   M.rest(s.key, s.brake)
+  M.lamps(s.lamps)
   -- every node to its place; one that wasn't there goes with those near it that were
   local places, fresh = {}, {}
   -- (what's left out and has a motor, a spoiler that rises: its joints have the lengths it was made with, and the motor knows them. Anything else that's
@@ -747,6 +944,11 @@ function M.restore(file, token, o)
       table.insert(links[b.id1], b.id2)
       table.insert(links[b.id2], b.id1)
     end
+  end
+  for _, e in ipairs(couple.pairs(v.data.nodes)) do      -- (a strut hangs by its couplers alone)
+    links[e[1]], links[e[2]] = links[e[1]] or {}, links[e[2]] or {}
+    table.insert(links[e[1]], e[2])
+    table.insert(links[e[2]], e[1])
   end
   local tyre = {}
   for _, n in pairs(v.data.nodes) do if n.wheelID and places[n.cid] then tyre[n.wheelID] = true end end
@@ -795,6 +997,9 @@ function M.restore(file, token, o)
   end
   -- the beams: bent as they were, torn as they were; what's mended or new starts at the length it has there and draws home
   local torn, list, brk, mended, refit = {}, {}, {}, 0, 0
+  undraw()
+  local ramp = 0                                       -- s: the longest the game draws at any of them
+  for _, b in pairs(v.data.beams) do ramp = math.max(ramp, tonumber(b.beamPrecompressionTime) or 0) end
   for _, k in ipairs(s.torn) do torn[k] = true end
   -- (a joint that tears with others is welded with them: the game would tear it again with the first of them)
   local mend, groups2 = {}, {}
@@ -826,7 +1031,10 @@ function M.restore(file, token, o)
         if l then obj:setBeamLength(b.cid, l) end
         if s.turn[k] then M.turn(h, s.turn[k]) end
       elseif l then M.turn(h, l / obj:getBeamRefLength(b.cid)) end
-    elseif s.beams[k] and not motor[b.partOrigin] then obj:setBeamLength(b.cid, s.beams[k]) end
+    elseif s.beams[k] and not motor[b.partOrigin] then
+      obj:setBeamLength(b.cid, s.beams[k])
+      if not (new[b.id1] or new[b.id2]) then M.draw(b, s.beams[k]) end
+    end
     -- (with one part gone the game may make its neighbour a little different: a pickup's front without its left light is 5 cm off its old place.
     -- What wasn't under load before isn't now: it takes the length it has here)
     if s.tight and not anew[k] and not motor[b.partOrigin] and not turns[b.cid] and not (whole or torn[k] or s.beams[k] or new[b.id1] or new[b.id2] or s.tight[k]) and (b.beamType or 0) == 0 and not b.wheelID
@@ -849,13 +1057,20 @@ function M.restore(file, token, o)
       end
     end
   end
+  if drawn then drawn.till = ramp + 0.2 end
   for _, c in ipairs(brk) do if not obj:beamIsBroken(c) then obj:breakBeam(c) end end
   for _, e in ipairs(nameBeams(name)) do                   -- (the game's own count of what's bent; cracked glass)
     local d = s.bent and s.bent[e[1]]
     if d and not torn[e[1]] then beamstate.onBeamDeformed(e[2].cid, d) end
   end
   release(s.latches or {})
-  obj:commitLoad()
+  local shut, open = couplers(function(c) return places[c] end, function(e, p, q)
+    if not s.coupled or new[e[1]] or new[e[2]] then return true end
+    local w = o.mend                                     -- (a weld closes one it reaches)
+    return w and ((p[1] + q[1]) / 2 - w[1]) ^ 2 + ((p[2] + q[2]) / 2 - w[2]) ^ 2 + ((p[3] + q[3]) / 2 - w[3]) ^ 2 < w[4] ^ 2
+  end)
+  couple.open(open)
+  couple.commit(shut)
   release(s.latches or {})
   catch(s.latches or {}, new)
   soften(list)
@@ -870,6 +1085,7 @@ function M.restore(file, token, o)
   end
   local was = {}
   for _, c in ipairs(brk) do was[c] = true end
+  firmly(true, was)
   due = { t = 0, was = was, token = token, set = set, latches = s.latches or {}, torn = #brk, mended = mended, refit = refit, steps = obj:getGraphicsStepCount() }
 end
 
@@ -1011,6 +1227,15 @@ function M.wear()
 end
 
 function M.updateGFX(dt)
+  if firm then
+    firm.t = firm.t + dt
+    if firm.t > M.FIRM_S then firmly(false) end
+  end
+  if drawn then
+    drawn.t = drawn.t + dt
+    if drawn.t > drawn.till then undraw() end
+  end
+  if minds then remember(dt) end
   if deaf and not (due or soft or springs) then
     deaf.left = (deaf.left or M.DEAF_S) - dt
     if deaf.left <= 0 then hear() end
@@ -1068,7 +1293,10 @@ function M.onReset()
     answer(string.format('{reset=%q}', due.token))
     M.done, M.loosed = nil, nil
   end
+  firmly(false)
+  undraw()
   springs, held, soft, due, tris, points = nil, nil, nil, nil, nil, nil
+  if minds then minds = nil M.mind(true) end
   hear()
 end
 function M.onInit() M.onReset() end

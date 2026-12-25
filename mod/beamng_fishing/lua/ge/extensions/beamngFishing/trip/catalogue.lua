@@ -506,11 +506,11 @@ function M.buy(st, site, n, money)
   local s = st.stands and st.stands[site]
   for i, t in ipairs(s and s.things or {}) do
     if t.n == n then
-      if t.price > money then return nil, 'You are $' .. (t.price - money) .. ' short' end
+      if t.price > money then return nil, '$' .. (t.price - money) .. ' short' end
       return table.remove(s.things, i)
     end
   end
-  return nil, 'It is gone'
+  return nil, 'No longer for sale'
 end
 
 ------------------------------------------------------------------------------------------
@@ -550,11 +550,11 @@ end
 -- order.price; or nil and why.
 function M.order(st, c)
   st.orders = st.orders or {}
-  if #st.orders >= M.MAX_ORDERS then return nil, 'Twelve parts are on their way or waiting already' end
-  if not c.to then return nil, 'There is nowhere to send it' end
+  if #st.orders >= M.MAX_ORDERS then return nil, 'Limit reached: 12 orders' end
+  if not c.to then return nil, 'No delivery place yet' end
   local g = c.good
   local price = M.sum(g, c.prices)
-  if price > (c.money or 0) then return nil, 'You are $' .. (price - (c.money or 0)) .. ' short' end
+  if price > (c.money or 0) then return nil, '$' .. (price - (c.money or 0)) .. ' short' end
   st.seq = (st.seq or 0) + 1
   local o = { n = st.seq, name = g.name, where = g.where, id = g.id, part = g.part, car = c.car.id, carName = c.car.name, model = c.car.model, kg = g.kg, big = g.big, price = price, count = g.each and M.SET or nil,
     recipe = M.recipe(g, c.car, 1), at = { kind = c.to.kind, id = c.to.id, name = c.to.name, x = c.to.x, y = c.to.y, z = c.to.z, lat = c.to.lat, lon = c.to.lon },
@@ -621,20 +621,20 @@ end
 -- Where it is, in a line for the phone.
 function M.line(o, now, day)
   if not o.till then
-    if o.at.kind == 'stop' then return 'Waits for you at ' .. o.at.name end
+    if o.at.kind == 'stop' then return 'Ready when you reach ' .. o.at.name end
     return string.format('At %s in %d min', o.at.name, math.max(1, math.ceil((o.ready - now) / 60)))
   end
   local left = o.till - day
-  return string.format('Waits at %s, %s', o.at.name, left <= 0 and 'its last day' or left == 1 and 'till tomorrow' or 'for ' .. left .. ' more days')
+  return string.format('Ready at %s · %s', o.at.name, left <= 0 and 'last day' or left == 1 and 'until tomorrow' or left .. ' more days')
 end
 
 -- What's told of it (tick's news), in a line.
 function M.told(e)
   local o = e.order
-  if e.what == 'here' then return string.format('%s for your %s is at %s', o.name, o.carName, o.at.name) end
-  if e.what == 'last' then return string.format('%s goes back tomorrow: it waits at %s', o.name, o.at.name) end
-  if e.what == 'gone' then return string.format('The car %s was for is gone. Fetch it anyway, or call it off: all your money comes back', o.name) end
-  return string.format('%s went back unfetched · +$%d', o.name, e.sum)
+  if e.what == 'here' then return string.format('Order ready: %s for %s, at %s', o.name, o.carName, o.at.name) end
+  if e.what == 'last' then return string.format('Last day to pick up: %s, at %s', o.name, o.at.name) end
+  if e.what == 'gone' then return string.format('Car gone: pick up %s anyway, or call it off for a full refund', o.name) end
+  return string.format('Not picked up: %s · $%d refunded', o.name, e.sum)
 end
 
 ------------------------------------------------------------------------------------------

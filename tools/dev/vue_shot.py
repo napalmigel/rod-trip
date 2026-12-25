@@ -2,12 +2,16 @@
 seen in the game.
   python tools/dev/vue_shot.py mod/.../Book.vue data.json out.png [1920x1080]
 data.json: { "<event>": <its data>, ... } (what guihooks.trigger would send), optional "click": ["<css selector>", ...] (clicked in turn before the picture),
-  "drag": [["<selector>", "<selector>"], ...] (from the middle of the one to the middle of the other), "said": true (what the screen told the game is written over the picture)
+  "drag": [["<selector>", "<selector>"], ...] (from the middle of the one to the middle of the other), "said": true (what the screen told the game is written over the picture),
+  "now": "2026-12-25T12:00" (its clock stands there, and so does all that moves: the same picture every time)
+A whole set of them at once, compared with the approved ones: tools/dev/bench/screens.py.
 Vue is the game's own copy (ui/lib/ext/vue3); pictures under /ui/ come from the mod, those under /vehicles/ out of the game's archives. Edge gets a profile folder of its own."""
+import functools
 import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -48,32 +52,60 @@ def css(text):
     return re.sub(r'^\s*//.*$', '', text, flags=re.M)
 
 
-def page(vue, data, out):
+@functools.cache
+def fonts_of_the_game():
+    return [f for f in pathlib.Path(two_games.game(), 'ui').rglob('*verpass*') if f.suffix in ('.woff2', '.woff', '.ttf') and 'ono' not in f.name]
+
+
+NAMES = re.compile(r'^(?:const|let|function|async function) (\w+)', re.M)
+
+
+def parts(vue):
+    """A .vue file's template, its script without its imports, its style, and the screens of ours it uses."""
     src = vue.read_text(encoding='utf-8')
     template = re.search(r'<template>\n(.*)\n</template>', src, re.S)[1]
     script = re.search(r'<script setup>(.*?)</script>', src, re.S)[1]
-    style = css(re.search(r'<style[^>]*>(.*?)</style>', src, re.S)[1])
-    script = re.sub(r'^import .*$', '', script, flags=re.M)
-    names = re.findall(r'^(?:const|let|function|async function) (\w+)', script, re.M)
+    style = ''.join(css(m) + '\n' for m in re.findall(r'<style[^>]*>(.*?)</style>', src, re.S))
+    uses = re.findall(r'^import (\w+) from "\./(\w+\.vue)"', script, re.M)
+    return template, re.sub(r'^import .*$', '', script, flags=re.M), style, uses
+
+
+def page(vue, data, out, name='page.html'):
+    template, script, style, uses = parts(vue)
+    names = NAMES.findall(script)
     whole = json.dumps(data)
-    for url in set(re.findall(r'/(?:ui|vehicles)/[\w./-]+\.(?:webp|png|jpg|svg)', style + template + whole)):
-        local(url, out)
     fix = lambda s: re.sub(r'(["\'(])/(ui|vehicles)/', r'\1\2/', s)  # noqa: E731
-    lib = pathlib.Path(two_games.game(), 'ui/lib/ext/vue3/vue.global.js')
-    (out / 'vue.js').write_bytes(lib.read_bytes())
+    shut = lambda s: fix(s).replace('</', '<' + chr(92) + '/')  # noqa: E731
+    seen, ours = template, ''
+    for tag, file in uses:                           # (a screen in the screen: the phone's own apps)
+        t, c, st, _ = parts(vue.parent / file)
+        own = [n for n in NAMES.findall(c) if n not in ('props', 'emit')]
+        gets = re.search(r'defineProps\((.*)\)', c)
+        c = re.sub(r'^const (?:props|emit) = define\w+\(.*$', '', c, flags=re.M)
+        style, seen = style + st, seen + t
+        ours += f"app.component({json.dumps(tag)}, {{ props: {gets[1] if gets else '{}'}, template: {json.dumps(fix(t)).replace('</', '<' + chr(92) + '/')}, setup(props, {{ emit }}) {{ {shut(c)}\n  return {{ {', '.join(own + ['icons'])} }} }} }})\n"
+    for url in set(re.findall(r'/(?:ui|vehicles)/[\w./-]+\.(?:webp|png|jpg|svg)', style + seen + whole)):
+        local(url, out)
+    here = pathlib.Path('ui/modules/apps/BeamNGFishingHud')      # (named by a word in the data, 'camp_beer': all of them)
+    if not (out / here / 'icons').exists() or len(list((out / here / 'icons').iterdir())) < 20:
+        shutil.copytree(ROOT / 'mod/beamng_fishing' / here / 'icons', out / here / 'icons', dirs_exist_ok=True)
+    if not (out / 'vue.js').exists():
+        (out / 'vue.js').write_bytes(pathlib.Path(two_games.game(), 'ui/lib/ext/vue3/vue.global.js').read_bytes())
     fonts = ''
-    for f in pathlib.Path(two_games.game(), 'ui').rglob('*verpass*'):
-        if f.suffix in ('.woff2', '.woff', '.ttf') and 'ono' not in f.name:
+    for f in fonts_of_the_game():
+        if not (out / f.name).exists():
             (out / f.name).write_bytes(f.read_bytes())
-            weight = '100 900' if 'ariable' in f.name or 'VF' in f.name else {'Bold': '700', 'ExtraBold': '800', 'Black': '900', 'Regular': '400'}.get(f.stem.split('-')[-1])
-            if weight:
-                fonts += f"@font-face {{ font-family: Overpass; src: url('{f.name}'); font-weight: {weight}; }}\n"
+        weight = '100 900' if 'ariable' in f.name or 'VF' in f.name else {'Bold': '700', 'ExtraBold': '800', 'Black': '900', 'Regular': '400'}.get(f.stem.split('-')[-1])
+        if weight:
+            fonts += f"@font-face {{ font-family: Overpass; src: url('{f.name}'); font-weight: {weight}; }}\n"
     html = f"""<!doctype html><meta charset="utf-8"><style>{fonts}
 :root {{ --fnt-defs: 'Noto Sans', 'Segoe UI', sans-serif; --bng-orange-500: #ff6600; --bng-orange-b400: #ff6600; --bng-off-white: #eee; --bng-off-white-rgb: 238, 238, 238;
   --bng-off-black: #0f0f0f; --bng-off-black-rgb: 15, 15, 15; --bng-corners-1: 0.25rem; --bng-corners-2: 0.5rem; }}
 html, body {{ margin: 0; height: 100%; background: {data.get('back') or 'linear-gradient(#8fa7b8, #b7b49a 55%, #5d6146 56%, #4a4c36)'}; overflow: hidden; }}
-{fix(style)}</style><div id="app"></div><script src="vue.js"></script><script>
+{fix(style)}{'*, *::before, *::after { animation: none !important; transition: none !important; }' if data.get('now') else ''}</style><div id="app"></div><script src="vue.js"></script><script>
 const heard = {{}}
+const stands = {json.dumps(data.get('now'))}
+if (stands) {{ const Real = Date; Date = class extends Real {{ constructor(...a) {{ a.length ? super(...a) : super(stands) }} static now() {{ return new Real(stands).getTime() }} }} }}
 const {{ ref, computed, onMounted, onUnmounted, watch, nextTick }} = Vue
 const icons = new Proxy({{}}, {{ get: (_, k) => String(k) }})
 const useEvents = () => ({{ on: (n, f) => {{ heard[n] = f }} }})
@@ -84,7 +116,7 @@ const app = Vue.createApp({{ template: {json.dumps(fix(template)).replace('</', 
 app.config.errorHandler = e => {{ document.title = 'ERROR ' + e; document.body.append('ERROR ' + e) }}
 app.component('BngIcon', {{ template: '<i style="display:inline-block;width:.8em;height:.8em;border:1.5px solid currentColor;border-radius:3px"></i>' }})
 app.component('BngBinding', {{ template: '<kbd>?</kbd>' }})
-app.mount('#app')
+{ours}app.mount('#app')
 const data = {fix(whole)}
 for (const [k, v] of Object.entries(data)) if (heard[k]) heard[k](v)
 Vue.nextTick(async () => {{ for (const s of data.click || []) {{ const e = document.querySelector(s); if (e) e.click(); await Vue.nextTick() }}
@@ -96,19 +128,23 @@ Vue.nextTick(async () => {{ for (const s of data.click || []) {{ const e = docum
     if (!data.hold) window.dispatchEvent(ev('pointerup', u, w)); await Vue.nextTick() }}
   if (data.said) {{ const d = document.createElement('pre'); d.style = 'position:fixed;left:0;bottom:0;background:#000;color:#fff;font:18px monospace;padding:10px;z-index:99;margin:0'; d.textContent = told.slice(-4).join(' | '); document.body.append(d) }} }})
 </script>"""
-    (out / 'page.html').write_text(html, encoding='utf-8')
-    return out / 'page.html'
+    (out / name).write_text(html, encoding='utf-8')
+    return out / name
+
+
+def shoot(html, to, size, profile):
+    """Edge without a window: a page as a picture."""
+    edge = next(p for p in EDGE if p.exists())
+    subprocess.run([str(edge), '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--allow-file-access-from-files', f'--user-data-dir={profile}',
+                    f'--window-size={size[0]},{size[1]}', '--virtual-time-budget=3000', f'--screenshot={to}', html.as_uri()], check=True, capture_output=True, timeout=90)
 
 
 def main():
     vue, data, to = pathlib.Path(sys.argv[1]), json.loads(pathlib.Path(sys.argv[2]).read_text(encoding='utf-8')), pathlib.Path(sys.argv[3]).resolve()
     size = (sys.argv + ['1920x1080'])[4] if len(sys.argv) > 4 else '1920x1080'
-    edge = next(p for p in EDGE if p.exists())
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         out = pathlib.Path(tmp)
-        html = page(vue, data, out)
-        subprocess.run([str(edge), '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--allow-file-access-from-files', f'--user-data-dir={out / "edge"}',
-                        f'--window-size={size.replace("x", ",")}', '--virtual-time-budget=3000', f'--screenshot={to}', html.as_uri()], check=True, capture_output=True, timeout=90)
+        shoot(page(vue, data, out), to, [int(n) for n in size.split('x')], out / 'edge')
     print(to, to.stat().st_size // 1024, 'KB')
 
 

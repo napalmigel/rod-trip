@@ -37,13 +37,13 @@ M.SEAT_WAIT = 0.85           -- x the wait for a bite, sitting still: they come 
 -- A bundle of wood on it: true, or false and why.
 function M.addWood(rec)
   local fuel = tonumber(rec.fuel) or 0
-  if fuel > M.FUEL_MAX - M.LOG_S * 0.5 then return false, 'It holds no more' end
+  if fuel > M.FUEL_MAX - M.LOG_S * 0.5 then return false, 'No room for more wood' end
   rec.fuel = math.min(M.FUEL_MAX, fuel + M.LOG_S)
   return true
 end
 
 function M.light(rec)
-  if (tonumber(rec.fuel) or 0) <= 0 then return false, 'It needs wood' end
+  if (tonumber(rec.fuel) or 0) <= 0 then return false, 'Needs: firewood' end
   if not rec.lit then rec.lit, rec.since = true, 0 end
   return true
 end
@@ -77,10 +77,10 @@ function M.cookTime(kg) return math.min(M.COOK_MAX_S, M.COOK_S + M.COOK_KG_S * m
 
 -- A catch on the grate: true, or false and why.
 function M.grill(rec, c)
-  if rec.grill then return false, 'There is one on it' end
+  if rec.grill then return false, 'Already a fish on the grate' end
   if not rec.lit then return false, 'Light the fire first' end
-  if not M.hot(rec) then return false, 'The fire is too low: put wood on' end
-  if c.junk then return false, 'You would not' end
+  if not M.hot(rec) then return false, 'Fire too low: add wood' end
+  if c.junk then return false, "Can't be cooked" end
   if (c.kg or 0) > M.GRILL_KG then return false, 'Too big for the grate' end
   rec.grill = { c = c, t = 0 }
   return true

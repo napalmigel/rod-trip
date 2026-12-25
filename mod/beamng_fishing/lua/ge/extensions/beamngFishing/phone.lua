@@ -24,7 +24,7 @@ function M.biteWord(a)
   if a < 0.9 then return 'Slow', v end
   if a < 1.2 then return 'Fair', v end
   if a < 1.7 then return 'Good', v end
-  return 'On fire', v
+  return 'Excellent', v
 end
 
 -- When it changes next: a sentence, from the hour (0..24; nil: the clock isn't known).
@@ -32,9 +32,9 @@ function M.nextTurn(hour)
   if not hour then return nil end
   hour = hour % 24
   local part = species.dayPart(hour)
-  if part == 'twilight' then return hour < 12 and 'Best of the day until 08:00' or 'Best of the day until 21:30' end
-  if part == 'night' then return 'Night feeders are out. Dawn starts at 04:30' end
-  return 'Picks up at dusk, from 18:00'
+  if part == 'twilight' then return hour < 12 and 'Best time of day, until 08:00' or 'Best time of day, until 21:30' end
+  if part == 'night' then return 'Night fish feeding · dawn at 04:30' end
+  return 'Better at dusk, from 18:00'
 end
 
 -- The whole day in this water, hour by hour from 00:00: 24 of biteWord's 0..1.
@@ -172,9 +172,9 @@ function M.gps(id)
       if not (api and s.lat) and signs and signs.setPath and not cx.earth('transform') then
         return pcall(signs.setPath, vec3(e.pos.x, e.pos.y, e.pos.z or 0), { clearPathOnReachingTarget = true }) == true, s.name
       end
-      if not (api and s.lat) then return false, 'No way there is known' end
+      if not (api and s.lat) then return false, 'No route found' end
       local ok, why = api.gpsSet(s.slat or s.lat, s.slon or s.lon, s.name)
-      return ok == true, ok and s.name or (why or 'The GPS has no route there')
+      return ok == true, ok and s.name or (why or 'No route found')
     end
   end
   return false, 'No such market'

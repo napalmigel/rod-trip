@@ -49,6 +49,7 @@ M.MODELS_LEAST = 4        -- a loose part is off one of the cars that stand abou
 M.SHOW_M = 250            -- m: it's there
 M.FAR_M = 215             -- m: from this far it may appear though you look that way (a car is a degree wide)
 M.HIDE_M = 320            -- m: it's put away
+M.EARTH_M = { 235, 245 }  -- m: ... and these two on BeamNG.Earth, whose ground is solid for 250 m round you
 M.DROP_M = 1500           -- m: forgotten (made anew if you come back)
 M.NEVER_M = 30            -- m: nothing appears nearer
 M.OUT = 3                 -- wrecks in the world at once
@@ -64,6 +65,7 @@ M.SPARE_RARE = 0.14       -- on BeamNG.Earth: of the spares are rare ones (the p
 M.RESERVE = 3             -- wrecks nobody has met that are kept ready, wherever: one of them changes places with the next one on your way (no hitch at all: `trade`) ...
 M.SPARES = 5              -- on BeamNG.Earth so many wait besides that have no place yet: only some 300 m of the way ahead are known there, too few to have what stands there ready (`depot`)
 M.FEW = 4                 -- ... and once it's light one more is made there only while there are fewer than so many in all
+M.KNOWN_M = 500             -- m: gone on with, the wrecks you had seen or been at this near are made in the dark, before the spares: not as you walk up to them
 M.SEEN_FIRST = 2          -- ... and at the beginning only the nearest so many of those with a place are waited for
 M.COMES_S = 5             -- s from the thought of a wreck till it stands there at rest: on the move one you'd be past by then isn't begun
 M.AGAIN_N, M.AGAIN_M = 4, 700    -- one you drove past and left alone comes again farther on, in another colour, as another wreck: when it's so many wrecks ago and so many m behind you
@@ -826,6 +828,9 @@ function M.free(p, m)
   return true
 end
 
+-- How many spares are made in the dark on the planet when so many with a place are there: each of those you know saves one (it takes a second each). Pure.
+function M.spares(all) return math.max(math.min(2, M.SPARES), M.SPARES - math.max(0, all - M.SEEN_FIRST)) end
+
 -- How many may be there, made, by the memory that is free now.
 function M.room(gb)
   for _, e in ipairs(M.READY) do if gb >= e[1] then return e[2] end end
@@ -1108,6 +1113,9 @@ local function fromDepot(e, pos, moving)
   return false
 end
 
+-- Does the player know this one: seen, spoken of, or had their hands on it?
+local function known(rec) return state.seen[rec.id] ~= nil or rec.met == true or rec.touched == true or rec.shape ~= nil end
+
 local function wrecksStep(pos, cam, fwd, dt)
   if country.carrying() then return true end
   if #depot > 0 then depotStep(dt) end
@@ -1148,6 +1156,12 @@ local function wrecksStep(pos, cam, fwd, dt)
     elseif m and m.step ~= 'out' then busy = true end
   end
   local wantTrade, wantFirst, wantHand, wantYours
+  local show, hide = M.SHOW_M, M.HIDE_M
+  if planet() then show, hide = M.EARTH_M[1], M.EARTH_M[2] end
+  -- (in the dark on the planet: the nearest few, those you know, and the rest is spares)
+  local enough = 0
+  for _ in pairs(made) do enough = enough + 1 end
+  enough = planet() ~= nil and black() and enough >= M.SEEN_FIRST
   for i, e in ipairs(list) do
     local m = made[e.rec.id]
     if m and m.step == 'moving' then
@@ -1177,7 +1191,7 @@ local function wrecksStep(pos, cam, fwd, dt)
       if e.rec.touched or e.rec.shape or e.rec.at and (vec3(e.rec.at.x, e.rec.at.y, 0) - vec3(e.rec.place.x, e.rec.place.y, 0)):length() > 1.5 then unmake(e.rec.id)
       elseif grounded(e.rec) then e.rec.at = nil carry(m) end
     elseif m and m.step == 'ready' then
-      if e.d < M.SHOW_M and (e.d > M.NEVER_M or byYou(e.rec, pos, m.vid)) and (out < M.OUT or M.dev.force == e.rec.id) and (black() or e.d > M.FAR_M or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) and freeFor(e.rec, m.vid) then
+      if e.d < show and (e.d > M.NEVER_M or byYou(e.rec, pos, m.vid)) and (out < M.OUT or M.dev.force == e.rec.id) and (black() or e.d > M.FAR_M or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) and freeFor(e.rec, m.vid) then
         local before = not black() and inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)
         if before then setAlpha(obj(m.vid), 0) m.fade = 0 end
         obj(m.vid):setActive(1)
@@ -1202,7 +1216,7 @@ local function wrecksStep(pos, cam, fwd, dt)
           end)
         end
       end
-      if e.d > M.HIDE_M and not occupied(m.vid) and not m.dirty and not cx.cars.busy(m.vid) and (e.d > 1.5 * M.HIDE_M or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) then
+      if e.d > hide and not occupied(m.vid) and not m.dirty and not cx.cars.busy(m.vid) and (planet() or e.d > 1.5 * hide or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) then
         noteAt(m)
         obj(m.vid):setActive(0)
         if m.fade then m.fade = nil setAlpha(obj(m.vid), 1) end
@@ -1233,7 +1247,7 @@ local function wrecksStep(pos, cam, fwd, dt)
       -- (one you've had your hands on is made in time wherever you come from: it must be there, with what you left in it, room or no room, and at the price of one hitch)
       local yours = (e.rec.touched or e.rec.shape) and e.d < M.TRADE_M
       -- (else made while you drive is only one you know of, and only if no car can be it. One before your eyes, or on whose place a car stands now, can wait: it must not keep the others from being made.)
-      if (not wantMake or yours and not wantYours) and (yours or (not has[e.rec.body or ''] or e.d < M.MUST_M and not mate) and (black() or speed < M.CRAWL or e.rec.met or state.seen[e.rec.id])
+      if (not wantMake or yours and not wantYours) and (not enough or known(e.rec) and e.d < M.KNOWN_M) and (yours or (not has[e.rec.body or ''] or e.d < M.MUST_M and not mate) and (black() or speed < M.CRAWL or e.rec.met or state.seen[e.rec.id])
         and i <= (black() and 1e9 or room) and all + #depot <= room) and free > M.KEEP_GB and (black() or e.d > 60 or not inView(e.p + vec3(0, 0, 0.9), cam, fwd, 2.6)) and freeFor(e.rec) and grounded(e.rec) then
         wantMake, wantYours = e, yours or wantYours
       end
@@ -1271,10 +1285,10 @@ local function wrecksStep(pos, cam, fwd, dt)
   -- (the planet: one that sleeps can be it when you come near)
   if planet() and wantMake and not wantYours and not black() and (M.unmet(wantMake.rec, state) or wantMake.d > M.MUST_M) and depotReady() + #asleep > 1 then wantMake = nil end
   -- (one that can't change places, and is worth it: before the others, and near by even on the move, once)
-  if planet() and #depot < M.SPARES and (black() or all + #depot < M.FEW) and free > M.KEEP_GB and all + #depot < room + 2 and not (wantFirst and wantFirst.d < M.MUST_M) then
+  if planet() and #depot < (black() and M.spares(all) or M.SPARES) and (black() or all + #depot < M.FEW) and free > M.KEEP_GB and all + #depot < room + 2 and not (wantFirst and wantFirst.d < M.MUST_M) then
     local steady = 0
     for _, m in pairs(made) do if m.step ~= 'making' and m.step ~= 'moving' or black() then steady = steady + 1 end end
-    if (black() and steady >= M.SEEN_FIRST or not wantMake) and makeT + dt > (black() and 0 or M.patience(speed, false, cx.menuOpen and cx.menuOpen(), calm)) and stock(pos, cam, fwd) then
+    if (not wantMake or black() and steady >= M.SEEN_FIRST and not known(wantMake.rec)) and makeT + dt > (black() and 0 or M.patience(speed, false, cx.menuOpen and cx.menuOpen(), calm)) and stock(pos, cam, fwd) then
       makeT = 0
       return true
     end
@@ -1283,7 +1297,7 @@ local function wrecksStep(pos, cam, fwd, dt)
     -- (in the dark the nearest few and the spares are enough; and no more than there's room for, or each new one sends another away)
     local steady = 0
     for _ in pairs(made) do steady = steady + 1 end
-    if black() and steady >= M.SEEN_FIRST or all + #depot > room then wantMake = nil end
+    if black() and steady >= M.SEEN_FIRST and not (known(wantMake.rec) and wantMake.d < M.KNOWN_M) or all + #depot > room then wantMake = nil end
   end
   local must = wantFirst and wantFirst.d < M.MUST_M
   if wantFirst and not wantYours and (must or reserve >= 1) then wantMake = wantFirst end
@@ -1493,6 +1507,7 @@ function M.setup(c)
     end
   end
   c.on('wanted', function() inIt = {} end)
+  c.on('tyre', function(vid, n) wheel(vid, 'wheel_' .. tostring(n)) end)      -- (pumped up: it isn't flat again the next time it's made)
   c.on('unitOff', wheel)
   c.on('unitOn', wheel)
 end
@@ -1681,11 +1696,15 @@ function M.settling()
   for _, w in pairs(state.wrecks) do if pl and not (w.broken and w.broken >= 3) then could = could + 1 end end
   local free = freeGb()
   if far then
+    local missing = false                                -- (one you know, near by, that isn't there yet)
+    for id, w in pairs(state.wrecks) do
+      if pl and not made[id] and known(w) and not (w.broken and w.broken >= 3) and (atOf(w) - pl.pos):length() < M.KNOWN_M and (atOf(w) - pl.pos):length() > M.NEVER_M and freeFor(w) and grounded(w) then missing = true break end
+    end
     -- (as many as are kept ready, and at rest: then none has to be made before your eyes)
     local steady = 0
     for _, m in pairs(made) do if m.step == 'ready' or m.step == 'out' then steady = steady + 1 end end
     local streets = #spots.near(cx.player() and cx.player().pos or vec3(0, 0, 0), 420, { roadside = true }) > 0
-    return reading or free > M.KEEP_GB and (steady < math.min(M.SEEN_FIRST, could) or streets and depotReady() < M.SPARES)
+    return reading or free > M.KEEP_GB and (steady < math.min(M.SEEN_FIRST, could) or streets and depotReady() < M.spares(n) or missing)
   end
   return reading or free > M.KEEP_GB and n < math.min(M.DARK, could, M.room(free + n * M.WRECK_GB))
 end
@@ -2120,7 +2139,7 @@ function M.view()
     local rec = state.wrecks[id]
     if rec then
       local p = atOf(rec)
-      out[#out + 1] = { id = id, name = rec.name, how = type(unit) == 'string' and scraps.UNIT[unit] and ('heard of: a good ' .. scraps.UNIT[unit]) or 'heard of', heard = true, m = pl and math.floor((p - pl.pos):length()) or nil,
+      out[#out + 1] = { id = id, name = rec.name, how = type(unit) == 'string' and scraps.UNIT[unit] and ('from a note: good ' .. scraps.UNIT[unit]) or 'from a note', heard = true, m = pl and math.floor((p - pl.pos):length()) or nil,
         at = { x = p.x, y = p.y } }
     end
   end

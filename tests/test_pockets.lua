@@ -50,7 +50,7 @@ function T.soMuchYouCarry()
   assert(pockets.put(p, nil, fish('wels', 21), 5), 'over 60 kg goes, and slows you')
   local ok, why = pockets.put(p, nil, fish('wels', 70), 5)
   h.eq(ok, false)
-  h.eq(why, 'Your back takes no more: 66 of 130 kg')
+  h.eq(why, 'Backpack too heavy: 66 of 130 kg')
   assert(pockets.put(p, nil, fish('wels', 64), 5), 'up to the limit')
 end
 

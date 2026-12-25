@@ -34,14 +34,14 @@ functions. -->
         <div v-if="!app" class="ph-home">
           <button class="ph-w" @click="open('forecast')">
             <span class="ph-wt">{{ bites.word ? cap(bites.kind) + ' forecast' : 'Forecast' }}</span>
-            <span class="ph-wb">{{ bites.word || 'No water near' }}</span>
+            <span class="ph-wb">{{ bites.word || 'No water here' }}</span>
             <svg v-if="bites.word" class="ph-spark" viewBox="0 0 240 60" preserveAspectRatio="none"><path :d="curve(240, 60).area" class="ar" /><path :d="curve(240, 60).line" class="ln" /></svg>
-            <span class="ph-ws">{{ bites.turn || 'Walk to a shore to see what feeds there' }}</span>
+            <span class="ph-ws">{{ bites.turn || 'Stand by the water to see what bites' }}</span>
           </button>
           <button v-if="inNeed" class="ph-w slim need" @click="open('help')"><span class="ph-wt">Need help?</span><span class="ph-wn">{{ inNeed }}</span></button>
           <button v-if="tripNow" class="ph-w slim" @click="open('road')"><span class="ph-wt">{{ tripNow[0] }}</span><span class="ph-wn">{{ tripNow[1] }}</span></button>
           <button v-if="nextEvent && !tripNow" class="ph-w slim" @click="open('events')">
-            <span class="ph-wt">{{ nextEvent.heat ? 'You are ' + nextEvent.my + ' · ' + nextEvent.heat + ' min left' : 'Event · ' + nextEvent.where }}</span><span class="ph-wn">{{ nextEvent.title }}</span>
+            <span class="ph-wt">{{ nextEvent.heat ? nextEvent.my + ' place · ' + nextEvent.heat + ' min left' : 'Event · ' + nextEvent.where }}</span><span class="ph-wn">{{ nextEvent.title }}</span>
           </button>
           <button v-if="nextGoal" class="ph-w slim" @click="open('goals')">
             <span class="ph-wt">Next goal · ${{ nextGoal.pay }}</span><span class="ph-wn">{{ nextGoal.title }}</span>
@@ -63,11 +63,13 @@ functions. -->
 
           <HelpApp v-else-if="app === 'help'" :trip="ph.trip" @do="(what, arg) => call(`uiTrip(${quoted(what)}${arg ? ', ' + quoted(arg) : ''})`)" />
 
+          <CarsApp v-else-if="app === 'cars'" :trip="ph.trip && ph.trip.career" @do="(what, arg) => call(`uiTrip(${quoted(what)}${arg ? ', ' + quoted(arg) : ''})`)" />
+
           <MarketApp v-else-if="app === 'market'" :phone="ph" :searching="!!(p.market && p.market.searching)" @settings="open('settings')" @call="call" />
 
           <template v-else-if="app === 'events'">
             <template v-if="!sub">
-              <button v-if="running" class="ph-hero ev" @click="sub = running.id"><span>{{ running.title }} · {{ running.heat }} min left</span><b>{{ running.my }}</b><span>of {{ running.table.length }}, with {{ mineOf(running) }}</span></button>
+              <button v-if="running" class="ph-hero ev" @click="sub = running.id"><span>{{ running.title }} · {{ running.heat }} min left</span><b>{{ running.my }}</b><span>of {{ running.table.length }} · {{ mineOf(running) }}</span></button>
               <template v-for="g in eventGroups" :key="g.name">
                 <div class="ph-lab out">{{ g.name }}</div>
                 <div class="ph-list">
@@ -78,8 +80,8 @@ functions. -->
                   </div>
                 </div>
               </template>
-              <p v-if="!evs.length" class="ph-note">Nothing on round here yet. Look again in a while.</p>
-              <div v-if="ev.onMap" class="ph-list"><div class="ph-li tap" @click="call(`uiEventMap(${!ev.map})`)"><span class="ph-t">Show them on the map<small>Among your places there. A click sets the GPS</small></span><span class="ph-switch" :class="{ on: ev.map }"><i></i></span></div></div>
+              <p v-if="!evs.length" class="ph-note">No events nearby yet. Check again later.</p>
+              <div v-if="ev.onMap" class="ph-list"><div class="ph-li tap" @click="call(`uiEventMap(${!ev.map})`)"><span class="ph-t">Show events on the map<small>Click one there to set the route</small></span><span class="ph-switch" :class="{ on: ev.map }"><i></i></span></div></div>
               <template v-if="results.length">
                 <div class="ph-lab out">Your results</div>
                 <div class="ph-list"><div v-for="(r, i) in results" :key="i" class="ph-li"><span class="ph-t">{{ r.title }}<small>{{ [r.where, r.score, r.ago].join(' · ') }}</small></span><span class="ph-v">{{ r.place }}<small v-if="r.prize">${{ r.prize }}</small></span></div></div>
@@ -92,24 +94,24 @@ functions. -->
               <div class="ph-chips"><span class="ph-chip" :class="{ on: evOne.at }">{{ evOne.where }}</span><span v-if="!evOne.done" class="ph-chip">{{ evOne.heat ? evOne.heat + ' min left' : 'Ends in ' + evOne.ends }}</span></div>
               <p class="ph-say">{{ evOne.text }}</p>
               <div v-if="evOne.contest" class="ph-stats"><span v-for="(v, k) in arr(evOne.prizes)" :key="k"><b>${{ v }}</b>{{ ['first', 'second', 'third'][k] }}</span></div>
-              <div v-else-if="evOne.prize" class="ph-stats two"><span><b>${{ evOne.prize }}</b>a tag</span><span><b>{{ evOne.tags }}</b>left</span></div>
-              <div v-else-if="evOne.asks" class="ph-stats two"><span><b>×{{ evOne.asks.mult }}</b>what it's worth</span><span><b>{{ evOne.asks.count }}</b>wanted</span></div>
+              <div v-else-if="evOne.prize" class="ph-stats two"><span><b>${{ evOne.prize }}</b>per tag</span><span><b>{{ evOne.tags }}</b>tags left</span></div>
+              <div v-else-if="evOne.asks" class="ph-stats two"><span><b>×{{ evOne.asks.mult }}</b>market price</span><span><b>{{ evOne.asks.count }}</b>wanted</span></div>
               <div v-else class="ph-stats two"><span><b>×{{ evOne.rate }}</b>bites</span><span><b>{{ evOne.share }} %</b>{{ nameOf(evOne.fish) }}</span></div>
               <template v-if="evOne.contest && !evOne.done && !evOne.heat">
                 <button v-if="evOne.join" class="ph-btn main" @click="call(`uiEventJoin(${quoted(evOne.id)})`)">Check in · ${{ evOne.fee }}</button>
-                <p class="ph-note">Entry ${{ evOne.fee }}. Twenty minutes from when you check in, against nine others. Each fish counts from the photo as you land it.<template v-if="evOne.at && !evOne.join"> {{ evOne.why }}.</template></p>
+                <p class="ph-note">Entry ${{ evOne.fee }}. 20 minutes from check-in, against nine others. A fish counts when you land it.<template v-if="evOne.at && !evOne.join"> {{ evOne.why }}.</template></p>
               </template>
-              <button v-if="evOne.gps && !evOne.at && !evOne.world" class="ph-btn main" @click="call(`uiEventGps(${quoted(evOne.id)})`)">Directions</button>
+              <button v-if="evOne.gps && !evOne.at && !evOne.world" class="ph-btn main" @click="call(`uiEventGps(${quoted(evOne.id)})`)">Set route</button>
               <template v-if="evOne.world && !evOne.at && evOne.gps">
-                <button class="ph-btn main" @click="call(`uiEventTravel(${quoted(evOne.id)})`)">{{ ev.trip === evOne.id ? 'Booked. Cancel the trip' : 'Travel there' }}</button>
-                <p class="ph-note">{{ ev.trip === evOne.id ? 'Get in your car: you set off as you sit down.' : 'You go in your car, with everything packed in it.' }}</p>
+                <button class="ph-btn main" @click="call(`uiEventTravel(${quoted(evOne.id)})`)">{{ ev.trip === evOne.id ? 'Cancel trip' : 'Travel there' }}</button>
+                <p class="ph-note">{{ ev.trip === evOne.id ? 'Get in your car to travel.' : 'You travel by car, with everything in it.' }}</p>
               </template>
               <div v-if="arr(evOne.table).length" class="ph-list">
                 <div v-for="r in evOne.table" :key="r.n" class="ph-li score" :class="{ me: r.me }"><b>{{ r.n }}</b><span class="ph-t">{{ r.name }}</span><span class="ph-v">{{ r.score }}</span></div>
               </div>
-              <div v-if="evOne.real" class="ph-card real"><div class="ph-lab">In real life</div>{{ evOne.real }}<small v-if="evOne.as">Here, {{ nameOf(evOne.fish) }} stands in for {{ evOne.as }}.</small></div>
+              <div v-if="evOne.real" class="ph-card real"><div class="ph-lab">In real life</div>{{ evOne.real }}<small v-if="evOne.as">In the game: {{ nameOf(evOne.fish) }} instead of {{ evOne.as }}.</small></div>
             </div>
-            <p v-else class="ph-note">This one is over.</p>
+            <p v-else class="ph-note">Event over.</p>
           </template>
 
           <template v-else-if="app === 'forecast'">
@@ -132,7 +134,7 @@ functions. -->
                 </div>
               </div>
             </template>
-            <p v-else class="ph-note">No water within reach. Walk to a shore and this shows what feeds in it.</p>
+            <p v-else class="ph-note">No water nearby. Stand by the water to see what bites.</p>
           </template>
 
           <template v-else-if="app === 'spots'">
@@ -142,12 +144,12 @@ functions. -->
               <div class="ph-list">
                 <div v-for="s in pinned" :key="'p' + s.id" class="ph-li">
                   <span class="ph-t">{{ s.name }}<small>{{ [s.dist ? s.dist + ' ' + (s.dir || '') : 'Elsewhere', s.what].filter(Boolean).join(' · ') }}</small></span>
-                  <button v-if="p.gps && s.gps" class="ph-mini" @click="call(`uiGpsTo(${s.id})`)">Go</button><button class="ph-mini off" @click="call(`uiUnpin(${s.id})`)">Remove</button>
+                  <button v-if="p.gps && s.gps" class="ph-mini" @click="call(`uiGpsTo(${s.id})`)">Route</button><button class="ph-mini off" @click="call(`uiUnpin(${s.id})`)">Remove</button>
                 </div>
               </div>
             </template>
             <template v-if="mine.length">
-              <div class="ph-lab out">Your things</div>
+              <div class="ph-lab out">Your items</div>
               <div class="ph-list"><div v-for="(t, i) in mine" :key="i" class="ph-li"><img :src="ICONS + t.icon + '.png'" /><span class="ph-t">{{ t.name }}<small>{{ t.where }}</small></span></div></div>
             </template>
             <template v-if="recent.length">
@@ -189,21 +191,21 @@ functions. -->
 
           <template v-else-if="app === 'settings'">
             <template v-if="!sub">
-              <div class="ph-list"><div class="ph-li tap" @click="call('first.ask()')"><span class="ph-t">Life on the road<small>{{ p.road ? cap(p.roadHard) + ": how much breaks, what there is to find, what things cost" : "Off: just fishing, with your own cars and money" }}</small></span><svg class="ph-go" viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div></div>
+              <div class="ph-list"><div class="ph-li tap" @click="call('first.ask()')"><span class="ph-t">Life on the road<small>{{ p.road ? cap(p.roadHard) + " · faults, finds and prices" : "Off · only fishing, with your own cars and money" }}</small></span><svg class="ph-go" viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div></div>
               <div class="ph-lab out">Fishing</div>
               <div class="ph-seg"><button v-for="d in ['relaxed', 'normal', 'hard']" :key="d" :class="{ on: p.difficulty === d }" @click="option('difficulty', d)">{{ cap(d) }}</button></div>
-              <p class="ph-note">How long the bites take, and how quick you must strike.</p>
+              <p class="ph-note">How long fish take to bite, and how fast you must strike.</p>
               <div class="ph-list">
                 <div v-for="o in OPTIONS.filter(o => !o.road || p.road)" :key="o.id" class="ph-li tap" @click="option(o.id, !p[o.id])"><span class="ph-t">{{ o.name }}<small>{{ o.text }}</small></span><span class="ph-switch" :class="{ on: p[o.id] }"><i></i></span></div>
                 <div class="ph-li tap" @click="sub = 'controls'"><span class="ph-t">Controls</span><svg class="ph-go" viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div>
               </div>
-              <div class="ph-lab out">On a server, others may use</div>
+              <div class="ph-lab out">On a server, other players can use</div>
               <div class="ph-seg"><button v-for="d in SHARE" :key="d.id" :class="{ on: p.share === d.id }" @click="option('share', d.id)">{{ d.name }}</button></div>
               <p class="ph-note">{{ (SHARE.find(d => d.id === p.share) || SHARE[1]).text }}</p>
             </template>
             <template v-else>
               <div class="ph-list"><div v-for="(k, i) in KEYS.filter(k => !k.road || p.road)" :key="i" class="ph-li"><span class="ph-t key">{{ k.t }}</span><span class="ph-binds"><BngBinding v-for="a in k.a" :key="a" :action="a" show-unassigned /></span></div></div>
-              <p class="ph-note">Change them in Options › Controls › Gameplay.</p>
+              <p class="ph-note">Change keys in Options › Controls › Gameplay.</p>
             </template>
           </template>
         </div>
@@ -222,6 +224,7 @@ import { BngBinding, BngIcon, icons } from "@/common/components/base"
 import RoadApp from "./RoadApp.vue"
 import HelpApp from "./HelpApp.vue"
 import MarketApp from "./MarketApp.vue"
+import CarsApp from "./CarsApp.vue"
 
 const ICONS = "/ui/modules/apps/BeamNGFishingHud/icons/"
 const DOCK = [
@@ -239,40 +242,43 @@ const GRID = [
 ]
 // (on the road only, and first: the way out of everything)
 const HELP = { id: "help", name: "Help", icon: icons.tow, bg: "linear-gradient(#ff7466, #c12f24)" }
+const CARS = { id: "cars", name: "Cars", icon: icons.car, bg: "linear-gradient(#7fa3c7, #3c5f86)" }      // (the road's too: cars for money)
 const OPTIONS = [
-  { id: "hints", name: "Control hints", text: "Reminders when you take the rod out" },
-  { id: "mouseLook", name: "Look with the mouse alone", text: "Off: hold the right button to look round, as when driving" },
-  { id: "remoteShop", name: "Sell and buy anywhere", text: "In the phone's Market and beside your backpack. Off: only at a market or a petrol pump" },
-  { id: "sounds", name: "Sounds", text: "Splashes, the reel and the chimes" },
-  { id: "modCars", road: true, name: "Cars from your mods", text: "Now and then one of them stands by the road as a wreck. For ground you haven't seen yet" },
-  { id: "detector", road: true, name: "Ticking near a part you look for", text: "Off: only the dial beside your charge shows the way to it" },
+  { id: "hints", name: "Control hints", text: "Short reminders of the keys" },
+  { id: "mouseLook", name: "Free mouse look", text: "Off: hold the right mouse button to look around" },
+  { id: "remoteShop", name: "Sell and buy anywhere", text: "Off: only at markets and gas stations" },
+  { id: "sounds", name: "Sounds", text: "Water, reel and signal sounds" },
+  { id: "each", name: "Ask at every start", text: "Off: your last game continues by itself" },
+  { id: "modCars", road: true, name: "Mod cars as wrecks", text: "Your installed mod cars can appear as wrecks in areas you have not visited yet" },
+  { id: "detector", road: true, name: "Sound near wanted parts", text: "Off: only the dial next to your charge shows the direction" },
 ]
 const SHARE = [
-  { id: "nothing", name: "Nothing", text: "Others only get what you hand them." },
-  { id: "fish and camp", name: "Fish & camp", text: "Others can pick up fish and firewood you put down, put fish in your cooler, and use your fire, lantern and chair." },
-  { id: "everything", name: "Everything", text: "Others can also pick up your rods, reels, bait and camp gear. Never your cooler." },
+  { id: "nothing", name: "Nothing", text: "Others only get what you give them." },
+  { id: "fish and camp", name: "Fish & camp", text: "Others can take fish and firewood you put down, put fish in your cooler, and use your fire, lantern and chair." },
+  { id: "everything", name: "Everything", text: "Others can also take your rods, reels, bait and camp gear. Never your cooler." },
 ]
 const A = "beamngFishing_"
 const KEYS = [
-  { a: [A + "slot1", A + "slot8"], t: "Your slots: a rod or a bait to use, anything else into your hands. Its number again puts it away, another number changes them over" },
-  { a: [A + "use"], t: "Hold to swing, let go to cast; click on a bite; hold to reel" },
-  { a: [A + "wheel"], t: "The next bait; with a fish on, the drag" },
-  { a: [A + "cancel"], t: "Reel the line back in" },
-  { a: [A + "toggleRod"], t: "Rod out, or away" },
-  { a: [A + "grab"], t: "Hold to carry a thing, or to haul the boat; hands empty on a soft bank: dig for worms" },
-  { a: [A + "throw"], t: "Throw what you carry" },
-  { a: [A + "rotate"], t: "Hold: turn what you carry" },
-  { a: [A + "take"], t: "Take, open or use a thing; what you carry into the car you look at; pump the boat up by the water, or pack it" },
-  { a: [A + "away"], t: "Put away what's in your hands, the rod too" },
-  { a: [A + "carUse", A + "carPick"], t: "At a car, hands empty: take a thing out; choose which" },
-  { a: [A + "drop"], t: "Set down the rod, or the bait on the hook" },
-  { a: ["toggleWalkingMode"], t: "Into the boat, and out at the bank; it drives with your car's keys" },
-  { a: ["parkingbrake_toggle"], t: "The boat's anchor" },
-  { a: [A + "menu"], t: "Your backpack, and what you stand at" },
+  { a: [A + "slot1", A + "slot8"], t: "Hotbar: take out the item. Same number again: put it away" },
+  { a: [A + "use"], t: "Hold to swing, let go to cast. Click at a bite. Hold to reel" },
+  { a: [A + "wheel"], t: "Next bait. With a fish on: the drag" },
+  { a: [A + "cancel"], t: "Reel in the line" },
+  { a: [A + "toggleRod"], t: "Rod out or away" },
+  { a: [A + "grab"], t: "Take an item. Click again: put it down where you look. With a tool: hold to work. Empty hands on soft ground: hold to dig. Boat: pull it, let go" },
+  { a: [A + "throw"], t: "Throw the item in your hands. Put down a tool" },
+  { a: [A + "rotate"], t: "Hold: turn the item in your hands" },
+  { a: [A + "take"], t: "Open, use or put away what you look at. Carrying an item: put it in the car. Boat: inflate it by the water, pack it" },
+  { a: [A + "away"], t: "Put away the item in your hands, or the rod" },
+  { a: [A + "carUse", A + "carPick"], t: "At a car, with empty hands: take out an item, choose which one" },
+  { a: [A + "drop"], t: "Drop the rod, or the bait on the hook" },
+  { a: ["toggleWalkingMode"], t: "Get in the boat, get out at the bank. It drives with your car's keys" },
+  { a: ["parkingbrake_toggle"], t: "Boat: anchor" },
+  { a: [A + "menu"], t: "Backpack, and what is near you" },
   { a: [A + "phone"], t: "This phone" },
-  { a: [A + "lamp"], t: "Your own lamp, on foot" },
-  { a: [A + "plug"], t: "Your cord: into the lighter of your car or a reactor, and out; hold it in a car that stands: doze till dawn or dusk", road: true },
-  { a: [A + "radio"], t: "The car's radio: the next station, and off", road: true },
+  { a: [A + "lamp"], t: "Lamp, on foot" },
+  { a: [A + "plug"], t: "Plug in or unplug: car lighter, reactor, charging post. Hold in a parked car: sleep until dawn or dusk", road: true },
+  { a: ["reset_physics"], t: "Stuck: recover car. Map glitch: restore car", road: true },
+  { a: [A + "radio"], t: "Car radio: next station, off", road: true },
 ]
 
 const events = useEvents()
@@ -311,13 +317,13 @@ const evs = computed(() => arr(ev.value.list))
 const results = computed(() => arr(ev.value.results))
 const running = computed(() => evs.value.find(e => e.heat))
 const evOne = computed(() => evs.value.find(e => e.id === sub.value))
-const eventGroups = computed(() => [{ name: "Near you", list: evs.value.filter(e => !e.world) }, { name: "Round the world", list: evs.value.filter(e => e.world) }].filter(g => g.list.length))
+const eventGroups = computed(() => [{ name: "Near you", list: evs.value.filter(e => !e.world) }, { name: "Around the world", list: evs.value.filter(e => e.world) }].filter(g => g.list.length))
 const nextEvent = computed(() => running.value || evs.value.find(e => !e.world && !e.done))
 // the road you're on
 const tripNow = computed(() => {
   const t = (ph.value.trip && ph.value.trip.career) || {}
   if (t.goal) return [`On the road · ${t.log.km} km`, `${t.goal.name}, ${t.goal.d}`]
-  if (t.on) return ["The end of the road", "There is another one behind it"]
+  if (t.on) return ["End of the road", "Start the next road"]
   return null
 })
 const mineOf = e => (arr(e.table).find(r => r.me) || {}).score
@@ -326,17 +332,17 @@ const pinned = computed(() => arr(p.value && p.value.spots && p.value.spots.pinn
 const recent = computed(() => arr(p.value && p.value.spots && p.value.spots.recent).slice(0, 12))
 const onRoad = computed(() => !!(ph.value.trip && ph.value.trip.career && ph.value.trip.career.on))
 const inNeed = computed(() => onRoad.value && (ph.value.trip.career.help || {}).why)
-const grid = computed(() => (onRoad.value ? [GRID[0], HELP, ...GRID.slice(1)] : GRID))
-const title = computed(() => ([...DOCK, ...GRID, HELP].find(a => a.id === app.value) || {}).name)
+const grid = computed(() => (onRoad.value ? [GRID[0], HELP, CARS, ...GRID.slice(1)] : GRID))
+const title = computed(() => ([...DOCK, ...GRID, HELP, CARS].find(a => a.id === app.value) || {}).name)
 // where your things are: the containers, the boat, the cars with things in them
 const mine = computed(() => {
   const v = p.value, out = []
   if (!v) return out
-  for (const b of arr(v.boxes)) if (b.owned && b.where) out.push({ icon: b.kind, name: b.name, where: cap(b.where.replace(/^Your .*? is /, "")) })
-  if (v.boat && v.boat.where) out.push({ icon: "camp_boat", name: "Boat", where: v.boat.where })
+  for (const b of arr(v.boxes)) if (b.owned && b.where) out.push({ icon: b.kind, name: b.name, where: cap(b.where.replace(/^.*?[:,] /, "")) })
+  if (v.boat && v.boat.where) out.push({ icon: "camp_boat", name: "Boat", where: cap(v.boat.where.replace(/^.*?[:,] /, "")) })
   for (const c of arr(v.cars)) {
     const n = arr(c.things).length
-    if (n) out.push({ icon: c.things[0].icon, name: c.name, where: `${n} of your things in it · ${c.where}` })
+    if (n) out.push({ icon: c.things[0].icon, name: c.name, where: `${n} item${n === 1 ? "" : "s"} · ${c.where}` })
   }
   return out
 })

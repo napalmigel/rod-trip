@@ -103,7 +103,7 @@ M.GRAMMAR = {
   start_petrol = { '#took_petrol# #why# #left# #close#', '#took_petrol# #left#', '#open# #took_petrol# #close#' },
   start_thing = { '#took# #why# #left# #close#', '#open# #took# #left#', '#took# #left# #close#' },
   open = { 'Hello.', 'It was not locked.', 'Nobody was here, so I decided for both of us.', 'I knocked.', 'I waited ten minutes.' },
-  took_petrol = { 'Took the petrol.', 'I needed the petrol, your car did not.', 'The can is lighter now.', 'Your petrol is getting somebody to the coast.', 'Borrowed the petrol. That is a lie, I took it.' },
+  took_petrol = { 'Took the gas.', 'I needed the gas, your car did not.', 'The can is lighter now.', 'Your gas is getting somebody to the coast.', 'Borrowed the gas. That is a lie, I took it.' },
   took = { 'Took the #thing#.', 'The #thing# is with me now. It is being used.', 'I have #thing.a# now.', 'I needed the #thing#. I looked for you first.', 'The #thing# came along. It wanted to.' },
   why = { 'It is far to the next one.', 'We are three in the van.', 'You would have done the same.', 'It was going to be a cold night.', '' },
   left = { 'Left you the #left_thing#.', 'There is #left_thing.a# in its place.', 'Take the #left_thing#, it is what I had.' },
@@ -154,14 +154,9 @@ end
 M.RIDE = {
   start = { '#ride# #time#' },
   -- (who drives is one of your own kind: there's nobody else)
-  ride = { 'A delivery unit that still has a route. #quiet#', 'A unit with a trailer full of doors. #doors#', 'A school bus, driving itself, on time. #quiet#', 'An electric truck, very quiet, the driver too.', 'Two units and a dog in a hatchback. #two#',
-    'A road worker, yellow paint, some of it left. There is no more road work, it goes anyway. #it#', 'A pickup with a sofa on it. You had the sofa. #quiet#', 'A nurse with rubber hands, on its way to nobody. #it#', 'A tractor, for the most part. #it#',
-    'A camper with its curtains drawn. #quiet#' },
-  quiet = { 'Not a word the whole way.', 'You were asked what you run on, and then not again.', 'The radio was on. There was nothing on it.', '' },
-  doors = { 'You learnt a lot about doors.', 'It is looking for the house to go with them.', '' },
-  two = { 'You had the boot. The dog did not trust you. Fair.', 'They argued about a map. The dog navigated.', 'The dog sat in front.' },
-  it = { 'It asked what you run on. It nodded.', 'It would not take you farther, it had to be back.', 'It slowed down for every sign.', 'It had the radio on. It was off.', 'It talked to you as if you were asleep.', '' },
-  time = { '#place#, #hours# later.', '#hours.cap# later: #place#.', 'You were let out at #place#, #hours# later.' },
+  ride = { 'Lift by a delivery robot.', 'Lift by a robot with a trailer.', 'Lift by a school bus.', 'Lift by an electric truck.', 'Lift by two robots and a dog.', 'Lift by a road worker robot.',
+    'Lift by a pickup.', 'Lift by a nurse robot.', 'Lift by a tractor.', 'Lift by a camper.' },
+  time = { '#hours.cap# later: #place#.' },
 }
 local HOURS = { 'an hour', 'two hours', 'three hours' }
 function M.ride(o)
@@ -260,7 +255,7 @@ function M.offer()
   if p then o = { name = p.name, x = p.x, y = p.y, z = p.z, q = p.q, lat = p.lat, lon = p.lon, m = d * 1.3 }
   else
     local ok, r, rd = try('a road', function() return M.roadPoint(pos, map.getMap().nodes) end)
-    if ok and r then o = { name = 'The next road', x = r.x, y = r.y, z = r.z, m = rd, road = true }
+    if ok and r then o = { name = 'Nearest road', x = r.x, y = r.y, z = r.z, m = rd, road = true }
     else o = { name = 'Dry ground', x = pos.x, y = pos.y, z = pos.z, m = 0, road = true } end
   end
   o.to, o.hours = o.name, M.hours(o.m)
@@ -421,7 +416,7 @@ function M.loan()
   if not (rec and pl) then return nil end
   local o = obj(rec.vid)
   local at = o and vec3(o:getPosition()) or rec.at
-  return { id = rec.id, name = l.to or 'where it stood', m = flat(l.home, pl.pos), deposit = l.deposit, home = l.home, car = rec.name, away = flat(at, pl.pos) }
+  return { id = rec.id, name = l.to or 'the place where you took it', m = flat(l.home, pl.pos), deposit = l.deposit, home = l.home, car = rec.name, away = flat(at, pl.pos) }
 end
 
 ------------------------------------------------------------------------------------------
@@ -503,9 +498,9 @@ local function finish()
   lifting, cache = nil, nil
   if not l then return end
   try('saying so', function()
-    local text = l.o.road and (l.o.m > 50 and 'Somebody stopped after all. A road, at least.' or 'You are on dry ground again.') or M.ride({ seed = (cx.trip() or {}).seed or 1, key = math.floor(cx.clock()), hours = l.o.hours, place = l.o.name })
-    if l.loan then text = text .. ' There is an old ' .. (l.loan.name:match('%s(.+)$') or l.loan.name) .. ' to borrow: the key is in it, $' .. M.DEPOSIT .. ' while you have it.' end
-    if l.lost then text = text .. string.format(' The other one is fetched, your $%d with it.', l.lost) end
+    local text = l.o.road and (l.o.m > 50 and 'Lift to the nearest road.' or 'Back on dry ground.') or M.ride({ seed = (cx.trip() or {}).seed or 1, key = math.floor(cx.clock()), hours = l.o.hours, place = l.o.name })
+    if l.loan then text = text .. ' Loaner: ' .. (l.loan.name:match('%s(.+)$') or l.loan.name) .. ', deposit $' .. M.DEPOSIT .. '.' end
+    if l.lost then text = text .. string.format(' The old loaner was taken back, with your $%d deposit.', l.lost) end
     say(text, 14)
   end)
   try('writing it down', function() if cx.touch then cx.touch() end cx.send() end)
@@ -566,7 +561,7 @@ local function go()
     if ok and a ~= false then return end
     if c then c.stay = nil end
     local r, d = M.roadPoint(vec3(cx.player().pos), map.getMap().nodes)
-    l.o = r and { name = 'The next road', x = r.x, y = r.y, z = r.z, m = d, hours = l.o.hours, road = true } or l.o
+    l.o = r and { name = 'Nearest road', x = r.x, y = r.y, z = r.z, m = d, hours = l.o.hours, road = true } or l.o
   end
   setDown(vec3(l.o.x, l.o.y, l.o.z))
 end
@@ -595,7 +590,7 @@ local function hold()
   end
   if lifting and due then
     if l.step ~= 'settling' then                       -- (the Go never came: at least to a road here)
-      l.o = { name = 'The next road', m = 60, hours = l.o.hours, road = true }
+      l.o = { name = 'Nearest road', m = 60, hours = l.o.hours, road = true }
       local pl = cx.player()
       try('setting down at last', setDown, pl and vec3(pl.pos) or vec3(0, 0, 0))
     end
@@ -605,11 +600,11 @@ local function hold()
 end
 
 function M.lift(o)
-  if lifting then return false, 'A moment' end
+  if lifting then return false, 'Please wait' end
   local pl = cx.player()
   if not (world.state() and pl) then return false, 'Not now' end
   o = type(o) == 'table' and (o.x or o.lat) and o or M.offer()
-  o.name = o.name or o.to or 'The next road'
+  o.name = o.name or o.to or 'Nearest road'
   o.m = tonumber(o.m) or 0
   o.hours = tonumber(o.hours) or M.hours(o.m)
   local rec = myCar(pl)
@@ -620,7 +615,7 @@ function M.lift(o)
     if l then hear(l) end
     return l == nil or l.read and #l.hear == 0             -- (he waits till you're in)
   end)
-  if not ok then lifting = nil return false, why or 'A moment' end
+  if not ok then lifting = nil return false, why or 'Please wait' end
   if rec then
     -- (it stays as it is: written down now, dents, levels and all)
     local l = lifting
@@ -672,10 +667,10 @@ end
 local function boot(rec)
   local has, out = {}, {}
   for _, t in ipairs(stow.things(cx.P(), rec.id)) do if t.kind == 'gear' and t.rec then has[t.rec.id or ''] = true end end
-  if has.towrope then out[#out + 1] = 'a rope' end
-  if has.jerrycan then out[#out + 1] = 'a can' end
+  if has.towrope then out[#out + 1] = 'tow rope' end
+  if has.jerrycan then out[#out + 1] = 'jerry can' end
   local s = table.concat(out, ' and ')
-  return #out > 0 and string.format(' There is %s in the boot.', s) or ''
+  return #out > 0 and string.format(' In the trunk: %s.', s) or ''
 end
 
 -- No road was known when you were set down (the planet's come a little later): the runabout stands a little way off then, behind your back if it can be.
@@ -694,7 +689,7 @@ local function lateLoan(pl)
   M.owed = nil
   local rec = newLoan(p, world.planet(), nil, o.to)
   if rec then
-    say(string.format('An old %s stands %s of here, to borrow: the key is in it, $%d while you have it.', rec.name:match('%s(.+)$') or rec.name, require('beamngFishing/market').where(flat(p, pl.pos), p.x - pl.pos.x, p.y - pl.pos.y), M.DEPOSIT), 10)
+    say(string.format('Loaner nearby: %s, %s. Deposit: $%d.', rec.name:match('%s(.+)$') or rec.name, require('beamngFishing/market').where(flat(p, pl.pos), p.x - pl.pos.x, p.y - pl.pos.y), M.DEPOSIT), 10)
   end
 end
 
@@ -713,17 +708,17 @@ local function lend(pl)
     local c = career()
     local sum = math.min(M.DEPOSIT, math.floor(tonumber(cx.P().money) or 0))
     l.deposit = sum > 0 and c and c.pay and c.pay(sum) and sum or 0
-    say(l.deposit > 0 and string.format('$%d deposit, back when it stands where it stood.', l.deposit) .. boot(rec) or 'The deposit can wait, says a note on the wheel.' .. boot(rec), 9)
+    say(l.deposit > 0 and string.format('$%d deposit paid. Return the car to get it back.', l.deposit) .. boot(rec) or 'No deposit this time.' .. boot(rec), 9)
   elseif l.out and not inIt and pl.walking and o and flat(at, l.home) < M.HOME_M and o:getVelocity():length() < 0.4 then
     local sum = l.deposit or 0
     l.out, l.deposit = nil, nil
     if sum > 0 then money(sum) end
-    say(sum > 0 and string.format('The runabout is back where it stood. Your $%d.', sum) or 'The runabout is back where it stood.', 7)
+    say(sum > 0 and string.format('Loaner returned · $%d deposit back', sum) or 'Loaner returned', 7)
     if cx.touch then cx.touch() end
   elseif not inIt and flat(at, pl.pos) > M.GIVEN_UP_M and not yoursIn(rec) then
     local had = l.out and l.deposit or 0
     loanGone()
-    if had > 0 then say(string.format('Somebody has fetched the runabout. Your $%d went with it.', had), 8) end
+    if had > 0 then say(string.format('Loaner taken back · $%d deposit lost', had), 8) end
     if cx.touch then cx.touch() end
   end
 end

@@ -7,8 +7,8 @@ Everything the mod does, in detail. The short version and the controls are in th
 - **22 species and 2 kinds of junk.** What bites depends on the water (sea, lake or river), the depth, the time of
   day, the rain (on BeamNG.Earth) and your bait. Each species has a rarity tier. 3 % of catches are a golden variant
   worth 2.5× as much, and a fish in the top 5 % of its species' weight is a trophy, worth twice as much.
-- **The climate** on BeamNG.Earth: cold air or the far north favours trout, salmon, grayling, cod and pollock; warm air
-  or the south favours carp, wels, gilthead bream, mullet and tench.
+- **The climate** on BeamNG.Earth: cold air or the far north favors trout, salmon, grayling, cod and pollock; warm air
+  or the south favors carp, wels, gilthead bream, mullet and tench.
 - **Reading the water.** Fish rise and jump where the water is good (a deeper pocket, a drop-off, along the bank or by a
   pier), and they bite sooner there.
 - **Rivers run.** The current carries your float downstream: cast upstream and let it run past you. It stops at the
@@ -34,7 +34,7 @@ Everything the mod does, in detail. The short version and the controls are in th
     |---|---|---|---|---|---|
     | Willow Starter | yours | 3 kg | 24 m | bamboo, soft: forgives a slip | Penny 2000 |
     | Carbon Pro | $260 | 8 kg | 34 m | telescopic, light and stiff | Swift 3000 |
-    | Cat Stick | $480 | 15 kg | 28 m | thick fibreglass, the most forgiving | Ox 8000 |
+    | Cat Stick | $480 | 15 kg | 28 m | thick fiberglass, the most forgiving | Ox 8000 |
     | Deep Sea Master | $950 | 30 kg | 42 m | a one-piece boat rod | Captain's Brass |
     | Titan Stand-Up | $2,400 | 80 kg | 26 m | short and thick, roller guides | Titan Two-Speed |
 
@@ -66,7 +66,7 @@ Everything the mod does, in detail. The short version and the controls are in th
   models on them): they fall, slide, ride in a car and can be carried, turned and thrown, and they keep their pose as
   you look round. A fish is a soft body (four cross-sections along its spine): it hangs and swings on the line, beats
   its tail and bends. Off the hook and set down, it flops toward the nearest water and is gone if it reaches it.
-  Something set down in a car (its boot, a pickup's bed, its roof) is tied to its place there by a soft spring, so it
+  Something set down in a car (its trunk, a pickup's bed, its roof) is tied to its place there by a soft spring, so it
   rides along; pick it up and it's free. On foot, what you
   buy is set down at your feet; gear you drop stays where it lies until you take it (**E**), and comes back to your
   backpack when the level ends.
@@ -92,27 +92,27 @@ Nothing here is needed to fish; each thing only helps a little, and its sign by 
   faster for half an hour. What you caught ages meanwhile, the ice melts and the fire burns down. (With BeamNG.Earth's sky
   on the real clock, the hour stays as it is.)
 - **The evening.** Small waves at the water's edge; crickets on mild nights, frogs in the reeds, an owl from the trees, a
-  loon across a lake; mist on the water round sunrise, fireflies when it's warm, your breath when it's cold.
-- **The ducks.** Three to six mallards on most lakes: they paddle about in company, look round, tip up to feed, sleep at night
+  loon across a lake; mist on the water around sunrise, fireflies when it's warm, your breath when it's cold.
+- **The ducks.** Three to six mallards on most lakes: they paddle about in company, look around, tip up to feed, sleep at night
   with their heads tucked away, and hurry off from you or from a cast that comes down too near.
 
 ## The car, the backpack and the boat
 
-- **Pack the car.** Any car or truck you drive holds your things in its real places: the boot or the load bed, the back
-  seat and the seat beside the driver, each a grid of cells as big as that place (a Burnside: 8 × 4, 8 × 6 and 3 × 5).
-  Every thing takes its own cells, and big things go only where they fit: the boat's bag is too high for that boot, but
-  lies on the back seat. You see them standing there, at the places of career mode's cargo boxes, and pick one out by
-  looking at it. They're kept with your save, so the car can be reset, wrecked or gone from the map; the inventory gives
-  you the things of a car that isn't on the map. Things
-  laid in a pickup's bed by hand still ride there as real objects, and now come along when the car is reset. Traffic and
+- **Pack the car.** Any car or truck you drive holds your things in its real places: the trunk or the load bed, the back
+  seat and the seat beside the driver. Something big (an engine, a wheel, the cooler, the boat's bag) lies where you put
+  it down, at its real size: look into the open trunk and click, and it's in there. What stands up out of the trunk, or
+  sticks out behind, keeps the lid ajar. Small things lie on squares, as in the backpack. Nothing in there pushes
+  anything else about, and nothing falls out on a bend, but all of it weighs: with an engine in the trunk the tail hangs
+  low. You see it all standing there and pick a thing out by looking at it. It's kept with your save, so the car can be
+  reset, wrecked or gone from the map; the inventory gives you the things of a car that isn't on the map. Traffic and
   parked cars aren't yours.
 - **The backpack** carries 60 kg without your noticing, and up to 130 kg if you take your time (each kilo over slows you): tackle, camp gear, fish and even a container. Three of the rods fold to about
-  65 cm, so they fit a boot; the two boat rods lie between the seats. A reel takes one cell, in the tackle tray too.
-- **Containers save room.** The bucket and the coolers take 2 × 2 cells of a car, hold 10 to 60 kg of fish, and have a
-  tackle tray of 12 to 16 cells over it for bait packs, lanterns and bank sticks.
+  65 cm, so they fit a trunk; the two boat rods lie between the seats. A reel takes one cell, in the tackle tray too.
+- **Containers save room.** The bucket and the coolers hold 10 to 60 kg of fish and have a tackle tray of 12 to 16
+  squares over it for bait packs, lanterns and bank sticks: far more than would lie in their place in a car.
 - **The boat.** A 3.2 m inflatable with an outboard ($420), in a 28 kg bag: carry it to the water, or drive it there.
   It floats on the water as drawn, drifts with a river, bobs in the wind and goes about 20 km/h. Its sounder shows the
-  depth and how good the water is. What you let go of over it stays on its deck. A lure towed behind it at a walking
+  depth and how good the water is. What you put down over it stays on its deck. A lure towed behind it at a walking
   pace fishes (trolling); faster than 3 m/s the line comes in. A fish on the line tows the boat: a big one takes you for
   a ride. It stays where you leave it.
 
@@ -131,18 +131,18 @@ Nothing here is needed to fish; each thing only helps a little, and its sign by 
   buying anywhere.
 - **Not only fish.** Whatever is within your reach sells there, in the inventory and in the phone's *Market*: your own gear for about a third of
   what the shop asks, asked twice about ("Sure?"), a container when it's empty; never your last rod, nor the cooler. On the road parts off
-  cars and finds sell too, at a petrol pump as well (it takes no fish). The *Market*'s three pages are *Sell*, *Buy* and *Orders*; away
+  cars and finds sell too, at a gas pump as well (it takes no fish). The *Market*'s three pages are *Sell*, *Buy* and *Orders*; away
   from a market they show the same things with their prices, and the way there.
 - **Orders.** Each market wants 2–3 kinds of fish a day ("2 × Brown trout, Fresh or fresher, ×1.6"). A matching fish
   pays the multiple until the order is filled. Orders change at the level's midnight, or every 2 hours of play when the
   clock stands still.
 - **Fishing events.** Open *Events* on the phone and some are always on: five within 200 km of you, each at a real marina,
-  lake, pier or river, and three round the world after real ones held there at this time of the year (cod off Lofoten,
+  lake, pier or river, and three around the world after real ones held there at this time of the year (cod off Lofoten,
   tagged barramundi in Darwin, carp under the ice of Chagan Lake; the app says what the real one is).
   - *Contests* (the heaviest fish, your best five, or the most): check in at the stand or on the phone for a small fee,
     then fish for 20 minutes against nine others. Each fish counts as you land it. The first three are paid.
   - *Runs* and *stockings*: far more bites of one fish. *Tagged fish*: land one with a tag and it pays. *Bounties* and
-    *shore clean-ups*: the stand buys that fish, or old boots and tyres, for many times the price.
+    *shore clean-ups*: the stand buys that fish, or old boots and tires, for many times the price.
   - They last one to seven days of real time. On BeamNG.Earth the app shows the way (its GPS), and puts them among your
     places on the map, where a click also sets the GPS; a switch in the app takes them off. To a far one you travel in
     your own car: book it, then sit down in the car. On other maps a contest and a clean-up are held anywhere on the map.
@@ -160,7 +160,7 @@ Nothing here is needed to fish; each thing only helps a little, and its sign by 
   running back when the drag gives. The hooked fish has weight: it weaves, dives on a run, shakes its head (seen in the
   rod's tip), leaps, and leaves a wake and a swirl; real spray where it breaks the surface.
 - **The scale** by the hotbar is an angler's brass one: the needle is the load on your line, the blue mark the drag, the
-  counter the metres out, and the fish on its hook fills with the strength it has left. Over the hotbar: what to do now.
+  counter the meters out, and the fish on its hook fills with the strength it has left. Over the hotbar: what to do now.
 - **The inventory** is made of what your things are kept in: canvas, carpet, leather, tread plate, planks, gravel.
-- **Sound.** Cast whoosh, plop, nibble blip, splash, the reel's purr, the drag's scream, the fire, the pan and the evening (synthesised by
+- **Sound.** Cast whoosh, plop, nibble blip, splash, the reel's purr, the drag's scream, the fire, the pan and the evening (synthesized by
   `tools/make_sounds.py`). The money and catch chimes use the game's own UI sounds.
